@@ -18,6 +18,8 @@ check('a two-player game accepts two connected players', canSwitchToGame('tap-fi
 check('a two-player game rejects a third connected player', !canSwitchToGame('tap-fighter', 3));
 check('a range game accepts its minimum roster', canSwitchToGame('spill', 2));
 check('a range game accepts its maximum roster', canSwitchToGame('spill', 4));
+check('every game with limits is a destination, new ones included', ['tentacules', 'blink-tapper', 'double-fusion', 'rhino-spin', 'maximum-jump'].every((g) => switchableGames('tap-duel', 2).includes(g as never)));
+check('the switcher adapts to the roster: a two-player room is not offered a game that needs three', !switchableGames('tap-duel', 1).includes('tap-fighter' as never) && switchableGames('tap-duel', 1).includes('tentacules' as never));
 check('a range game rejects a roster above its maximum', !canSwitchToGame('spill', 5));
 check('an unknown route is never switchable', !canSwitchToGame('not-a-game', 2));
 check('the current game is excluded from destinations', !switchableGames('tap-fighter', 2).includes('tap-fighter'));

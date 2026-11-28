@@ -16,7 +16,7 @@ import './core/ui/theme.css';
  */
 function pickBuiltGame(): string {
   const i = Math.floor(Math.random() * BUILT_GAMES.length);
-  return BUILT_GAMES[i] ?? BUILT_GAMES[0];
+  return BUILT_GAMES[i] ?? 'tap-duel';
 }
 
 function Rolling(): JSX.Element {

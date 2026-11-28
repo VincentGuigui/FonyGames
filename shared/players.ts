@@ -99,17 +99,17 @@ export function gameOfMode(mode: string): GameSlug {
   return GAME_OF_MODE[mode] ?? 'tap-duel';
 }
 
-/** Routes with implemented game pages; idea/soon cards cannot be switch targets. */
-export const BUILT_GAMES = [
-  'tap-duel', 'tap-fighter', 'spill', 'pass-the-bomb', 'goat-siege', 'sling-puck',
-  'cat-and-mouse', 'shake-rush', 'steady-hand', 'ghost-hunt', 'grid-attack',
-  'squash-mosquitoes', 'neon-fall', 'tap-tap-music', 'tic-tac-tic-tac-toe',
-  'hundred-taps', 'ufo-hunt', 'aliens-love-cows', 'tiles-surfer', 'gravity-shooter',
-  'asteroid-race', 'color-match', 'color-hunt', 'math-o-matic', 'tilt-race', 'scream-meter', 'together-in-the-dark',
-  'crowd-race',
-] as const;
+/**
+ * Every game with a page is a switch target — derived from `PLAYERS`, which
+ * `cards.test` keeps in step with the game folders, so a new game joins the
+ * picker (and the Random game) without anyone remembering a second list.
+ * Random game is the one row that is not itself a game.
+ */
+export const BUILT_GAMES = (Object.keys(PLAYERS) as GameSlug[]).filter(
+  (slug): slug is Exclude<GameSlug, 'random-game'> => slug !== 'random-game',
+);
 
-export type BuiltGame = typeof BUILT_GAMES[number];
+export type BuiltGame = (typeof BUILT_GAMES)[number];
 
 /**
  * Whether a connected roster can be brought into a built game's new lobby.
