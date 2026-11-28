@@ -48,8 +48,9 @@ on. Spread wide on two? Pull the octopus back and let go to leap."*
 All lengths are in **wall units**: the width of the wall is 1, whatever the
 screen.
 
-- A tentacle reaches at most `REACH` = 0.57 from the centre of the body (raised
-  by half after the first build felt cramped). A drop
+- A tentacle reaches at most `REACH` = 0.74 from the centre of the body (raised
+  after playtests felt cramped; it is also the most the two tips can be
+  apart, twice that). A drop
   further than that is refused, and the tentacle visibly stretches to its limit
   and springs back — the elasticity is the feedback. While a dragged tentacle
   is over a peg it would grab, it turns **green**; past its reach, red.
@@ -64,6 +65,10 @@ screen.
   The head leans against the swing and stretches or squashes like jelly with the
   fall, the tentacles trail the motion, and free ones dangle and sway. With
   reduced motion it just arrives, with none of this.
+- **A lone target is easy to take**: when exactly one peg could legally be taken
+  by the tentacle being dragged, a drop within 0.4 of it takes it, however far it
+  is from the finger's exact spot (`SNAP_ONLY`); with two or more to choose from,
+  only a drop within 0.08 (`SNAP`) of one takes it.
 - **Letting go**: a tentacle dropped on empty space lets go and dangles; a drop
   on a peg out of reach springs back to the peg it left.
 - **A peg holds one tentacle**, from anyone. A peg held by your own tentacle

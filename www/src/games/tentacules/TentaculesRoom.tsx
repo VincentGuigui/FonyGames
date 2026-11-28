@@ -268,7 +268,7 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
           drag: drag.current,
           dragOk: drag.current !== null && (() => {
             const d = drag.current as { arm: number; at: Point };
-            const r = drop(o, d.arm, d.at, pegsNear(st.seed, d.at.y - 0.3, d.at.y + 0.3), taken, at);
+            const r = drop(o, d.arm, d.at, pegsNear(st.seed, d.at.y - 0.6, d.at.y + 0.6), taken, at);
             return r.ok && r.send.t === 'grab';
           })(),
           pull: pull.current?.by ?? null,
@@ -365,7 +365,7 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
     if (!d) return;
     const p = toWorld(e);
     const rivals = rivalsOf(st);
-    const r = drop(octo.current, d.arm, p, pegsNear(st.seed, p.y - 0.3, p.y + 0.3), (peg) => rivals.get(peg) ?? null, at);
+    const r = drop(octo.current, d.arm, p, pegsNear(st.seed, p.y - 0.6, p.y + 0.6), (peg) => rivals.get(peg) ?? null, at);
     if (r.ok) {
       octo.current = r.octo;
       send(r.send);

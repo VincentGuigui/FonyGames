@@ -42,6 +42,8 @@ export type Send =
 
 /** A drop lands on the nearest peg within this of the finger. */
 export const SNAP = 0.08;
+/** When just one peg could be taken at all, a drop this near it takes it. */
+export const SNAP_ONLY = 0.4;
 /**
  * The drawn body hangs from its holds on a spring: gravity sags it, a grab or a
  * let-go sets it swinging, and it settles. Fewer tentacles means a looser spring
@@ -98,9 +100,23 @@ export type Drop =
  * on empty space, it lets go — unless it was already free, which changes nothing.
  */
 export function drop(o: Octo, arm: number, at: Point, near: readonly Peg[], taken: Taken, now: number): Drop {
-  const peg = near
+  const others = o.holds.filter((h, i): h is Peg => h !== null && i !== arm);
+  const takeable = (p: Peg): boolean => {
+    if (o.holds.some((h) => h?.id === p.id)) return false;
+    const holder = p.id > 0 ? taken(p.id) : null;
+    if (holder && now - holder.since < TENT_SQUAT_MS) return false;
+    return canGrab(others, p, o.body);
+  };
+  let peg = near
     .filter((p) => dist(p, at) <= SNAP)
     .sort((a, b) => dist(a, at) - dist(b, at))[0];
+  if (!peg) {
+    // The only peg this tentacle could take is worth taking from a loose drop:
+    // a far one is a small target for a thumb.
+    const only = near.filter(takeable);
+    const lone = only.length === 1 ? only[0] : undefined;
+    if (lone && dist(lone, at) <= SNAP_ONLY) peg = lone;
+  }
   if (!peg) {
     if (o.holds[arm] === null) return { ok: false, reason: 'nothing' };
     const holds = o.holds.map((h, i) => (i === arm ? null : h));
@@ -109,7 +125,6 @@ export function drop(o: Octo, arm: number, at: Point, near: readonly Peg[], take
   if (o.holds.some((h) => h?.id === peg.id)) return { ok: false, reason: 'mine' };
   const holder = peg.id > 0 ? taken(peg.id) : null;
   if (holder && now - holder.since < TENT_SQUAT_MS) return { ok: false, reason: 'taken' };
-  const others = o.holds.filter((h, i): h is Peg => h !== null && i !== arm);
   if (!canGrab(others, peg, o.body)) return { ok: false, reason: 'reach' };
   const holds = o.holds.map((h, i) => (i === arm ? peg : h));
   return { ok: true, octo: settle({ ...o, holds, vel: { x: 0, y: 0 } }, now), send: { t: 'grab', arm, peg: peg.id } };

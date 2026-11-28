@@ -25,9 +25,14 @@ function dropping(): void {
   const up = peg(101, top.x, top.y + REACH - 0.05);
   const r = drop(o, 1, { x: up.x + 0.03, y: up.y }, [up], nobody, 0);
   check('dropped near a peg in reach, it grabs it', r.ok && r.octo.holds[1]?.id === 101 && r.send.t === 'grab');
-  const far = peg(102, top.x, top.y + REACH + 0.2);
+  const far = peg(102, top.x, top.y + 2 * REACH + 0.6);
   const f = drop(o, 1, far, [far], nobody, 0);
   check('out of reach, it springs back', !f.ok && f.reason === 'reach');
+  const loose = drop(o, 1, { x: up.x + 0.3, y: up.y }, [up], nobody, 0);
+  check('the only peg it could take is taken from a loose drop', loose.ok && loose.octo.holds[1]?.id === 101);
+  const two = peg(103, up.x + 0.3, up.y);
+  const either = drop(o, 1, { x: up.x + 0.15, y: up.y + 0.3 }, [up, two], nobody, 0);
+  check('with two to choose from, a loose drop lets go instead', either.ok && either.octo.holds[1] === null);
   const mine = drop(o, 1, startPegs()[0] as Peg, startPegs(), nobody, 0);
   check('on a peg it already holds, it springs back', !mine.ok && mine.reason === 'mine');
   const busy = (since: number) => () => ({ since });

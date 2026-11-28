@@ -15,7 +15,7 @@ export type Point = { x: number; y: number };
 export type Peg = Point & { id: number };
 
 /** How far a tentacle reaches from the centre of the body. */
-export const REACH = 0.57;
+export const REACH = 0.74;
 /** A full slingshot pull straight up rises this high. */
 export const MAX_LEAP = 1.5;
 /** The furthest the body can be pulled back. */
