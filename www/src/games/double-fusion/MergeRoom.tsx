@@ -90,7 +90,7 @@ function Thumb({ board }: { board: readonly number[] }): JSX.Element {
 /** How long a slide takes; double-fusion.css's `--slide` is the same number. */
 const SLIDE_MS = 110;
 
-const DEFAULT_MERGE_PANEL: MergeOptions = { mode: 'crescendo', target: MERGE_DEFAULT_TARGET, aggressive: false, series: 'ten' };
+const DEFAULT_MERGE_PANEL: MergeOptions = { mode: 'crescendo', target: MERGE_DEFAULT_TARGET, aggressive: false, baby: false, series: 'ten' };
 
 /** How long "Level n ✓" holds before the next Crescendo level is dealt. */
 const LEVEL_BEAT_MS = 700;
@@ -100,8 +100,8 @@ const LEVEL_BEAT_MS = 700;
 function normaliseMergeOptionsForPanel(raw: unknown): MergeOptions {
   const o = normaliseMergeOptions(raw);
   const r = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
-  const race = normaliseMergeOptions({ mode: 'race', target: r['target'], aggressive: r['aggressive'] });
-  return { mode: o.mode, target: race.target, aggressive: race.aggressive, series: normaliseMergeOptions({ mode: 'highlander', series: r['series'] }).series };
+  const race = normaliseMergeOptions({ mode: 'race', target: r['target'], aggressive: r['aggressive'], baby: r['baby'] });
+  return { mode: o.mode, target: race.target, aggressive: race.aggressive, baby: race.baby, series: normaliseMergeOptions({ mode: 'highlander', series: r['series'] }).series };
 }
 
 /** Another player's board, full size and live, while you watch it (spec §4). */
@@ -150,6 +150,7 @@ function MergeRoomInner({ game: card, code }: { game: GameCard; code: string }):
   const target = state?.target ?? 0;
   const hasBot = state?.bot === true;
   const aggressive = state?.aggressive === true && (!state.solo || hasBot);
+  const baby = state?.baby === true;
   const roundMs = state?.roundMs ?? 0;
   const startBoard = state?.start;
 
@@ -382,7 +383,7 @@ function MergeRoomInner({ game: card, code }: { game: GameCard; code: string }):
     }
     // Only a race spawns: Highlander and Crescendo are puzzles.
     const big = aggressive ? bigFusions(g.board, dir, stoneRef.current) : 0;
-    const r = step(g, dir, seed, mode === 'race', stoneRef.current);
+    const r = step(g, dir, seed, mode === 'race', stoneRef.current, baby);
     if (!r.moved) return;
     gameRef.current = r.game;
     setGame(r.game);
@@ -436,7 +437,7 @@ function MergeRoomInner({ game: card, code }: { game: GameCard; code: string }):
     // A big merge goes at once: its malus should not wait for the throttle.
     if (big > 0) send(false);
     else report();
-  }, [seed, startsAt, mode, target, aggressive, finish, report, send, showTiles, completeLevel, later]);
+  }, [seed, startsAt, mode, target, aggressive, baby, finish, report, send, showTiles, completeLevel, later]);
 
   /** A malus reaching this board: its effect, shown, then reported. */
   const land = useCallback((m: MergeMalus) => {
@@ -773,6 +774,7 @@ function MergeRoomInner({ game: card, code }: { game: GameCard; code: string }):
             <>
               <b>{bestTile(board)}</b> / {targetLabel(target)}
               {aggressive && ' 😈'}
+              {baby && ' 🍼'}
             </>
           )}
         </p>

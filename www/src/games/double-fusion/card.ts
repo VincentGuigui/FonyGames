@@ -35,7 +35,6 @@ export const CARD: GameCard = {
   tags: ['party', 'arcade', 'strategy'],
   modes: [
     { id: 'race', name: 'Race to 2048', blurb: 'First to reach the 2048 tile wins' },
-    { id: 'crescendo', name: 'Crescendo', blurb: 'Increasing difficulty levels' },
     { id: 'highlander', name: 'Highlander', blurb: 'Puzzle: there can be only one number left' },
   ],
   status: 'live',

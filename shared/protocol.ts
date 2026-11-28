@@ -139,7 +139,7 @@ export type ClientMessage =
         blink?: { lights?: number; duration?: number };
         /** Double Fusion's mode and, for a race, the target tile's exponent
          *  (double-fusion.md §3), sanitised by `normaliseMergeOptions`. */
-        merge?: { mode?: string; target?: number; aggressive?: boolean; series?: string };
+        merge?: { mode?: string; target?: number; aggressive?: boolean; baby?: boolean; series?: string };
         /** Tentacules' mode (tentacules.md §3), sanitised by `normaliseTentMode`. */
         tentacules?: { mode?: string };
         /**
@@ -4033,7 +4033,7 @@ export type MergeEntry = {
   winMs?: number;
 };
 
-export type MergeOptions = { mode: MergeMode; target: number; aggressive: boolean; series: MergeSeries };
+export type MergeOptions = { mode: MergeMode; target: number; aggressive: boolean; baby: boolean; series: MergeSeries };
 
 /* Aggressive race (spec §3.1): a big merge unlocks a malus, which its player
    sends by dropping it on a rival's thumbnail. */
@@ -4088,6 +4088,8 @@ export type MergeRushState = {
   winner: PlayerId | null;
   /** A race with maluses (spec §3.1); always false in the other modes. */
   aggressive: boolean;
+  /** A race in baby mode (spec §3.2); always false in the other modes. */
+  baby: boolean;
   /** An admin's solo aggressive race: the phone plays a bot rival. */
   bot: boolean;
   /** Highlander: which series, the round being played (from 1; `startsAt`, `start`

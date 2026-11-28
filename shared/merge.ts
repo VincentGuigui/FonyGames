@@ -145,12 +145,16 @@ export function slide(board: Board, dir: Dir, stone = NO_STONE): { board: Board;
 /**
  * One move: slide, score, and — only if something moved — the next spawn.
  * Highlander passes `spawns: false`: nothing new ever appears on its board.
+ * `baby` drops a last spawn that would end the game (spec §3.2).
  */
-export function step(game: Game, dir: Dir, seed: number, spawns = true, stone = NO_STONE): { game: Game; moved: boolean } {
+export function step(game: Game, dir: Dir, seed: number, spawns = true, stone = NO_STONE, baby = false): { game: Game; moved: boolean } {
   const s = slide(game.board, dir, stone);
   if (!s.moved) return { game, moved: false };
   // Two spawns start the board and every move spawns exactly one.
-  const board = spawns ? spawn(s.board, seed, 2 + game.moves, stone) : s.board;
+  let board = spawns ? spawn(s.board, seed, 2 + game.moves, stone) : s.board;
+  // Baby mode: a spawn that would leave the board stuck is not played. The board
+  // before it always has an empty cell, so the player always has a move.
+  if (baby && spawns && !canMove(board)) board = s.board;
   return { game: { board, score: game.score + s.gained, moves: game.moves + 1 }, moved: true };
 }
 
@@ -223,7 +227,7 @@ export function normaliseMergeOptions(raw: unknown): MergeOptions {
   const mode = (MERGE_MODES as readonly unknown[]).includes(o['mode']) ? (o['mode'] as MergeMode) : 'crescendo';
   const target = (MERGE_TARGETS as readonly unknown[]).includes(o['target']) ? (o['target'] as number) : MERGE_DEFAULT_TARGET;
   const series = (MERGE_SERIES as readonly unknown[]).includes(o['series']) ? (o['series'] as MergeSeries) : 'ten';
-  return { mode, target: mode === 'race' ? target : 0, aggressive: mode === 'race' && o['aggressive'] === true, series };
+  return { mode, target: mode === 'race' ? target : 0, aggressive: mode === 'race' && o['aggressive'] === true, baby: mode === 'race' && o['baby'] === true, series };
 }
 
 /* ── Aggressive race (spec §3.1) ─────────────────────────────────────────── */

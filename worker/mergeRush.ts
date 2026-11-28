@@ -69,6 +69,7 @@ export type MergeRush = {
   phase: 'playing' | 'done';
   /** Aggressive race (spec §3.1). */
   aggressive: boolean;
+  baby: boolean;
   /** Admin solo test: a local bot is the rival, and maluses may go to it. */
   bot: boolean;
   /** Highlander is a series: which, the round being played (`startsAt`, `start`
@@ -120,7 +121,7 @@ export async function startMergeRush(
 ): Promise<boolean> {
   if (!enoughToStart(connected.length, [MERGE_MIN_PLAYERS, MERGE_MAX_PLAYERS], solo)) return false;
 
-  const { mode, target, aggressive, series } = normaliseMergeOptions(rawOptions);
+  const { mode, target, aggressive, baby, series } = normaliseMergeOptions(rawOptions);
   const seed = Math.floor(ctx.random() * 0x1_0000_0000) >>> 0;
   const startsAt = ctx.now() + MERGE_COUNTDOWN_MS;
   const roundMs = roundMsFor(mode);
@@ -145,6 +146,7 @@ export async function startMergeRush(
     winner: null,
     phase: 'playing',
     aggressive,
+    baby,
     bot: solo && aggressive,
     series,
     round: 1,
@@ -421,6 +423,7 @@ export function toState(s: MergeRush): MergeRushState {
     winner: s.winner,
     // A round saved before aggressive races existed has neither.
     aggressive: s.aggressive === true,
+    baby: s.baby === true,
     bot: s.bot === true,
     series: s.series ?? 'ten',
     round: s.round ?? 1,

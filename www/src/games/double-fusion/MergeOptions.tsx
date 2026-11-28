@@ -20,19 +20,26 @@ export function MergeOptionsPanel({
   editable: boolean;
 }): JSX.Element {
   const text = useGameText();
-  const pick = (mode: MergeMode): void => onChange({ ...value, mode });
+  // Crescendo is a way of playing Highlander: it shares the card, and the series picks it.
+  const family = (mode: MergeMode): MergeMode => (mode === 'crescendo' ? 'highlander' : mode);
+  const pick = (mode: MergeMode): void => {
+    if (family(value.mode) !== mode) onChange({ ...value, mode });
+  };
+  const seriesNow = value.mode === 'crescendo' ? 'crescendo' : value.series;
+  const pickSeries = (s: string): void =>
+    onChange(s === 'crescendo' ? { ...value, mode: 'crescendo' } : { ...value, mode: 'highlander', series: s as MergeSeries });
 
   return (
     <div class="merge-options">
       <fieldset class="merge-options__group" disabled={!editable}>
         <legend class="merge-options__legend">{text({ en: 'Mode', fr: 'Mode' })}</legend>
         <div class="merge-options__modes" role="radiogroup">
-          {MERGE_MODES.map((mode) => (
-            <div key={mode} class={`merge-options__card${value.mode === mode ? ' merge-options__card--on' : ''}`}>
+          {MERGE_MODES.filter((mode) => mode !== 'crescendo').map((mode) => (
+            <div key={mode} class={`merge-options__card${family(value.mode) === mode ? ' merge-options__card--on' : ''}`}>
               <button
                 type="button"
                 role="radio"
-                aria-checked={value.mode === mode}
+                aria-checked={family(value.mode) === mode}
                 class="merge-options__mode"
                 disabled={!editable}
                 onClick={() => pick(mode)}
@@ -71,22 +78,38 @@ export function MergeOptionsPanel({
                       })}
                     </span>
                   </label>
+                  <label class="merge-options__aggressive">
+                    <input
+                      type="checkbox"
+                      checked={value.baby}
+                      disabled={!editable}
+                      onChange={(e) => onChange({ ...value, baby: (e.currentTarget as HTMLInputElement).checked })}
+                    />
+                    <span>
+                      <b>{text({ en: 'Baby mode 🍼', fr: 'Mode bébé 🍼' })}</b>
+                      {text({
+                        en: 'The last tile to appear on a full board never makes you lose',
+                        fr: 'La dernière tuile apparue sur un plateau plein ne fait jamais perdre',
+                      })}
+                    </span>
+                  </label>
                 </div>
               )}
-              {mode === 'highlander' && value.mode === 'highlander' && (
+              {mode === 'highlander' && family(value.mode) === 'highlander' && (
                 <div class="merge-options__race">
                   <label class="merge-options__target">
                     <span>{text({ en: 'Series', fr: 'Série' })}</span>
                     <select
-                      value={value.series}
+                      value={seriesNow}
                       disabled={!editable}
-                      onChange={(e) => onChange({ ...value, series: (e.currentTarget as HTMLSelectElement).value as MergeSeries })}
+                      onChange={(e) => pickSeries((e.currentTarget as HTMLSelectElement).value)}
                     >
                       {MERGE_SERIES.map((s) => (
                         <option key={s} value={s}>
                           {text(s === 'ten' ? { en: '10 rounds', fr: '10 manches' } : { en: 'Endless', fr: 'Sans fin' })}
                         </option>
                       ))}
+                      <option value="crescendo">{text({ en: 'Crescendo', fr: 'Crescendo' })}</option>
                     </select>
                   </label>
                 </div>

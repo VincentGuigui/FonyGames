@@ -61,12 +61,12 @@ number (2, 4, 8, …; 0 is an empty cell) and returns a CSS colour.
 Picked by the host in the lobby, read-only for everyone else — who see the
 host's pick as it is made ([multiplayer.md](../../multiplayer.md) §3) — and sent in the
 `start` payload (`normaliseMergeOptions` sanitises it). Names are given in
-both languages because they are the lobby's buttons, listed in this order — Race, Crescendo, Highlander — on the card and in the lobby, with the same blurbs.
+both languages because they are the lobby's buttons, listed in this order — Race, Highlander — on the card and in the lobby, with the same blurbs. **Crescendo is a way of playing Highlander**, not a mode of its own in the lobby: Highlander's *Series* menu offers *10 rounds*, *Endless* and *Crescendo*, and the last sends `mode: 'crescendo'` on the wire, so the referee still runs it as the table below says.
 
 | Mode | Name (EN / FR) | Blurb | Goal | Clock | When the goal is not met |
 | --- | --- | --- | --- | --- | --- |
 | `race` | Race to 2048 / Course à 2048 (Endless race / Course sans fin) | First to reach the 2048 tile wins (the target follows the pick) | First accepted board with the target tile | Counts up; 30 min cap | Biggest tile, then score |
-| `crescendo` | Crescendo / Crescendo | Increasing difficulty levels | First to finish all 30 levels | Counts up; 30 min cap | Most levels, then who got there first |
+| `crescendo` | Crescendo (a Highlander series) | Increasing difficulty levels | First to finish all 30 levels | Counts up; 30 min cap | Most levels, then who got there first |
 | `highlander` | Highlander / Highlander | Puzzle: there can be only one number left | Most puzzles solved first, over 10 rounds or endless (§3 Highlander) | 60 s a puzzle | Most rounds won, then the shorter total time |
 
 **Crescendo** (the default) is a run of 30 puzzles that grow and get longer:
@@ -198,6 +198,14 @@ wait for the slide to settle, so a swipe made in that instant is ignored.
   to, and, since the bot's maluses land on the phone without it, skips the mass
   bound for that round: there is nobody to cheat. The bot never wins; it is
   there to be played against and looked at.
+
+### 3.2 Baby mode 🍼
+
+A race the host ticks **Mode bébé / Baby mode** on. When a move's spawn would
+fill the board with no merge left — the tile that would end the game — it is not
+played (`step`'s `baby`), so a player always has a move and never loses to the
+board; the race ends on the target or the cap. It is shown as 🍼 after the
+target in the header, and combines with the aggressive mode.
 
 ## 4. Screens
 

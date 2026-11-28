@@ -187,11 +187,22 @@ function bounds(): void {
   check('an empty board is level 0', bestLevel(new Array(16).fill(0)) === 0);
 }
 
+function babyMode(): void {
+  console.log('\nbaby mode (§3.2)');
+  check('only a race can be a baby race', normaliseMergeOptions({ mode: 'race', baby: true }).baby && !normaliseMergeOptions({ mode: 'highlander', baby: true }).baby);
+  // One gap: after 'right' the new tile fills it, and nothing around it can merge.
+  const g = { board: [3, 4, 3, 4, 4, 3, 4, 3, 3, 4, 3, 4, 3, 4, 3, 0], score: 0, moves: 0 };
+  const plain = step(g, 'right', 7, true);
+  const calm = step(g, 'right', 7, true, NO_STONE, true);
+  check('without baby mode that spawn ends the game', plain.moved && !canMove(plain.game.board));
+  check('in baby mode the spawn is not played, and a move is left', calm.moved && canMove(calm.game.board) && tilesLeft(calm.game.board) === 15);
+}
+
 function modes(): void {
   console.log('\nthree ways to play (§3)');
-  check('nothing chosen is Crescendo', JSON.stringify(normaliseMergeOptions(undefined)) === '{"mode":"crescendo","target":0,"aggressive":false,"series":"ten"}');
+  check('nothing chosen is Crescendo', JSON.stringify(normaliseMergeOptions(undefined)) === '{"mode":"crescendo","target":0,"aggressive":false,"baby":false,"series":"ten"}');
   check('Time Attack is gone: it falls back to Crescendo', normaliseMergeOptions({ mode: 'time-attack' }).mode === 'crescendo');
-  check('a race keeps its target', JSON.stringify(normaliseMergeOptions({ mode: 'race', target: 9 })) === '{"mode":"race","target":9,"aggressive":false,"series":"ten"}');
+  check('a race keeps its target', JSON.stringify(normaliseMergeOptions({ mode: 'race', target: 9 })) === '{"mode":"race","target":9,"aggressive":false,"baby":false,"series":"ten"}');
   check('a race with no target races to 2048', normaliseMergeOptions({ mode: 'race' }).target === 11);
   check('a target off the list is 2048 too', normaliseMergeOptions({ mode: 'race', target: 14 }).target === 11);
   check('256 is no longer on the list', !(MERGE_TARGETS as readonly number[]).includes(8) && normaliseMergeOptions({ mode: 'race', target: 8 }).target === 11);
@@ -396,6 +407,7 @@ moving();
 sameLuck();
 bounds();
 modes();
+babyMode();
 highlander();
 
 if (failures > 0) throw new Error(`${failures} of ${checks} check(s) failed`);
