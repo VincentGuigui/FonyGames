@@ -88,7 +88,7 @@ type Props = {
   game: GravityGame;
   /** The shot just finished animating — the caller decides any impact GIF (spec §4). */
   onFlightEnd: (end: FlightEnd) => void;
-  onShoot: (payload: { roundId: number; angle: number; strength: number; hit: boolean; flightMs: number }) => void;
+  onShoot: (payload: { roundId: number; angle: number; strength: number; hit: boolean; self: boolean; flightMs: number }) => void;
   dying?: DyingShip | null;
   /** Each seat's own avatar, `state.seats` order — tints that ship's sprite
    *  (`docs/design/illustrations.md` §4) when `/avatar-colors.json` has an
@@ -224,13 +224,14 @@ export function GravityCanvas({ game, onFlightEnd, onShoot, dying = null, seatAv
           if (elapsed >= flightMs) {
             const end = shot.result.path.at(-1);
             if (end) {
-              const targetLocal = toLocal(shipPosition(otherSeat(shot.seat)));
+              const victim = shot.result.self ? shot.seat : otherSeat(shot.seat);
+              const targetLocal = toLocal(shipPosition(victim));
               const endPx = toPixel(toLocal(end));
               const shipPx = toPixel(targetLocal);
               const shipW = width * GRAVITY_SHIP_WIDTH;
               const hull = contactPoint(endPx, shipPx, shipW, shipW / 2);
               onFlightEnd({
-                hit: shot.result.hit,
+                hit: shot.result.hit || shot.result.self === true,
                 local: toLocal(end),
                 target: targetLocal,
                 contact: { x: hull.x / width, y: hull.y / height },

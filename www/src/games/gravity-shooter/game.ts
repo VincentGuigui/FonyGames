@@ -140,7 +140,7 @@ export function flightDurationMs(path: readonly Vec[]): number {
  * flight: a shot that leaves the screen, curves back in, and leaves again
  * gets a fresh `OFFSCREEN` allowance each time, the same as the first.
  */
-export const GRAVITY_ONSCREEN_LIFETIME_MS = 20_000;
+export const GRAVITY_ONSCREEN_LIFETIME_MS = 30_000;
 export const GRAVITY_OFFSCREEN_LIFETIME_MS = 7_000;
 export const GRAVITY_PAST_OPPONENT_LIFETIME_MS = 1_000;
 
@@ -337,6 +337,8 @@ export type SimResult = {
    *  which is larger than its sprite), so the point the simulation stops at
    *  is already the impact location — no `contactPoint` walk-back needed. */
   absorbedAt?: Vec;
+  /** The missile came back and struck the ship that fired it. */
+  self?: boolean;
 };
 
 type LifetimeZone = 'onscreen' | 'offscreen' | 'past';
@@ -377,6 +379,9 @@ export function simulateShot(
 ): SimResult {
   const start = launchPosition(shooterSeat);
   const target = shipPosition(otherSeat(shooterSeat));
+  const own = shipPosition(shooterSeat);
+  // The shooter's own ship only counts once the missile has left it: it starts at the nose.
+  let clearedOwn = false;
   const v = localAimToWorldVelocity(angle, strength, shooterSeat);
 
   let x = start.x;
@@ -414,6 +419,9 @@ export function simulateShot(
     path.push({ x, y });
 
     if (Math.hypot(x - target.x, y - target.y) <= GRAVITY_HIT_RADIUS) return { path, hit: true };
+    const ownDist = Math.hypot(x - own.x, y - own.y);
+    if (ownDist > GRAVITY_HIT_RADIUS) clearedOwn = true;
+    else if (clearedOwn) return { path, hit: false, self: true };
     if (x < GRAVITY_SIM_BOUNDS_MIN || x > GRAVITY_SIM_BOUNDS_MAX || y < GRAVITY_SIM_BOUNDS_MIN || y > GRAVITY_SIM_BOUNDS_MAX) {
       return { path, hit: false };
     }
@@ -523,7 +531,7 @@ function tweenBoards(from: DisplayBoard, to: DisplayBoard, t: number): DisplayBo
 }
 
 function sameShot(a: GravityShot | null, b: GravityShot): boolean {
-  return !!a && a.shooter === b.shooter && a.angle === b.angle && a.strength === b.strength && a.hit === b.hit && a.timedOut === b.timedOut;
+  return !!a && a.shooter === b.shooter && a.angle === b.angle && a.strength === b.strength && a.hit === b.hit && a.self === b.self && a.timedOut === b.timedOut;
 }
 
 /**
@@ -732,7 +740,7 @@ export class GravityGame {
    * phone (spec §2.3, §8) — the caller sends the returned payload over the
    * wire as-is. Returns null when nothing was pulled far enough to be a shot.
    */
-  releaseAim(): { roundId: number; angle: number; strength: number; hit: boolean; flightMs: number } | null {
+  releaseAim(): { roundId: number; angle: number; strength: number; hit: boolean; self: boolean; flightMs: number } | null {
     const aim = this.#aim;
     this.#aim = null;
     const s = this.#state;
@@ -750,13 +758,13 @@ export class GravityGame {
     const { angle, strength } = aimFromFinger(aim.x, aim.y);
 
     const result = simulateShot(gravityBodies(s.starRadius, s.planets), seat, angle, strength);
-    const shot: GravityShot = { shooter: seat, angle, strength, hit: result.hit, timedOut: false };
+    const shot: GravityShot = { shooter: seat, angle, strength, hit: result.hit, self: result.self === true, timedOut: false };
     this.#animatedShot = shot;
     this.#activeShot = { seat, result, startedAt: this.#now() };
     // The flight's own wall-clock length goes up with the shot: the referee
     // holds the opponent's clock back by exactly what they are about to sit
     // through (issue #34).
-    return { roundId: s.roundId, angle, strength, hit: result.hit, flightMs: flightDurationMs(result.path) };
+    return { roundId: s.roundId, angle, strength, hit: result.hit, self: result.self === true, flightMs: flightDurationMs(result.path) };
   }
 
   /** How far into its own flight the active shot is, in ms — for the canvas

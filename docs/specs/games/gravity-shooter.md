@@ -210,7 +210,7 @@ shot only counts if it reaches the other ship
 - **inside 8 seconds**.
 
 The real flight allows more than all three — it may leave the board and curve
-back in, it may overshoot and return, and it has 20s onscreen — so a trajectory
+back in, it may overshoot and return, and it has 30s onscreen — so a trajectory
 this check accepts is one no lifetime budget and no outer wall can end early.
 It can still *miss* real shots that go the long way round; that only ever costs
 a re-roll.
@@ -326,7 +326,7 @@ never clipped mid-flight — or outstays its own welcome (issue #16), a miss:
 
 | Where the missile currently is | How long it is kept alive there |
 | --- | --- |
-| Inside the visible `[0,1]x[0,1]` board | 20s |
+| Inside the visible `[0,1]x[0,1]` board | 30s |
 | Outside the visible board, but has not yet flown past the opponent's own ship | 7s |
 | Past the opponent's own ship, without having hit it | 1s |
 
@@ -360,13 +360,22 @@ decide the outcome, which has already arrived as `hit`/the new health
 values. Any tiny floating-point difference between two phones' replays is
 therefore only ever cosmetic.
 
+### 2.3.1 A missile that comes home
+
+A missile that, having left its own ship, comes back and strikes it hurts its
+**shooter**, by the same damage curve as a hit on the opponent (flight time
+included). The simulation flags it (`self`, reported with the shot like `hit`,
+trusted the same way, §8); the referee takes the health, may end the match on it,
+and the turn passes as for any other shot. The ship's own hit zone only counts
+once the missile has cleared it, so a launch never hits its own nose.
+
 ### 2.4 The shot clock, and what it costs
 
 Every turn opens with `resolvesAt = now + flightMs + GRAVITY_SHOT_TIMEOUT_MS`
 (**13s**) and a referee alarm at that deadline. **The clock starts when the
 previous missile lands, not when it was fired** (issue #34): `flightMs` is how
 long the shooter's phone will spend animating the shot it just sent, clamped by
-the referee to `GRAVITY_MAX_FLIGHT_MS` (**10s** — the missile's own maximum
+the referee to `GRAVITY_MAX_FLIGHT_MS` (**15s** — the missile's own maximum
 onscreen life at the playback rate above), so a client cannot claim its way to
 a longer turn. Without that hold-back the opponent spent their turn watching
 somebody else's missile and then lost health to a shot they never had time to
@@ -518,7 +527,7 @@ to fire. No sensors, no permissions, nothing to fall back from.
 
 | Message | Direction | Payload | Meaning |
 | --- | --- | --- | --- |
-| `gravity-shot` | client → server | `{roundId, angle, strength, hit, flightMs}` | This turn's shot, its own claimed outcome — trusted as reported (§8) — and how long it will be on screen, which both holds the next shot clock back and decides this hit's own damage (§2.4, clamped to `GRAVITY_MAX_FLIGHT_MS`) |
+| `gravity-shot` | client → server | `{roundId, angle, strength, hit, flightMs, self}` | This turn's shot, its own claimed outcome — trusted as reported (§8) — and how long it will be on screen, which both holds the next shot clock back and decides this hit's own damage (§2.4, clamped to `GRAVITY_MAX_FLIGHT_MS`) |
 | `gravity` | server → both | see above | The planets (sent once, then echoed unchanged), health, whose turn it is, and the last shot's numbers for the receiver's own cosmetic replay (§2.3) |
 
 `gravity-shot` is only accepted from whoever `seats[turn]` actually is, and
@@ -635,15 +644,15 @@ so a screen reader gets the percentage, not just a shape.
   aim around.
 - **Accent colour** (`#818CF8`) is a first pass — worth revisiting once the
   real art exists.
-- **The three lifetime budgets (20s/7s/1s, §2.3)** are issue #16's own stated
-  numbers, untested against a real thumb — a 20-second on-screen shot in
+- **The three lifetime budgets (30s/7s/1s, §2.3)** are issue #16's own stated
+  numbers, untested against a real thumb — a 30-second on-screen shot in
   particular is a real wait if it happens often; worth revisiting after a
   playtest if it reads as dead air rather than a shot still worth watching.
   Worth noting how the speed changes moved these around. A straight,
   gravity-free crossing now takes about 2.4s at full strength and about 9.5s
   at the floor — both a touch longer again since the ships moved 20px back
   toward their own edge, which raises the board's own height and so both ends
-  of the launch-speed range with it — so the 20s ONSCREEN budget still only
+  of the launch-speed range with it — so the 30s ONSCREEN budget still only
   ever governs a shot gravity has bent into looping or lingering. The 7s
   OFFSCREEN budget, however, went from unreachable back to load-bearing when
   the minimum impulse was halved: at the old floor a sideways shot crossed the

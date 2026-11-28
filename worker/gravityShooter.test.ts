@@ -174,6 +174,23 @@ async function shooting(): Promise<void> {
   check('the match is not over yet', h.state()?.phase === 'running');
 }
 
+async function boomerang(): Promise<void> {
+  console.log('\na missile that comes home');
+  const h = harness();
+  await startGravityShooter(h.ctx, 1, [A, B]);
+  await onGravityShot(h.ctx, A, 1, 0.4, 0.6, false, 0, true);
+  check('it costs its shooter, at the floor for a short flight', h.state()?.health[0] === GRAVITY_MAX_HEALTH - GRAVITY_MIN_HIT_DAMAGE, h.state()?.health[0]);
+  check('and spares the other ship', h.state()?.health[1] === GRAVITY_MAX_HEALTH);
+  check('the turn passes', h.state()?.turn === 1 && h.state()?.lastShot?.self === true);
+  const f = harness();
+  await startGravityShooter(f.ctx, 1, [A, B]);
+  const s = f.state() as NonNullable<ReturnType<typeof f.state>>;
+  s.health[0] = GRAVITY_MIN_HIT_DAMAGE;
+  await f.ctx.save(s);
+  await onGravityShot(f.ctx, A, 1, 0.4, 0.6, false, 0, true);
+  check('and can finish it: the other player wins', f.state()?.phase === 'done' && f.state()?.winner === 1);
+}
+
 /**
  * The follow-up to issue #34: the same flight duration that already holds the
  * next shot clock also decides how hard the hit lands (spec §2.4 follow-up).
@@ -541,7 +558,7 @@ async function geometry(): Promise<void> {
   check('and from seat 1', !seatCanReachOpponent(blocked, 1, GRAVITY_STAR_R_MIN));
 }
 
-for (const t of [starting, shooting, damageScaling, movingPlanets, garbage, timeout, flightHoldsTheClock, ending, walkout, deadlines, solo, geometry]) {
+for (const t of [starting, shooting, damageScaling, boomerang, movingPlanets, garbage, timeout, flightHoldsTheClock, ending, walkout, deadlines, solo, geometry]) {
   await t();
 }
 

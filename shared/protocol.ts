@@ -299,7 +299,7 @@ export type ClientMessage =
    *  back by that much so the opponent's turn does not start while someone
    *  else's missile is still on screen (issue #34); it is clamped to
    *  `GRAVITY_MAX_FLIGHT_MS`, so claiming a long flight buys no extra time. */
-  | { t: 'gravity-shot'; d: { roundId: number; angle: number; strength: number; hit: boolean; flightMs: number } }
+  | { t: 'gravity-shot'; d: { roundId: number; angle: number; strength: number; hit: boolean; self: boolean; flightMs: number } }
   /**
    * Color Match: this phone's pick for the level in flight (spec §6). A
    * colour, never a score — the referee computes what it is worth, because a
@@ -1127,6 +1127,8 @@ export type GravityShot = {
   angle: number;
   strength: number;
   hit: boolean;
+  /** The missile came back and struck its own shooter, who pays for it. */
+  self?: boolean;
   /** Nobody aimed this one: the referee's own marker for a turn whose shot
    *  clock ran out (spec §2.4). A receiving phone animates no flight for it and
    *  draws the blast on the shooter's own ship instead. An explicit flag rather
@@ -3019,12 +3021,12 @@ export const GRAVITY_SHOT_TIMEOUT_MS = 13_000;
  * by reporting a flight that never ends.
  *
  * It is the missile's own maximum life seen at the client's playback rate:
- * `GRAVITY_ONSCREEN_LIFETIME_MS` (20s of simulated flight) at
+ * `GRAVITY_ONSCREEN_LIFETIME_MS` (30s of simulated flight) at
  * `GRAVITY_PLAYBACK_RATE` (2x). Both of those are client-only tuning and stay
  * in `www/src/games/gravity-shooter/game.ts`; this is the one number the
  * referee needs, and that file's own test asserts the two still agree.
  */
-export const GRAVITY_MAX_FLIGHT_MS = 10_000;
+export const GRAVITY_MAX_FLIGHT_MS = 15_000;
 
 /**
  * The same flight duration decides damage, not just the shot clock (follow-up

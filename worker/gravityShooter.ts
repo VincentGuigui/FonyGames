@@ -550,6 +550,8 @@ export async function onGravityShot(
   /** How long this shot will be on screen — the next turn's clock waits it out
    *  (issue #34). Clamped, so a client cannot claim its way to a longer turn. */
   flightMs: number,
+  /** The missile came back and struck its own shooter. */
+  self = false,
 ): Promise<void> {
   const g = await ctx.load();
   if (!g || g.phase !== 'running' || g.roundId !== roundId) return;
@@ -564,15 +566,23 @@ export async function onGravityShot(
   const landed = hit === true;
   const watching = Number.isFinite(flightMs) ? Math.max(0, Math.min(GRAVITY_MAX_FLIGHT_MS, flightMs)) : 0;
 
-  g.lastShot = { shooter, angle: safeAngle, strength: safeStrength, hit: landed, timedOut: false };
+  const boomerang = !landed && self;
+  g.lastShot = { shooter, angle: safeAngle, strength: safeStrength, hit: landed, self: boomerang, timedOut: false };
   // The longer this missile was watched, the harder it lands (spec §2.4
   // follow-up) — `watching` is the same clamped duration the next turn's shot
   // clock already waits out, so a claimed flight cannot buy extra damage
   // beyond what the shot clock itself would allow.
   if (landed) g.health[opponent] = Math.max(0, g.health[opponent] - gravityHitDamage(watching));
 
+  // A missile that comes home hurts whoever fired it, by the same curve.
+  if (boomerang) g.health[shooter] = Math.max(0, g.health[shooter] - gravityHitDamage(watching));
+
   if (g.health[opponent] <= 0) {
     await finish(ctx, g, shooter);
+    return;
+  }
+  if (g.health[shooter] <= 0) {
+    await finish(ctx, g, opponent);
     return;
   }
 

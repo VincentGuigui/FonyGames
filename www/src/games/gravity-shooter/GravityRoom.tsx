@@ -179,7 +179,7 @@ function GravityRoomInner({ game: card, code }: { game: GameCard; code: string }
   );
 
   const onShoot = useCallback(
-    (payload: { roundId: number; angle: number; strength: number; hit: boolean; flightMs: number }) => {
+    (payload: { roundId: number; angle: number; strength: number; hit: boolean; self: boolean; flightMs: number }) => {
       client?.send({ t: 'gravity-shot', d: payload });
       redraw((n) => n + 1);
     },
@@ -226,6 +226,7 @@ function GravityRoomInner({ game: card, code }: { game: GameCard; code: string }
     const otherSeatIndex = mySeat === 0 ? 1 : 0;
     const opponentHealth = mySeat !== null ? displayedHealth[otherSeatIndex] : 0;
     const isMyTurn = game.isMyTurn;
+    const turnName = nameOf(state.seats[state.turn] ?? '');
 
     return (
       <div class="gravity" style={{ '--game-accent': card.accent } as JSX.CSSProperties}>
@@ -235,7 +236,7 @@ function GravityRoomInner({ game: card, code }: { game: GameCard; code: string }
               ? text({ en: 'That was the winning shot…', fr: 'Voici le tir décisif…' })
               : isMyTurn
                 ? text({ en: 'Your turn', fr: 'À vous' })
-                : text({ en: 'Their turn', fr: 'Au tour adverse' })
+                : text({ en: `${turnName}’s turn`, fr: `Au tour de ${turnName}` })
           }
           title={card.title}
           concept={card.concept}

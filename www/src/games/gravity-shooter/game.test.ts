@@ -159,6 +159,22 @@ function velocity(): void {
   check('exactly mirrored, not independently tuned', seat0.x === -seat1.x && seat0.y === -seat1.y);
 }
 
+function boomerangShots(): void {
+  console.log('\na missile that comes home hits its shooter');
+  // A heavy planet right above the shooter bends a gentle shot back down onto it.
+  const bodies: GravityPlanet[] = [{ x: 0.5, y: 0.7, r: 0.12, art: 0 }, { x: 0.9, y: 0.1, r: 0.01, art: 1 }];
+  let found: ReturnType<typeof simulateShot> | null = null;
+  for (let a = -1.5; a <= 1.5 && !found; a += 0.05) {
+    for (let st = 0; st <= 1 && !found; st += 0.05) {
+      const r = simulateShot(bodies, 0, a, st);
+      if (r.self) found = r;
+    }
+  }
+  check('some shot comes back and strikes its own ship', found !== null);
+  check('and is not a hit on the opponent', found?.hit === false);
+  check('a shot never hits its own ship at the moment it leaves', simulateShot(bodies, 0, 0, 0).path.length > 2);
+}
+
 function determinism(): void {
   console.log('\nthe same shot always flies the same way');
 
@@ -636,7 +652,7 @@ function shotClockCountdown(): void {
   check('and recovers once the clock is back before the deadline', game.canAim);
 }
 
-for (const t of [viewFlip, aiming, velocity, determinism, symmetry, simBoundsWiderThanTheBoard, targets, playback, lifetime, impulseRange, shipSizedHitbox, replayUsesTheBoardTheShotWasFiredOn, movingBoardIsHeldThenEased, theStarBlocksTheMiddle, missileAimAndImpact, timedOutTurnIsNotAFlight, shotClockCountdown]) {
+for (const t of [viewFlip, aiming, velocity, determinism, boomerangShots, symmetry, simBoundsWiderThanTheBoard, targets, playback, lifetime, impulseRange, shipSizedHitbox, replayUsesTheBoardTheShotWasFiredOn, movingBoardIsHeldThenEased, theStarBlocksTheMiddle, missileAimAndImpact, timedOutTurnIsNotAFlight, shotClockCountdown]) {
   t();
 }
 
