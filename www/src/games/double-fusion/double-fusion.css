@@ -554,6 +554,15 @@
   font-size: var(--font-small);
 }
 
+.merge-options__mode:focus-visible {
+  outline: none;
+}
+
+/* The page's orange focus ring would sit on top of the game's own pink. */
+.merge-options :focus-visible {
+  outline-color: var(--game-accent, var(--color-accent));
+}
+
 .merge-options__card--on {
   border-color: var(--game-accent, var(--color-accent));
   background: color-mix(in srgb, var(--game-accent, var(--color-accent)) 18%, var(--color-surface));
