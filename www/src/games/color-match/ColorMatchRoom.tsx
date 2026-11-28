@@ -209,6 +209,7 @@ function ColorMatchRoomInner({ game: card, code }: { game: GameCard; code: strin
         >
           {revealing ? (
             <>
+              <div class="cmatch__stats">
               <p class="cmatch__precision">
                 {text({ en: 'Precision:', fr: 'Précision :' })}{' '}
                 {mine?.accuracy === 100 ? (
@@ -233,6 +234,7 @@ function ColorMatchRoomInner({ game: card, code }: { game: GameCard; code: strin
                   text({ en: 'no answer', fr: 'aucune réponse' })
                 )}
               </p>
+              </div>
               <p class="cmatch__points-line">
                 + <strong class="cmatch__points">{mine?.score ?? 0}</strong> {text({ en: 'Points', fr: 'Points' })}
               </p>
