@@ -15,7 +15,7 @@ export const CARD: GameCard = {
   pitch: 'Climb a wall of pegs, one tentacle at a time',
   concept: 'Drag your octopus’s tentacles from peg to peg and climb higher than everyone else on the same reef wall.',
   rules: [
-    'Drag a tentacle onto a peg to climb; drop it on empty space to let go. Keep at least two holding.',
+    'Drag a tentacle onto a peg to climb; drop it on empty space to let go. Keep one holding.',
     'Holding by two spread wide, pull the octopus back and let go to leap. One tentacle alone gives way after 3 s.',
     'A peg holds one tentacle — but one a rival has sat on for 3 s can be taken.',
   ],

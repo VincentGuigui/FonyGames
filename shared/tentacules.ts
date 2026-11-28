@@ -33,12 +33,17 @@ export const LAUNCH_SPEED = Math.sqrt(2 * GRAVITY * MAX_LEAP);
 export const REACH_SLACK = 0.02;
 
 /** The centre of the starting star. */
-const START_STAR: Point = { x: 0.5, y: 0.3 };
+const START_STAR: Point = { x: 0.5, y: 0.45 };
 
-/** Each player's own five starting pegs — ids −1 to −5 — round the body, as a star. */
+/** The direction tentacle `arm` points in when it hangs free: up-right, then up-left. */
+export function armHome(arm: number): number {
+  return Math.PI / 4 + (arm * Math.PI) / 2;
+}
+
+/** Each player's own starting pegs — ids −1 and −2 — one either side of the body. */
 export function startPegs(): Peg[] {
   return Array.from({ length: TENT_ARMS }, (_, k) => {
-    const a = Math.PI / 2 + (k * 2 * Math.PI) / TENT_ARMS;
+    const a = armHome(k);
     return { id: -(k + 1), x: START_STAR.x + 0.28 * Math.cos(a), y: START_STAR.y + 0.28 * Math.sin(a) };
   });
 }
@@ -60,7 +65,7 @@ export function dist(a: Point, b: Point): number {
 
 /* ── The body (spec §2.1) ────────────────────────────────────────────────── */
 
-/** How far up the body pulls itself, from the centre of its pegs (0) to its full stretch (1). */
+/** How far down the body hangs, from the centre of its pegs (0) to the lowest point both reach (1). */
 export const LIFT = 0.7;
 /** Hanging by one tentacle, the body dangles this far below its peg. */
 export const HANG_DROP = 0.15;
@@ -107,10 +112,10 @@ function stretch(pegs: readonly Point[], slack = 0): Point | null {
 }
 
 /**
- * Where a body held by these pegs sits (spec §2.1). It pulls itself up: with
- * four or five tentacles most of the way from the centre of its pegs to the
- * highest point every tentacle still reaches; with two or three it hangs most
- * of the way down to the lowest point they reach; on one it dangles just below. Null when nothing holds it, or nothing could.
+ * Where a body held by these pegs sits (spec §2.1). Two tentacles cannot pull it
+ * up, so it hangs: most of the way down from the centre of its pegs to the lowest
+ * point both reach. On one it dangles just below. Null when nothing holds it, or
+ * nothing could.
  */
 export function place(pegs: readonly Point[]): Point | null {
   if (pegs.length === 0) return null;
@@ -118,20 +123,12 @@ export function place(pegs: readonly Point[]): Point | null {
     const [p] = pegs as [Point];
     return { x: p.x, y: p.y - HANG_DROP };
   }
-  const top = stretch(pegs);
-  if (top === null) return null;
+  const mirrored = stretch(pegs.map((q) => ({ x: q.x, y: -q.y })));
+  if (mirrored === null) return null;
+  const low = { x: mirrored.x, y: -mirrored.y };
   const c = centroid(pegs);
-  if (pegs.length < 4) {
-    // Too few tentacles to pull itself up: it hangs, as low as they let it.
-    const mirrored = stretch(pegs.map((q) => ({ x: q.x, y: -q.y })));
-    const low = mirrored && { x: mirrored.x, y: -mirrored.y };
-    if (low) {
-      const body = { x: c.x + (low.x - c.x) * LIFT, y: c.y + (low.y - c.y) * LIFT };
-      return within(body, pegs, 0) ? body : low;
-    }
-  }
-  const body = { x: c.x + (top.x - c.x) * LIFT, y: c.y + (top.y - c.y) * LIFT };
-  return within(body, pegs, 0) ? body : top;
+  const body = { x: c.x + (low.x - c.x) * LIFT, y: c.y + (low.y - c.y) * LIFT };
+  return within(body, pegs, 0) ? body : low;
 }
 
 /** Can a body hold all of these at once: some point is within reach of every one. */

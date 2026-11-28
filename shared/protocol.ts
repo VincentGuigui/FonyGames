@@ -4116,7 +4116,7 @@ export const TENT_MIN_PLAYERS = PLAYERS.tentacules[0];
 export const TENT_MAX_PLAYERS = PLAYERS.tentacules[1];
 export const TENT_MODES = ['trial', 'summit'] as const;
 export type TentMode = (typeof TENT_MODES)[number];
-export const TENT_ARMS = 5;
+export const TENT_ARMS = 2;
 export const TENT_COUNTDOWN_MS = 3000;
 /** Time trial: one minute, the highest point reached wins. */
 export const TENT_TRIAL_MS = 60_000;

@@ -1,5 +1,5 @@
 import { TENT_ARMS, TENT_SQUAT_MS, TENT_SUMMIT_M, TENT_HANG_MS } from '../../../../shared/protocol';
-import { REACH, START_BODY, bandPegs, startPegs, type Peg, type Point } from '../../../../shared/tentacules';
+import { REACH, START_BODY, armHome, bandPegs, startPegs, type Peg, type Point } from '../../../../shared/tentacules';
 import { art, type SpriteSheet } from '../../core/art/sprites';
 import { ART_REFERENCE_HUE, hexHue, rotatedPixel } from '../../core/art/tint';
 import happyArt from './art/octopus-happy.svg?url&no-inline';
@@ -118,13 +118,13 @@ function sy(f: Frame, y: number): number {
 
 /** The point a tentacle leaves the head from, round its base. */
 function root(body: Point, arm: number): Point {
-  const a = Math.PI / 2 + (arm * 2 * Math.PI) / TENT_ARMS;
+  const a = armHome(arm);
   return { x: body.x + Math.cos(a) * HEAD * 0.18, y: body.y + Math.sin(a) * HEAD * 0.12 };
 }
 
 /** Where a free tentacle hangs: out from its root, drooping, swaying a little and trailing the body's motion. */
 export function dangle(body: Point, arm: number, now: number, reduced: boolean, vel: Point = { x: 0, y: 0 }): Point {
-  const a = Math.PI / 2 + (arm * 2 * Math.PI) / TENT_ARMS;
+  const a = armHome(arm);
   const sway = reduced ? 0 : Math.sin(now / 420 + arm * 1.7) * 0.02;
   const lag = reduced ? 0 : 0.05;
   return { x: body.x + Math.cos(a) * 0.13 + sway - vel.x * lag, y: body.y + Math.sin(a) * 0.08 - 0.07 - vel.y * lag };

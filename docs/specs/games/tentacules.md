@@ -4,7 +4,7 @@
 | --- | --- |
 | **Slug** | `tentacules` |
 | **Catchy sentence** | Climb a wall of pegs, one tentacle at a time |
-| **Illustration** | `www/src/games/tentacules/art/card.svg` — a cute round coral octopus with big shiny eyes and pink cheeks, star-shaped, its five tentacles gripping pegs on a reef wall, one reaching for a higher peg |
+| **Illustration** | `www/src/games/tentacules/art/card.svg` — a cute round coral octopus with big shiny eyes and pink cheeks, hanging between its two tentacles gripping pegs on a reef wall |
 | **Players** | 1–8 |
 | **Round length** | 1 min (Time trial); about 1 min, capped at 2 min (Summit) |
 | **Inputs** | touch |
@@ -13,24 +13,23 @@
 
 ## 1. Pitch
 
-You are a five-armed octopus at the foot of a reef wall studded with pegs. Drag
+You are a two-armed octopus at the foot of a reef wall studded with pegs. Drag
 one tentacle at a time to a higher peg and haul yourself up; stretch too far and
-it will not reach, hang by one arm too long and you drop. When two arms hold you
+it will not reach, hang by one arm too long and you drop. When both arms hold you
 wide apart you can pull back and fling yourself up like a slingshot. Everyone
 climbs the same wall, and the other octopuses are shadows climbing beside you —
 shadows that hold their pegs, so a peg one of them is on is not yours to take.
 
 ## 2. Core loop
 
-In the lobby: *"Drag a tentacle onto a peg to climb. Keep at least two holding
+In the lobby: *"Drag a tentacle onto a peg to climb. Keep one holding
 on. Spread wide on two? Pull the octopus back and let go to leap."*
 
 1. The round starts after a 3·2·1. Every octopus sits at the bottom of the wall,
-   its five tentacles on its own five starting pegs around it, in its
-   five-pointed star.
+   its two tentacles on its own two starting pegs, one either side of it.
 2. The player drags the tip of one tentacle and drops it on a peg. It sticks if
    the peg is within reach (§2.1); otherwise it springs back to the peg it left.
-3. The body settles between the pegs it holds, keeping its star shape, so moving
+3. The body hangs between the pegs it holds, so moving
    arms upward moves the octopus upward.
 4. Once the body reaches the middle of the screen it stays there and the **wall
    scrolls down** instead.
@@ -54,25 +53,19 @@ screen.
   further than that is refused, and the tentacle visibly stretches to its limit
   and springs back — the elasticity is the feedback. While a dragged tentacle
   is over a peg it would grab, it turns **green**; past its reach, red.
-- **The body pulls itself up, or hangs**: with four or five tentacles it sits
-  70 % of the way from the centre of its pegs to the highest point every held
-  tentacle still reaches (`place`), so reaching a higher peg lifts it and the
-  star shows. With two or three it lacks the strength and hangs 70 % of the way
-  down to the lowest point they reach, below its pegs. Hanging by one tentacle,
-  it dangles just below the peg. (A plain
-  centroid was tried first: five tentacles stacked low anchored the body so far
-  down that nothing above was ever in reach.)
+- **The body hangs** (`place`): from two pegs it sits 70 % of the way down from
+  the centre of its pegs to the lowest point both tentacles reach, below its
+  pegs. Hanging by one tentacle, it dangles just below the peg.
 - **Gravity and wobble** (drawing only — where the body *is* for the rules stays
   `place`, which the referee computes too): the drawn body hangs from its holds
   on a spring. It sags a little below its resting place for each tentacle
-  missing, a grab or a let-go sets it swinging, and it settles; with one or two
-  tentacles it also sways gently side to side, with five it hangs almost still.
+  missing, a grab or a let-go sets it swinging, and it settles; by one
+  tentacle it also sways gently side to side, by both it hangs almost still.
   The head leans against the swing and stretches or squashes like jelly with the
   fall, the tentacles trail the motion, and free ones dangle and sway. With
   reduced motion it just arrives, with none of this.
 - **Letting go**: a tentacle dropped on empty space lets go and dangles; a drop
-  on a peg out of reach springs back to the peg it left. Letting low tentacles
-  go is how a climber stops them anchoring the body.
+  on a peg out of reach springs back to the peg it left.
 - **A peg holds one tentacle**, from anyone. A peg held by your own tentacle
   cannot take another. A peg held by **another player** is drawn ringed in
   their colour, and can be **taken over once it has been held 3 s**
@@ -80,7 +73,7 @@ screen.
   off. Held for less than 3 s, it is still theirs, and the drop springs back as
   an out-of-reach one does. So a climber can be bumped but not walled in.
 - **Starting pegs are each player's own**, not part of the shared wall: every
-  octopus starts — and starts again after a fall to the bottom — on five pegs
+  octopus starts — and starts again after a fall to the bottom — on two pegs
   only it can use and only it sees.
 - One drag at a time: a second finger is ignored while a tentacle is held.
 
@@ -106,7 +99,7 @@ screen.
 - While falling the player may drag any tentacle to any peg within reach of the
   body *at that moment*; it grabs, the fall stops, and the one-tentacle clock
   starts.
-- Falling below the starting height resets the octopus onto the five starting
+- Falling below the starting height resets the octopus onto the two starting
   pegs. The round clock keeps running; the fall is the penalty.
 
 ### 2.4 The wall
@@ -208,7 +201,7 @@ holds which peg**, every player's height and best, the finish and the winner.
 | `tentacules-grab` | phone → server | `{ roundId, arm, peg }` | Tentacle `arm` (0–4) now holds `peg` |
 | `tentacules-let-go` | phone → server | `{ roundId, arms }` | These tentacles let go (a fall, a launch, a lift to move one) |
 | `tentacules-reset` | phone → server | `{ roundId }` | Fell past the bottom: back on its own starting pegs |
-| `tentacules` | server → all | `TentaculesState`: round id, phase, seed, mode, startsAt, endsAt, per player `{ holds, since, best, bestAt, finishedMs? }` — `holds` the five pegs held (or null), `since` when each hold began — and the winner | The round as the referee knows it |
+| `tentacules` | server → all | `TentaculesState`: round id, phase, seed, mode, startsAt, endsAt, per player `{ holds, since, best, bestAt, finishedMs? }` — `holds` the two pegs held (or null), `since` when each hold began — and the winner | The round as the referee knows it |
 
 - **A peg is exclusive, so the referee decides**, by arrival. A grab of a free
   peg is accepted. A grab of a peg another player has held for less than 3 s is

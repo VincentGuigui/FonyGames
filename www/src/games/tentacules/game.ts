@@ -4,6 +4,7 @@ import {
   MAX_PULL,
   REACH,
   START_BODY,
+  armHome,
   canGrab,
   dist,
   launchVelocity,
@@ -44,17 +45,16 @@ export const SNAP = 0.08;
 /**
  * The drawn body hangs from its holds on a spring: gravity sags it, a grab or a
  * let-go sets it swinging, and it settles. Fewer tentacles means a looser spring
- * and a longer wobble; five hold it almost still. Only the drawing — where the
+ * and a longer wobble; both hold it almost still. Only the drawing — where the
  * body *is* for the rules stays `rest()`, which the referee computes too.
  */
 const SPRING = 70;
 const DAMPING_BASE = 7;
 const DAMPING_PER_ARM = 2.2;
 /** How far a body sags below its resting place, per missing tentacle (wall units). */
-const SAG_PER_MISSING = 0.01;
-/** A gentle push side to side while hanging by one or two tentacles. */
+const SAG_PER_MISSING = 0.04;
+/** A gentle push side to side while hanging by one tentacle. */
 const SWAY_ONE = 1.2;
-const SWAY_TWO = 0.6;
 /** Falling faster than this would tunnel past pegs a thumb could catch. */
 const TERMINAL = 5;
 /** Below the start by this much, a fall puts the octopus back on its starting pegs. */
@@ -146,7 +146,7 @@ export function tick(o: Octo, dt: number, now: number, near: readonly Peg[], tak
     const n = heldPegs(o).length;
     const damping = calm ? 2 * Math.sqrt(SPRING) : DAMPING_BASE + DAMPING_PER_ARM * n;
     const sag = calm ? 0 : SAG_PER_MISSING * (TENT_ARMS - n);
-    const sway = calm ? 0 : (n === 1 ? SWAY_ONE : n === 2 ? SWAY_TWO : 0) * Math.sin(now / 255);
+    const sway = calm ? 0 : (n === 1 ? SWAY_ONE : 0) * Math.sin(now / 255);
     const ax = SPRING * (target.x - o.body.x) - damping * o.vel.x + sway;
     const ay = SPRING * (target.y - sag - o.body.y) - damping * o.vel.y;
     const vel = { x: o.vel.x + ax * dt, y: o.vel.y + ay * dt };
@@ -187,7 +187,7 @@ export function armToward(body: Point, peg: Point): number {
   let best = 0;
   let gap = Infinity;
   for (let k = 0; k < TENT_ARMS; k++) {
-    const home = Math.PI / 2 + (k * 2 * Math.PI) / TENT_ARMS;
+    const home = armHome(k);
     let d = Math.abs(a - home) % (2 * Math.PI);
     if (d > Math.PI) d = 2 * Math.PI - d;
     if (d < gap) {

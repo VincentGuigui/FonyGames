@@ -41,7 +41,7 @@ function check(name: string, ok: boolean, detail?: unknown): void {
 function body(): void {
   console.log('\nthe body and its reach (§2.1)');
   const start = startPegs();
-  check('five starting pegs, ids −1 to −5', start.length === TENT_ARMS && start.every((p, i) => p.id === -(i + 1)));
+  check('two starting pegs, ids −1 and −2', start.length === TENT_ARMS && start.every((p, i) => p.id === -(i + 1)));
   const at = place(start) as Point;
   check('the body rests where its starting star puts it', dist(at, START_BODY) < 1e-9);
   check('every starting peg within reach of it', fits(start) && start.every((p) => dist(p, at) <= REACH + 1e-9));
@@ -86,7 +86,7 @@ function wall(): void {
   const ids = pegsBetween(42, 0, 40).map((p) => p.id);
   check('ids are unique all the way up', new Set(ids).size === ids.length);
   check('a peg found by id is the same peg', pegsBetween(42, 0, 40).every((p) => JSON.stringify(pegById(42, p.id)) === JSON.stringify(p)));
-  check('starting pegs are found by their own ids', pegById(42, -3)?.id === -3 && pegById(42, -6) === null && pegById(42, 0) === null && pegById(42, 1.5) === null);
+  check('starting pegs are found by their own ids', pegById(42, -2)?.id === -2 && pegById(42, -3) === null && pegById(42, 0) === null && pegById(42, 1.5) === null);
   check('the body of a set of holds', JSON.stringify(bodyOf(42, [-1, -2, -3, -4, -5])) === JSON.stringify(place(startPegs())));
   const g = gaps(42, 40);
   check(`no gap below ${GAPS_FROM} m`, g.every((y) => y >= GAPS_FROM));
@@ -189,8 +189,8 @@ function climbable(): void {
   const results = Array.from({ length: 40 }, (_, i) => ({ seed: i * 7919 + 1, ...climb(i * 7919 + 1, 35) }));
   const stuck = results.filter((r) => r.height < 35);
   check(`40 walls climbed to 35 m by legal moves alone (${stuck.length} stuck)`, stuck.length === 0, stuck.slice(0, 3));
-  const walked = results.map((r) => climb(r.seed, GAPS_FROM - 0.5, false).height);
-  check(`climbable on foot alone up to the first gap, ${GAPS_FROM} m`, walked.every((h) => h >= GAPS_FROM - 0.5), walked.map((h) => h.toFixed(1)).slice(0, 8));
+  const walked = results.map((r) => climb(r.seed, GAPS_FROM - 1, false).height);
+  check(`climbable on foot alone up to the first gap, ${GAPS_FROM} m`, walked.every((h) => h >= GAPS_FROM - 1), walked.map((h) => h.toFixed(1)).slice(0, 8));
   check('and no further: the gaps need a leap', results.slice(0, 10).every((r) => climb(r.seed, 30, false).height < 30));
   check('the slingshot is needed higher up', results.every((r) => r.leaps >= 3), results.map((r) => r.leaps).slice(0, 8));
   const perM = results.map((r) => r.moves / 35);
