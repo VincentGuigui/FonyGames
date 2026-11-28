@@ -62,7 +62,7 @@ function cadence(): void {
   check('halfway up the ramp is halfway up the rate', near(blinkRate(BLINK_RAMP_MS / 2), (BLINK_START_RATE + BLINK_MAX_RATE) / 2));
   // The rate starts climbing at once, so the first blink is a little under two seconds.
   check(`the first blink is over within two seconds (${litMoment(1).toFixed(0)} ms)`, blinksAt(2000) >= 1 && blinksAt(1000) < 1);
-  check(`the first minute holds 915 blinks (${blinksAt(BLINK_RAMP_MS).toFixed(1)})`, near(blinksAt(BLINK_RAMP_MS), 915));
+  check(`the ramp holds 2745 blinks (${blinksAt(BLINK_RAMP_MS).toFixed(1)})`, near(blinksAt(BLINK_RAMP_MS), 2745));
   check('then exactly 30 more a second', near(blinksAt(BLINK_RAMP_MS + 1000) - blinksAt(BLINK_RAMP_MS), 30));
   check('the count is continuous across the ramp', near(blinksAt(BLINK_RAMP_MS - 1e-6), blinksAt(BLINK_RAMP_MS + 1e-6), 1e-3));
   let rising = true;

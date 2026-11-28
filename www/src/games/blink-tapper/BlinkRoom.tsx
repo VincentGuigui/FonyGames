@@ -35,6 +35,9 @@ import './blink-tapper.css';
  * only re-renders when the numbers on screen change. The one thing that
  * reaches outside is the final report (spec §6).
  */
+/** One shared handler, so re-adding it on every render is a no-op. */
+const noSelect = (e: Event): void => e.preventDefault();
+
 export function BlinkRoom(props: { game: GameCard }): JSX.Element {
   return <RoomGate game={props.game}>{(code, card) => <BlinkRoomInner game={card} code={code} />}</RoomGate>;
 }
@@ -228,10 +231,14 @@ function BlinkRoomInner({ game: card, code }: { game: GameCard; code: string }):
               key={i}
               type="button"
               class="blink__light"
-              ref={(el) => { lightEls.current[i] = el as HTMLButtonElement | null; }}
+              ref={(el) => {
+                lightEls.current[i] = el as HTMLButtonElement | null;
+                el?.addEventListener('selectstart', noSelect);
+              }}
               aria-label={text({ en: `Light ${i + 1}`, fr: `Lumière ${i + 1}` })}
               disabled={finished}
               onPointerDown={(e) => { e.preventDefault(); tap(i); }}
+              onContextMenu={(e) => e.preventDefault()}
             />
           ))}
         </div>

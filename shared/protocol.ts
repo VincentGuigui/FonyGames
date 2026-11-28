@@ -3913,7 +3913,7 @@ export const BLINK_MAX_PLAYERS = PLAYERS['blink-tapper'][1];
  *  ramp takes; the rate climbs linearly between them, then holds (spec §2.1). */
 export const BLINK_START_RATE = 0.5;
 export const BLINK_MAX_RATE = 30;
-export const BLINK_RAMP_MS = 60_000;
+export const BLINK_RAMP_MS = 180_000;
 
 /** The share of each blink the light is on for. */
 export const BLINK_ON_FRACTION = 0.5;

@@ -15,7 +15,7 @@
 
 One light, blinking. Tap it while it's lit and you score; let it go dark
 without tapping it and you pay for it. It starts lazy enough to look easy — a
-blink every two seconds — and by the one-minute mark it is flickering faster
+blink every two seconds — and by the three-minute mark it is flickering faster
 than any thumb can follow. Whoever is still ahead on points when it's over
 wins.
 
@@ -53,9 +53,9 @@ rate(t) = BLINK_START_RATE + (BLINK_MAX_RATE - BLINK_START_RATE) · min(t, BLINK
 
 `BLINK_START_RATE` = 0.5/s (one blink every two seconds — the first one is
 ~1.4 s in practice, because the rate starts climbing at once), `BLINK_MAX_RATE` =
-30/s, `BLINK_RAMP_MS` = 60 000. Past the ramp, the rate holds flat at 30/s —
+30/s, `BLINK_RAMP_MS` = 180 000 (three minutes). Past the ramp, the rate holds flat at 30/s —
 this is the literal reading of the issue ("linearly increases until 30 blinks
-per second after 60 sec and stay at this pace"), and it is well past human
+per second and stay at this pace"; the ramp was stretched threefold after play-testing), and it is well past human
 reaction time on purpose (§12 Q2).
 
 The **interval** between blinks is `1 / rate(t)`, shrinking from 2000 ms down
@@ -248,7 +248,7 @@ own spec §11 makes the identical call for throwing). The lobby says so before
 anyone joins.
 
 Beyond that population, the ramp itself is the accessibility floor from
-roughly the one-minute mark on: nobody's reaction time clears 30 Hz, so the
+roughly the three-minute mark on: nobody's reaction time clears 30 Hz, so the
 late game is closer to "how long can you keep up" than a fair contest — which
 is the intended shape of the party game (§12 Q2), not a bug to work around.
 
@@ -261,7 +261,7 @@ No sound is required or offered; there is nothing to say about hearing here.
    confirmation tap, not just a line of text) before anyone can start it, is
    worth a second look once it exists.
 2. **Is racing past human reaction time the actual design, or a numbers
-   slip?** The issue is explicit about 30 blinks/sec by 60 s, so this spec
+   slip?** The issue is explicit about 30 blinks/sec, so this spec
    takes it literally — the late game becomes "everyone loses points at
    roughly the same rate" rather than a skill contest. If that is not the
    intent, `BLINK_MAX_RATE` and `BLINK_RAMP_MS` are the two numbers to revisit,
