@@ -160,7 +160,9 @@ results.
   holding on; worried brows and a wobbly mouth hanging by one tentacle;
   squeezed eyes and an "o" mouth while pulling back the slingshot; a delighted
   open smile in flight; dizzy spiral eyes after a fall. The faces are sprites
-  in `art/` (one SVG per expression), the head shape stays the same. Tentacles
+  in `art/` (one SVG per expression), the head shape stays the same. Six more tentacles only decorate and cannot be
+  grabbed: four hang under the body and two stand on the head like antennae, all
+  swaying (held still with reduced motion). The playing tentacles
   are drawn as soft tapering curves with a row of little suckers; a held one
   ends in a **hook**: it passes the peg on its inner side, turns right round it and comes back on the outer side, the tip kicking out a little. A dragged
   tentacle follows the finger, turning red at the edge of its reach. Yellow

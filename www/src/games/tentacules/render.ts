@@ -211,6 +211,58 @@ function tentacle(
   ctx.restore();
 }
 
+/** One tapering, curved wisp from (x0, y0) to (x1, y1), bowed through (cx, cy). */
+function wisp(ctx: CanvasRenderingContext2D, x0: number, y0: number, cx: number, cy: number, x1: number, y1: number, width: number, color: string): void {
+  const steps = 10;
+  let px = x0;
+  let py = y0;
+  ctx.strokeStyle = color;
+  ctx.lineCap = 'round';
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    const x = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * cx + t * t * x1;
+    const y = (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * cy + t * t * y1;
+    ctx.lineWidth = width * (1 - 0.7 * t);
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    px = x;
+    py = y;
+  }
+}
+
+/**
+ * Six tentacles that only decorate: four hanging under the body and two
+ * antennae on the head, all swaying. Drawn in the head's own frame (so they lean
+ * and squash with it), the legs behind the head and the antennae in front.
+ */
+function decor(ctx: CanvasRenderingContext2D, f: Frame, body: Point, part: 'legs' | 'antennae', color: string, alpha: number, tilt = 0, squash = 1): void {
+  const size = HEAD * f.w;
+  const t = f.reduced ? 0 : f.now;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(sx(f, body.x), sy(f, body.y));
+  ctx.rotate(tilt);
+  ctx.scale(1 / squash, squash);
+  if (part === 'legs') {
+    for (let i = 0; i < 4; i++) {
+      const x0 = (i - 1.5) * size * 0.2;
+      const sway = Math.sin(t / 520 + i * 1.4) * size * 0.14;
+      const len = size * (0.5 + 0.06 * (i % 2));
+      wisp(ctx, x0, size * 0.1, x0 + sway * 0.4, size * 0.1 + len * 0.55, x0 + sway, size * 0.1 + len, size * 0.1, color);
+    }
+  } else {
+    for (const side of [-1, 1]) {
+      const x0 = side * size * 0.16;
+      const y0 = -size * 0.76;
+      const sway = Math.sin(t / 430 + side * 1.1) * size * 0.07;
+      wisp(ctx, x0, y0, x0 + side * size * 0.12 + sway, y0 - size * 0.2, x0 + side * size * 0.3 + sway * 1.6, y0 - size * 0.3 + sway * 0.4, size * 0.09, color);
+    }
+  }
+  ctx.restore();
+}
+
 /** The head, leaning and squashing about the point the tentacles leave it from. */
 function head(ctx: CanvasRenderingContext2D, f: Frame, body: Point, face: Face, tint: string, alpha: number, tilt = 0, squash = 1): void {
   const size = HEAD * f.w;
@@ -314,7 +366,9 @@ export function draw(ctx: CanvasRenderingContext2D, f: Frame): void {
     s.holds.forEach((p, arm) => {
       tentacle(ctx, f, root(s.body as Point, arm), p ?? dangle(s.body as Point, arm, f.now, f.reduced), '#0B1020', 0.4, false, p !== null);
     });
+    decor(ctx, f, s.body, 'legs', '#0B1020', 0.3);
     head(ctx, f, s.body, 'happy', s.tint, 0.38);
+    decor(ctx, f, s.body, 'antennae', '#0B1020', 0.3);
     ctx.font = `600 ${Math.round(w * 0.034)}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(255,255,255,0.75)';
@@ -364,7 +418,9 @@ export function draw(ctx: CanvasRenderingContext2D, f: Frame): void {
     ctx.font = `700 ${Math.round(w * 0.05)}px system-ui, sans-serif`;
     ctx.fillText('⤴', sx(f, me.body.x) + HEAD * w * 0.5, sy(f, me.body.y) - HEAD * w * 0.75);
   }
+  decor(ctx, f, me.body, 'legs', skin, 1, me.tilt, me.squash);
   head(ctx, f, me.body, me.face, me.tint, 1, me.tilt, me.squash);
+  decor(ctx, f, me.body, 'antennae', skin, 1, me.tilt, me.squash);
   if (me.oneSince !== null) {
     const left = Math.max(0, 1 - (f.now - me.oneSince) / TENT_HANG_MS);
     ctx.strokeStyle = left < 0.34 ? '#FF4D4D' : '#FFFFFF';
