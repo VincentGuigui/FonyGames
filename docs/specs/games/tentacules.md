@@ -162,7 +162,7 @@ results.
   open smile in flight; dizzy spiral eyes after a fall. The faces are sprites
   in `art/` (one SVG per expression), the head shape stays the same. Tentacles
   are drawn as soft tapering curves with a row of little suckers; a held one
-  wraps its peg and its **tip points away from the octopus**. A dragged
+  ends in a **hook**: it passes the peg on its inner side, turns right round it and comes back on the outer side, the tip kicking out a little. A dragged
   tentacle follows the finger, turning red at the edge of its reach. Yellow
   blink when the slingshot is armed; a dashed arc while pulling back shows the
   launch direction.

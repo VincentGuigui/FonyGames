@@ -154,8 +154,12 @@ function tentacle(
   const ux = (bx - ax) / chord;
   const uy = (by - ay) / chord;
   const ring = PEG_R * f.w * 1.35;
-  const ex = curl ? bx - ux * ring : bx;
-  const ey = curl ? by - uy * ring : by;
+  // Which way the hook opens: outwards, away from the body's centre line.
+  const side = ux >= 0 ? 1 : -1;
+  const hx = -uy * side;
+  const hy = ux * side;
+  const ex = curl ? bx - hx * ring : bx;
+  const ey = curl ? by - hy * ring : by;
   const len = Math.hypot(ex - ax, ey - ay);
   // A soft droop: the control point sags below the straight line.
   const cx = (ax + ex) / 2 + (ey - ay) * 0.12 - trail.x * TRAIL * f.w;
@@ -188,24 +192,20 @@ function tentacle(
     py = y;
   }
   if (curl) {
-    // It wraps half way round the peg, passing in front of it and round behind,
-    // and the tip leaves on the far side, pointing away from the octopus.
-    const side = ux >= 0 ? 1 : -1;
-    const toward = -side;
-    const start = Math.atan2(-uy, -ux);
-    const end = start + toward * 3.5;
-    const px = -uy * side;
-    const py = ux * side;
+    // A hook: it passes the peg on its inner side, turns right round it and comes
+    // back on the outer side, the tip kicking out a little.
+    const from = Math.atan2(-hy, -hx);
+    const turn = -hx * uy + hy * ux > 0 ? 1 : -1;
     ctx.lineWidth = tip * 1.7;
     ctx.beginPath();
-    ctx.arc(bx, by, ring, start, end, toward < 0);
+    ctx.arc(bx, by, ring, from, from + turn * Math.PI, turn < 0);
     ctx.stroke();
-    const ox = bx + Math.cos(end) * ring;
-    const oy = by + Math.sin(end) * ring;
-    ctx.lineWidth = tip * 1.3;
+    const ox = bx + hx * ring;
+    const oy = by + hy * ring;
+    ctx.lineWidth = tip * 1.4;
     ctx.beginPath();
     ctx.moveTo(ox, oy);
-    ctx.quadraticCurveTo(ox + ux * ring * 0.9, oy + uy * ring * 0.9, bx + ux * ring * 2.4 + px * ring * 0.4, by + uy * ring * 2.4 + py * ring * 0.4);
+    ctx.quadraticCurveTo(ox - ux * ring * 0.9, oy - uy * ring * 0.9, ox + hx * ring * 0.5 - ux * ring * 1.6, oy + hy * ring * 0.5 - uy * ring * 1.6);
     ctx.stroke();
   }
   ctx.restore();
