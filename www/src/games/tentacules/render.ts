@@ -196,17 +196,37 @@ function tentacle(
     // back on the outer side, the tip kicking out a little.
     const from = Math.atan2(-hy, -hx);
     const turn = -hx * uy + hy * ux > 0 ? 1 : -1;
-    ctx.lineWidth = tip * 1.7;
-    ctx.beginPath();
-    ctx.arc(bx, by, ring, from, from + turn * Math.PI, turn < 0);
-    ctx.stroke();
     const ox = bx + hx * ring;
     const oy = by + hy * ring;
-    ctx.lineWidth = tip * 1.4;
-    ctx.beginPath();
-    ctx.moveTo(ox, oy);
-    ctx.quadraticCurveTo(ox - ux * ring * 0.9, oy - uy * ring * 0.9, ox + hx * ring * 0.5 - ux * ring * 1.6, oy + hy * ring * 0.5 - uy * ring * 1.6);
-    ctx.stroke();
+    const tx = ox + hx * ring * 0.5 - ux * ring * 1.6;
+    const ty = oy + hy * ring * 0.5 - uy * ring * 1.6;
+    const ccx = ox - ux * ring * 0.9;
+    const ccy = oy - uy * ring * 0.9;
+    // One continuous taper, from the width the tentacle arrives with to a fine tip.
+    const arcSteps = 14;
+    const flickSteps = 6;
+    let qx = bx + Math.cos(from) * ring;
+    let qy = by + Math.sin(from) * ring;
+    for (let i = 1; i <= arcSteps + flickSteps; i++) {
+      let x: number;
+      let y: number;
+      if (i <= arcSteps) {
+        const a = from + (turn * Math.PI * i) / arcSteps;
+        x = bx + Math.cos(a) * ring;
+        y = by + Math.sin(a) * ring;
+      } else {
+        const t = (i - arcSteps) / flickSteps;
+        x = (1 - t) * (1 - t) * ox + 2 * (1 - t) * t * ccx + t * t * tx;
+        y = (1 - t) * (1 - t) * oy + 2 * (1 - t) * t * ccy + t * t * ty;
+      }
+      ctx.lineWidth = tip * (1 - 0.6 * (i / (arcSteps + flickSteps)));
+      ctx.beginPath();
+      ctx.moveTo(qx, qy);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      qx = x;
+      qy = y;
+    }
   }
   ctx.restore();
 }
@@ -235,7 +255,7 @@ function wisp(ctx: CanvasRenderingContext2D, x0: number, y0: number, cx: number,
 /**
  * Six tentacles that only decorate: four hanging under the body and two
  * antennae on the head, all swaying. Drawn in the head's own frame (so they lean
- * and squash with it), the legs behind the head and the antennae in front.
+ * and squash with it), both behind the head so their roots are hidden in it.
  */
 function decor(ctx: CanvasRenderingContext2D, f: Frame, body: Point, part: 'legs' | 'antennae', color: string, alpha: number, tilt = 0, squash = 1): void {
   const size = HEAD * f.w;
@@ -247,17 +267,18 @@ function decor(ctx: CanvasRenderingContext2D, f: Frame, body: Point, part: 'legs
   ctx.scale(1 / squash, squash);
   if (part === 'legs') {
     for (let i = 0; i < 4; i++) {
-      const x0 = (i - 1.5) * size * 0.2;
+      const x0 = (i - 1.5) * size * 0.16;
       const sway = Math.sin(t / 520 + i * 1.4) * size * 0.14;
       const len = size * (0.5 + 0.06 * (i % 2));
-      wisp(ctx, x0, size * 0.1, x0 + sway * 0.4, size * 0.1 + len * 0.55, x0 + sway, size * 0.1 + len, size * 0.1, color);
+      const y0 = size * (0.06 - Math.abs(x0) / size * 0.6);
+      wisp(ctx, x0, y0, x0 * 1.3 + sway * 0.4, y0 + len * 0.55, x0 * 2 + sway, y0 + len, size * 0.1, color);
     }
   } else {
     for (const side of [-1, 1]) {
       const x0 = side * size * 0.16;
-      const y0 = -size * 0.76;
+      const y0 = -size * 0.6;
       const sway = Math.sin(t / 430 + side * 1.1) * size * 0.07;
-      wisp(ctx, x0, y0, x0 + side * size * 0.12 + sway, y0 - size * 0.2, x0 + side * size * 0.3 + sway * 1.6, y0 - size * 0.3 + sway * 0.4, size * 0.09, color);
+      wisp(ctx, x0, y0, x0 + side * size * 0.1 + sway, y0 - size * 0.3, x0 + side * size * 0.3 + sway * 1.6, y0 - size * 0.46 + sway * 0.4, size * 0.09, color);
     }
   }
   ctx.restore();
@@ -367,8 +388,8 @@ export function draw(ctx: CanvasRenderingContext2D, f: Frame): void {
       tentacle(ctx, f, root(s.body as Point, arm), p ?? dangle(s.body as Point, arm, f.now, f.reduced), '#0B1020', 0.4, false, p !== null);
     });
     decor(ctx, f, s.body, 'legs', '#0B1020', 0.3);
-    head(ctx, f, s.body, 'happy', s.tint, 0.38);
     decor(ctx, f, s.body, 'antennae', '#0B1020', 0.3);
+    head(ctx, f, s.body, 'happy', s.tint, 0.38);
     ctx.font = `600 ${Math.round(w * 0.034)}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(255,255,255,0.75)';
@@ -419,8 +440,8 @@ export function draw(ctx: CanvasRenderingContext2D, f: Frame): void {
     ctx.fillText('⤴', sx(f, me.body.x) + HEAD * w * 0.5, sy(f, me.body.y) - HEAD * w * 0.75);
   }
   decor(ctx, f, me.body, 'legs', skin, 1, me.tilt, me.squash);
-  head(ctx, f, me.body, me.face, me.tint, 1, me.tilt, me.squash);
   decor(ctx, f, me.body, 'antennae', skin, 1, me.tilt, me.squash);
+  head(ctx, f, me.body, me.face, me.tint, 1, me.tilt, me.squash);
   if (me.oneSince !== null) {
     const left = Math.max(0, 1 - (f.now - me.oneSince) / TENT_HANG_MS);
     ctx.strokeStyle = left < 0.34 ? '#FF4D4D' : '#FFFFFF';
