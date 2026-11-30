@@ -1,0 +1,439 @@
+import { bend, irisSpan, twistAt, type Obstacle, type Tunnel } from '../../../../shared/vortex';
+
+/**
+ * Vortex's renderer: hand-written WebGL2, no library (spec §12).
+ *
+ * Two programs. The tube is a grid of rings whose shape is computed in the
+ * vertex shader; everything else — rings, fins, walls, orbs, pods, the core —
+ * is a quad whose shape is drawn by the fragment shader. World units are
+ * metres, the pod's own `s` is z = 0 and the tunnel runs towards −z.
+ */
+
+export const R = 4;
+const SPACING = 5;
+const RINGS = 64;
+const SEGMENTS = 48;
+const BEHIND = 12;
+const AHEAD = RINGS * SPACING - BEHIND - SPACING;
+
+export type Sprite = 'ring' | 'fin' | 'wall' | 'orb' | 'pod' | 'core' | 'cooldown';
+const KIND: Record<Sprite, number> = { ring: 0, fin: 1, wall: 2, orb: 3, pod: 4, core: 5, cooldown: 6 };
+
+export type PodView = {
+  s: number;
+  theta: number;
+  /** 0..1 through a jump, or null on the wall. */
+  jump: number | null;
+  /** Where the jump lands. */
+  landing: number;
+  tint: [number, number, number];
+  wobble: boolean;
+};
+
+export type Frame = {
+  /** Device pixels. */
+  width: number;
+  height: number;
+  /** ms since the start. */
+  ms: number;
+  seed: number;
+  tunnel: Tunnel;
+  me: PodView;
+  /** 0..1 of the jump cooldown still to run. */
+  cooldown: number;
+  rivals: PodView[];
+  /** Drag mode: the camera rolls so the pod sits at the bottom of the screen. */
+  roll: boolean;
+  /** 0..1, how fast the pod is going, for the field of view. */
+  speed: number;
+  reduced: boolean;
+};
+
+export type Renderer = { draw: (f: Frame) => void; dispose: () => void };
+
+const TUBE_VS = `#version 300 es
+precision highp float;
+in vec2 aGrid;
+uniform mat4 uVP;
+uniform float uS0;
+uniform float uMeS;
+uniform vec2 uBend[${RINGS}];
+uniform float uTwist[${RINGS}];
+out float vS;
+out float vTh;
+out float vDepth;
+out float vTwist;
+void main() {
+  int i = int(aGrid.x);
+  float s = uS0 + aGrid.x * ${SPACING.toFixed(1)};
+  float th = aGrid.y / ${SEGMENTS.toFixed(1)} * 6.2831853;
+  vec2 b = uBend[i];
+  vec3 p = vec3(${R.toFixed(1)} * sin(th) + b.x, -${R.toFixed(1)} * cos(th) + b.y, -(s - uMeS));
+  vS = s;
+  vTh = th;
+  vDepth = s - uMeS;
+  vTwist = uTwist[i];
+  gl_Position = uVP * vec4(p, 1.0);
+}`;
+
+const TUBE_FS = `#version 300 es
+precision highp float;
+in float vS;
+in float vTh;
+in float vDepth;
+in float vTwist;
+uniform float uTime;
+out vec4 outColor;
+void main() {
+  float swirl = vS * 0.02 + uTime * (0.25 + 1.5 * abs(vTwist)) * sign(vTwist + 0.0001);
+  vec3 a = vec3(0.85, 0.28, 0.94);
+  vec3 b = vec3(0.13, 0.83, 0.93);
+  vec3 base = mix(a, b, 0.5 + 0.5 * sin(vTh * 2.0 + swirl));
+  if (abs(vTwist) > 0.0) base = mix(base, vec3(1.0, 0.6, 0.2), 0.45);
+  float band = step(0.5, fract(vS / 10.0));
+  float lines = smoothstep(0.96, 1.0, abs(cos(vTh * 6.0 + swirl)));
+  vec3 col = base * (0.28 + 0.12 * band) + lines * 0.55 * base;
+  float fog = clamp(vDepth / ${AHEAD.toFixed(1)}, 0.0, 1.0);
+  col = mix(col, vec3(0.04, 0.0, 0.09), fog * fog);
+  outColor = vec4(col, 1.0);
+}`;
+
+const SPRITE_VS = `#version 300 es
+precision highp float;
+in vec2 aCorner;
+uniform mat4 uVP;
+uniform vec3 uCentre;
+uniform vec3 uU;
+uniform vec3 uV;
+out vec2 vUv;
+void main() {
+  vUv = aCorner;
+  gl_Position = uVP * vec4(uCentre + aCorner.x * uU + aCorner.y * uV, 1.0);
+}`;
+
+const SPRITE_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform int uKind;
+uniform vec4 uColor;
+uniform vec4 uParam;
+uniform float uFog;
+out vec4 outColor;
+float gap(float a, float b) { return abs(mod(a - b + 3.14159265, 6.2831853) - 3.14159265); }
+void main() {
+  vec2 p = vUv;
+  float r = length(p);
+  vec4 c = uColor;
+  if (uKind == 0) {
+    float band = 1.0 - smoothstep(0.0, 0.18, abs(r - 0.78));
+    c.a *= band;
+  } else if (uKind == 1) {
+    float half_ = (1.0 - p.y) * 0.5;
+    float inside = step(abs(p.x), half_);
+    float edge = step(half_ - 0.12, abs(p.x));
+    c.rgb = mix(c.rgb, vec3(1.0), edge * 0.6);
+    c.a *= inside;
+  } else if (uKind == 2) {
+    float a = atan(p.x, -p.y);
+    float inside = step(uParam.y, r) * step(r, 1.0) * step(gap(a, uParam.x), uParam.z);
+    float rim = step(gap(a, uParam.x), uParam.z) * (1.0 - smoothstep(0.0, 0.04, abs(r - uParam.y)));
+    c.rgb = mix(c.rgb * (0.7 + 0.3 * r), vec3(1.0, 0.9, 0.9), rim);
+    c.a *= max(inside, rim);
+  } else if (uKind == 3) {
+    float body = 1.0 - smoothstep(0.85, 1.0, r);
+    float light = clamp(1.0 - length(p - vec2(-0.3, 0.35)) * 0.9, 0.0, 1.0);
+    c.rgb = c.rgb * (0.6 + 0.6 * light) + vec3(0.4) * pow(light, 6.0);
+    c.a *= body;
+  } else if (uKind == 4) {
+    vec2 q = p * vec2(1.0, 1.6);
+    float hull = 1.0 - smoothstep(0.88, 1.0, length(q - vec2(0.0, -0.1)));
+    float canopy = 1.0 - smoothstep(0.32, 0.4, length((p - vec2(0.0, 0.25)) * vec2(1.4, 1.0)));
+    float jet = (1.0 - smoothstep(0.1, 0.22, length(p - vec2(-0.35, -0.35)))) + (1.0 - smoothstep(0.1, 0.22, length(p - vec2(0.35, -0.35))));
+    vec3 col = c.rgb * (0.75 + 0.25 * p.y);
+    col = mix(col, vec3(0.75, 0.95, 1.0), canopy);
+    col = mix(col, vec3(1.0, 0.95, 0.6), clamp(jet, 0.0, 1.0));
+    c.rgb = col;
+    c.a *= max(hull, clamp(jet, 0.0, 1.0));
+  } else if (uKind == 5) {
+    c.a *= pow(clamp(1.0 - r, 0.0, 1.0), 1.5);
+  } else {
+    float a = atan(p.x, p.y);
+    float on = step(mod(a + 6.2831853, 6.2831853) / 6.2831853, uParam.x);
+    c.a *= on * (1.0 - smoothstep(0.0, 0.08, abs(r - 0.9)));
+  }
+  if (c.a < 0.01) discard;
+  c.rgb = mix(c.rgb, vec3(0.04, 0.0, 0.09), uFog * uFog);
+  outColor = c;
+}`;
+
+type V3 = [number, number, number];
+const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const scale = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const norm = (a: V3): V3 => scale(a, 1 / (Math.hypot(a[0], a[1], a[2]) || 1));
+
+function perspective(fovy: number, aspect: number, near: number, far: number): Float32Array {
+  const f = 1 / Math.tan(fovy / 2);
+  return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, (2 * far * near) / (near - far), 0]);
+}
+
+function lookAt(eye: V3, target: V3, up: V3): Float32Array {
+  const z = norm(sub(eye, target));
+  const x = norm(cross(up, z));
+  const y = cross(z, x);
+  return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, eye), -dot(y, eye), -dot(z, eye), 1]);
+}
+
+function multiply(a: Float32Array, b: Float32Array): Float32Array {
+  const out = new Float32Array(16);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
+    let v = 0;
+    for (let k = 0; k < 4; k++) v += (a[k * 4 + r] as number) * (b[c * 4 + k] as number);
+    out[c * 4 + r] = v;
+  }
+  return out;
+}
+
+function compile(gl: WebGL2RenderingContext, vs: string, fs: string): WebGLProgram {
+  const shader = (type: number, src: string): WebGLShader => {
+    const s = gl.createShader(type) as WebGLShader;
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) ?? 'shader');
+    return s;
+  };
+  const p = gl.createProgram() as WebGLProgram;
+  gl.attachShader(p, shader(gl.VERTEX_SHADER, vs));
+  gl.attachShader(p, shader(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) ?? 'link');
+  return p;
+}
+
+/** A point on (r = R) or inside the wall, in the frame where my pod's own `s` is z = 0. */
+export function worldAt(s: number, theta: number, r: number, meS: number, seed: number): V3 {
+  const b = bend(s, seed);
+  const m = bend(meS, seed);
+  return [r * Math.sin(theta) + b.x - m.x, -r * Math.cos(theta) + b.y - m.y, -(s - meS)];
+}
+
+/** Where a pod is drawn: on the wall, or on its chord through the eye mid-jump. */
+function podPoint(p: PodView, meS: number, seed: number): { at: V3; inward: V3 } {
+  const lift = 0.55;
+  if (p.jump === null) {
+    return { at: worldAt(p.s, p.theta, R - lift, meS, seed), inward: [-Math.sin(p.theta), Math.cos(p.theta), 0] };
+  }
+  const from = worldAt(p.s, p.theta, R - lift, meS, seed);
+  const to = worldAt(p.s, p.landing, R - lift, meS, seed);
+  const centre = worldAt(p.s, 0, 0, meS, seed);
+  const u = p.jump;
+  const at: V3 = u < 0.5 ? add(from, scale(sub(centre, from), u * 2)) : add(centre, scale(sub(to, centre), u * 2 - 1));
+  const th = u < 0.5 ? p.theta : p.landing;
+  return { at, inward: [-Math.sin(th), Math.cos(th), 0] };
+}
+
+export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
+  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
+  if (!gl) return null;
+  let tube: WebGLProgram;
+  let sprite: WebGLProgram;
+  let tubeVao: WebGLVertexArrayObject;
+  let quadVao: WebGLVertexArrayObject;
+  let indexCount = 0;
+  let lost = false;
+
+  const build = (): void => {
+    tube = compile(gl, TUBE_VS, TUBE_FS);
+    sprite = compile(gl, SPRITE_VS, SPRITE_FS);
+    const grid: number[] = [];
+    for (let i = 0; i < RINGS; i++) for (let j = 0; j <= SEGMENTS; j++) grid.push(i, j);
+    const idx: number[] = [];
+    for (let i = 0; i < RINGS - 1; i++) {
+      for (let j = 0; j < SEGMENTS; j++) {
+        const a = i * (SEGMENTS + 1) + j;
+        const b = a + SEGMENTS + 1;
+        idx.push(a, b, a + 1, a + 1, b, b + 1);
+      }
+    }
+    indexCount = idx.length;
+    tubeVao = gl.createVertexArray() as WebGLVertexArrayObject;
+    gl.bindVertexArray(tubeVao);
+    const gb = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, gb);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(grid), gl.STATIC_DRAW);
+    const ga = gl.getAttribLocation(tube, 'aGrid');
+    gl.enableVertexAttribArray(ga);
+    gl.vertexAttribPointer(ga, 2, gl.FLOAT, false, 0, 0);
+    const ib = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+    quadVao = gl.createVertexArray() as WebGLVertexArrayObject;
+    gl.bindVertexArray(quadVao);
+    const qb = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, qb);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const qa = gl.getAttribLocation(sprite, 'aCorner');
+    gl.enableVertexAttribArray(qa);
+    gl.vertexAttribPointer(qa, 2, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+  };
+  build();
+
+  const onLost = (e: Event): void => {
+    e.preventDefault();
+    lost = true;
+  };
+  const onRestored = (): void => {
+    build();
+    lost = false;
+  };
+  canvas.addEventListener('webglcontextlost', onLost);
+  canvas.addEventListener('webglcontextrestored', onRestored);
+
+  const draw = (f: Frame): void => {
+    if (lost) return;
+    gl.viewport(0, 0, f.width, f.height);
+    gl.clearColor(0.04, 0, 0.09, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const me = f.me;
+
+    // The camera: behind the pod. Rolling, it rides above the pod with the pod's
+    // wall as its floor; locked to the screen, it sits on the axis, up is up.
+    const roll = f.roll;
+    const th = me.jump === null ? me.theta : me.jump < 0.5 ? me.theta : me.landing;
+    const radial: V3 = [Math.sin(th), -Math.cos(th), 0];
+    const up: V3 = roll ? [-radial[0], -radial[1], 0] : [0, 1, 0];
+    const back = 8;
+    const eye: V3 = roll ? worldAt(me.s - back, th, R * 0.42, me.s, f.seed) : worldAt(me.s - back, 0, 0, me.s, f.seed);
+    const target: V3 = roll ? worldAt(me.s + 18, th, R * 0.55, me.s, f.seed) : worldAt(me.s + 25, 0, 0, me.s, f.seed);
+    const fov = ((f.reduced ? 70 : 66 + 14 * f.speed) * Math.PI) / 180;
+    const vp = multiply(perspective(fov, f.width / f.height, 0.1, AHEAD + 40), lookAt(eye, target, up));
+
+    // The tube.
+    gl.enable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    gl.useProgram(tube);
+    const s0 = Math.floor((me.s - BEHIND) / SPACING) * SPACING;
+    const bends = new Float32Array(RINGS * 2);
+    const twists = new Float32Array(RINGS);
+    const m = bend(me.s, f.seed);
+    for (let i = 0; i < RINGS; i++) {
+      const b = bend(s0 + i * SPACING, f.seed);
+      bends[i * 2] = b.x - m.x;
+      bends[i * 2 + 1] = b.y - m.y;
+      twists[i] = twistAt(f.tunnel, s0 + i * SPACING);
+    }
+    gl.uniformMatrix4fv(gl.getUniformLocation(tube, 'uVP'), false, vp);
+    gl.uniform1f(gl.getUniformLocation(tube, 'uS0'), s0);
+    gl.uniform1f(gl.getUniformLocation(tube, 'uMeS'), me.s);
+    gl.uniform2fv(gl.getUniformLocation(tube, 'uBend'), bends);
+    gl.uniform1fv(gl.getUniformLocation(tube, 'uTwist'), twists);
+    gl.uniform1f(gl.getUniformLocation(tube, 'uTime'), f.reduced ? 0 : f.ms / 1000);
+    gl.bindVertexArray(tubeVao);
+    gl.drawElements(gl.TRIANGLES, indexCount, gl.UNSIGNED_SHORT, 0);
+
+    // Everything else, far to near, blended, tested against the tube but not written.
+    gl.useProgram(sprite);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    gl.bindVertexArray(quadVao);
+    gl.uniformMatrix4fv(gl.getUniformLocation(sprite, 'uVP'), false, vp);
+    const uCentre = gl.getUniformLocation(sprite, 'uCentre');
+    const uU = gl.getUniformLocation(sprite, 'uU');
+    const uV = gl.getUniformLocation(sprite, 'uV');
+    const uKind = gl.getUniformLocation(sprite, 'uKind');
+    const uColor = gl.getUniformLocation(sprite, 'uColor');
+    const uParam = gl.getUniformLocation(sprite, 'uParam');
+    const uFog = gl.getUniformLocation(sprite, 'uFog');
+    type Quad = { depth: number; kind: Sprite; centre: V3; u: V3; v: V3; color: [number, number, number, number]; param?: [number, number, number, number] };
+    const quads: Quad[] = [];
+    const camRight = norm(cross(norm(sub(target, eye)), up));
+    const camUp = up;
+
+    if (f.tunnel.length - me.s < AHEAD) {
+      quads.push({ depth: f.tunnel.length - me.s, kind: 'core', centre: worldAt(f.tunnel.length, 0, 0, me.s, f.seed), u: [R * 1.6, 0, 0], v: [0, R * 1.6, 0], color: [1, 0.95, 0.85, 1] });
+    }
+    for (const o of f.tunnel.obstacles) {
+      const d = o.s - me.s;
+      if (d < -BEHIND || d > AHEAD) continue;
+      quads.push(obstacleQuad(o, d, me.s, f, camRight, camUp));
+    }
+    for (const p of [...f.rivals, me]) {
+      const d = p.s - me.s;
+      if (d < -BEHIND || d > AHEAD) continue;
+      const { at, inward } = podPoint(p, me.s, f.seed);
+      const tangent: V3 = [inward[1], -inward[0], 0];
+      const wob = p.wobble && !f.reduced ? Math.sin(f.ms / 40) * 0.25 : 0;
+      const tu = norm(add(tangent, scale(inward, wob)));
+      quads.push({ depth: d - (p === me ? 0.01 : 0), kind: 'pod', centre: at, u: scale(tu, 0.7), v: scale(add(inward, [0, 0, 0.3]), 0.45), color: [...p.tint, p === me ? 1 : 0.9] });
+      if (p === me && f.cooldown > 0) {
+        quads.push({ depth: d - 0.02, kind: 'cooldown', centre: at, u: scale(tu, 1.3), v: scale(inward, 1.3), color: [1, 1, 1, 0.8], param: [f.cooldown, 0, 0, 0] });
+      }
+    }
+    quads.sort((a, b) => b.depth - a.depth);
+    for (const q of quads) {
+      gl.uniform3fv(uCentre, q.centre);
+      gl.uniform3fv(uU, q.u);
+      gl.uniform3fv(uV, q.v);
+      gl.uniform1i(uKind, KIND[q.kind]);
+      gl.uniform4fv(uColor, q.color);
+      gl.uniform4fv(uParam, q.param ?? [0, 0, 0, 0]);
+      gl.uniform1f(uFog, Math.max(0, Math.min(1, q.depth / AHEAD)));
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    gl.depthMask(true);
+    gl.bindVertexArray(null);
+  };
+
+  return {
+    draw,
+    dispose: () => {
+      canvas.removeEventListener('webglcontextlost', onLost);
+      canvas.removeEventListener('webglcontextrestored', onRestored);
+    },
+  };
+}
+
+function obstacleQuad(o: Obstacle, depth: number, meS: number, f: Frame, camRight: V3, camUp: V3): {
+  depth: number; kind: Sprite; centre: V3; u: V3; v: V3; color: [number, number, number, number]; param?: [number, number, number, number];
+} {
+  const inward: V3 = [-Math.sin(o.theta), Math.cos(o.theta), 0];
+  const tangent: V3 = [Math.cos(o.theta), Math.sin(o.theta), 0];
+  if (o.kind === 'ring') {
+    const pulse = f.reduced ? 1 : 0.85 + 0.15 * Math.sin(f.ms / 120 + o.s);
+    // A hoop standing on the wall, face-on down the tunnel: the pod flies through it.
+    return { depth, kind: 'ring', centre: worldAt(o.s, o.theta, R - 0.95, meS, f.seed), u: scale(tangent, 1.05), v: scale(inward, 1.05), color: [1, 0.85, 0.25, pulse] };
+  }
+  if (o.kind === 'fin') {
+    return { depth, kind: 'fin', centre: worldAt(o.s, o.theta, R - 0.9, meS, f.seed), u: scale(tangent, 0.8), v: scale(inward, 0.9), color: [1, 0.3, 0.32, 1] };
+  }
+  if (o.kind === 'orb') {
+    return { depth, kind: 'orb', centre: worldAt(o.s, 0, 0, meS, f.seed), u: scale(camRight, 0.6), v: scale(camUp, 0.6), color: [0.35, 1, 0.75, 1] };
+  }
+  const span = o.kind === 'iris' ? irisSpan(o, f.ms) : o.span;
+  return {
+    depth,
+    kind: 'wall',
+    centre: worldAt(o.s, 0, 0, meS, f.seed),
+    u: [R, 0, 0],
+    v: [0, R, 0],
+    color: o.kind === 'iris' ? [0.55, 0.35, 1, 0.92] : [0.95, 0.25, 0.45, 0.92],
+    param: [o.theta, 0.18, span, 0],
+  };
+}
+
+/** The angle a phone's gravity says is down, on a tunnel locked to its screen. */
+export function downAngle(gx: number, gy: number): number | null {
+  if (Math.hypot(gx, gy) < 0.25) return null;
+  return Math.atan2(gx, gy);
+}
+
+/** A colour from a `#RRGGBB`, 0..1. */
+export function rgb(hex: string): [number, number, number] {
+  const n = Number.parseInt(hex.replace('#', ''), 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+

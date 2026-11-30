@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90" width="120" height="90">
+  <!--
+    Vortex — hub card illustration.
+    Style: docs/design/ui-guidelines.md §6 · mechanics: docs/design/illustrations.md
+
+    The tunnel from just behind the player's pod: rings of wall closing in on a
+    bright core, swirling pink to cyan, two rival pods ahead on the walls and
+    speed rings on the floor. Literal hexes: this loads through an img element
+    with no access to the page's CSS.
+  -->
+  <defs>
+    <radialGradient id="core" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFF6D8"/>
+      <stop offset="0.45" stop-color="#F0ABFC"/>
+      <stop offset="1" stop-color="#1A0630" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="3.5" y="3.5" width="113" height="83" rx="9" fill="#14051F" stroke="#D946EF" stroke-width="2"/>
+  <g fill="none" stroke-width="3">
+    <ellipse cx="60" cy="40" rx="54" ry="40" stroke="#7E22CE"/>
+    <ellipse cx="60" cy="38" rx="40" ry="30" stroke="#C026D3"/>
+    <ellipse cx="61" cy="36" rx="28" ry="21" stroke="#22D3EE"/>
+    <ellipse cx="62" cy="34.5" rx="18" ry="13.5" stroke="#D946EF"/>
+    <ellipse cx="62.5" cy="33.5" rx="10" ry="7.5" stroke="#67E8F9"/>
+  </g>
+  <g fill="none" stroke="#F0ABFC" stroke-opacity="0.55" stroke-width="1.4" stroke-linecap="round">
+    <path d="M14 70 Q 30 50 52 38"/>
+    <path d="M106 70 Q 90 50 72 38"/>
+    <path d="M60 80 Q 61 55 62 40"/>
+    <path d="M10 30 Q 32 30 50 33"/>
+    <path d="M110 30 Q 88 30 74 33"/>
+  </g>
+  <circle cx="62.5" cy="33.5" r="9" fill="url(#core)"/>
+  <g fill="none" stroke="#FFD34D" stroke-width="2">
+    <ellipse cx="60" cy="62" rx="9" ry="3"/>
+    <ellipse cx="61" cy="52" rx="6" ry="2"/>
+  </g>
+  <g stroke="#1B0B24" stroke-width="1">
+    <ellipse cx="38" cy="30" rx="4.5" ry="3" fill="#4ADE80"/>
+    <ellipse cx="80" cy="44" rx="4" ry="2.7" fill="#FACC15"/>
+  </g>
+  <g transform="translate(60 74)">
+    <ellipse cx="0" cy="0" rx="13" ry="8" fill="#D946EF" stroke="#4A0E57" stroke-width="1.6"/>
+    <ellipse cx="0" cy="-3" rx="6" ry="4" fill="#C7F4FF" stroke="#4A0E57" stroke-width="1.2"/>
+    <circle cx="-6" cy="3.5" r="2.4" fill="#FFF3A3"/>
+    <circle cx="6" cy="3.5" r="2.4" fill="#FFF3A3"/>
+  </g>
+</svg>

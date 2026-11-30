@@ -82,7 +82,7 @@ only way to the eye orbs, and it costs you the rings you were lining up.
 ### 2.3 Speed and Flow
 
 - Cruise speed `V0` = 40 m/s, reached in ~2 s; top speed `VMAX` = 70 m/s.
-- **Rings** on the wall: +4 m/s for 1.5 s, and +1 Flow.
+- **Rings** — hoops standing on the wall, flown through: +4 m/s for 1.5 s, and +1 Flow.
 - **Flow** 0–10, shown as a bar under the pod: each point is +1.5 % cruise
   speed (so +15 % at full). Any hit resets it to 0. A full bar glows — that is
   the whole reward, and it is what keeps a leader honest.
@@ -212,12 +212,13 @@ of lag does not reorder a photo finish.
   at the end. Everyone gone ends the round.
 - **Host leaves:** the room's usual host hand-over; the round carries on.
 - **Network drop:** the phone keeps flying locally and sends its position when
-  back; rivals freeze and fade after 2 s of silence, then reappear.
+  back. In `collapse`, a pod silent for 2 s is taken to be where it last said,
+  and is out once the wall passes that point.
 - **Backgrounded tab / screen lock:** the pod stops (no frames, no progress); on
   return it resumes where it was. The referee does not advance it.
 - **Ties:** same finish time to the millisecond → shared place.
 - **Collapse, everyone caught at once:** furthest pod wins; equal → shared.
-- **One player:** `solo` mode; nothing on the wire but the start and finish.
+- **One player:** a race alone, against the best time kept on the phone; positions are still reported, so the referee bounds a solo run like any other.
 - **WebGL2 unavailable:** the game says it cannot run on this phone. **Context lost:** the
   renderer rebuilds and the race continues.
 
@@ -229,8 +230,8 @@ The phone flies its own pod, so the referee bounds every claim:
   between reports (the 1.25 covers boosts and slipstream stacked).
 - A finish needs `s ≥ L` and a finish time of at least `L / (VMAX × 1.25)`
   after the start.
-- `theta` is taken modulo 360; a jump of more than `ORBIT_MAX × Δt + 180°` (one
-  flip) is clamped.
+- `theta` is only wrapped, not bounded: it scores nothing, and Steer can turn it
+  as fast as a wrist does.
 - Out-of-bounds reports are clamped, not rejected, so a lagging honest phone is
   never thrown out.
 

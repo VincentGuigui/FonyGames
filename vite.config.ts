@@ -58,6 +58,7 @@ export default defineConfig({
         'blink-tapper': 'www/blink-tapper/index.html',
         'double-fusion': 'www/double-fusion/index.html',
         tentacules: 'www/tentacules/index.html',
+        vortex: 'www/vortex/index.html',
         // The admin centre. Built to a PLACEHOLDER directory name and renamed to the
         // ADMIN_PATH secret by the deploy — this repository is public, so the real
         // path cannot be committed (docs/deployment.md §3.4).
