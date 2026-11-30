@@ -165,6 +165,17 @@ import {
   type Ctx as TiltCtx,
 } from './tiltRace';
 import {
+  nextDeadline as vortexDeadline,
+  onFinish as onVortexFinish,
+  onPlayerGone as vortexPlayerGone,
+  onPos as onVortexPos,
+  startVortex,
+  tick as vortexTick,
+  toState as vortexToState,
+  type Vortex,
+  type Ctx as VortexCtx,
+} from './vortex';
+import {
   nextDeadline as screamDeadline,
   onAlive as onScreamAlive,
   onLevel as onScreamLevel,
@@ -531,7 +542,7 @@ export class Room extends DurableObject<Env> {
         });
         return;
       case 'start':
-        await this.#onStart(ws, msg.d.mode, msg.d.drag, msg.d.roles, msg.d.symbols, msg.d.math, msg.d.blink, msg.d.merge, msg.d.tentacules, msg.d.solo === true);
+        await this.#onStart(ws, msg.d.mode, msg.d.drag, msg.d.roles, msg.d.symbols, msg.d.math, msg.d.blink, msg.d.merge, msg.d.tentacules, msg.d.solo === true, msg.d.vortex);
         return;
       case 'tap':
         await this.#onTap(ws, msg.d);
@@ -698,6 +709,16 @@ export class Room extends DurableObject<Env> {
       case 'tilt-move': {
         const id = this.#idOf(ws);
         if (id) await onTiltMove(this.#tiltCtx(), id, msg.d.roundId, msg.d.s, msg.d.lap);
+        return;
+      }
+      case 'vortex-pos': {
+        const id = this.#idOf(ws);
+        if (id) await onVortexPos(this.#vortexCtx(), id, msg.d.roundId, msg.d.s, msg.d.theta, msg.d.v, msg.d.flip);
+        return;
+      }
+      case 'vortex-finish': {
+        const id = this.#idOf(ws);
+        if (id) await onVortexFinish(this.#vortexCtx(), id, msg.d.roundId);
         return;
       }
       case 'tilt-finish': {
@@ -942,6 +963,12 @@ export class Room extends DurableObject<Env> {
       await this.#rearm();
       return;
     }
+    const swirling = await this.#vortex();
+    if (swirling && swirling.phase !== 'done' && Date.now() >= vortexDeadline(swirling, Date.now())) {
+      await vortexTick(this.#vortexCtx());
+      await this.#rearm();
+      return;
+    }
     const tilting = await this.#tilt();
     if (tilting && tilting.phase !== 'done' && Date.now() >= tiltDeadline(tilting)) {
       await tiltTick(this.#tiltCtx());
@@ -1095,6 +1122,8 @@ export class Room extends DurableObject<Env> {
      * both and says why it is not a permission.
      */
     solo = false,
+    /** Vortex's mode, sanitised by `normaliseVortexMode`. */
+    vortex?: unknown,
   ): Promise<void> {
     const id = this.#idOf(ws);
     const hostId = (await this.ctx.storage.get<PlayerId>('hostId')) ?? null;
@@ -1153,6 +1182,8 @@ export class Room extends DurableObject<Env> {
     if (summing && summing.phase !== 'done') return;
     const tilting = await this.#tilt();
     if (tilting && tilting.phase !== 'done') return;
+    const swirling = await this.#vortex();
+    if (swirling && swirling.phase !== 'done') return;
     const screaming = await this.#scream();
     if (screaming && screaming.phase !== 'done') return;
     const inTheDark = await this.#dark();
@@ -1213,6 +1244,7 @@ export class Room extends DurableObject<Env> {
       || mode === 'blink'
       || mode === 'merge'
       || mode === 'tentacules'
+      || mode === 'vortex'
     ) {
       const roundId = ((await this.ctx.storage.get<number>('roundId')) ?? 0) + 1;
       await this.ctx.storage.put('roundId', roundId);
@@ -1249,6 +1281,7 @@ export class Room extends DurableObject<Env> {
       else if (mode === 'blink') started = await startBlinkTapper(this.#blinkCtx(), roundId, ids, blink, solo);
       else if (mode === 'merge') started = await startMergeRush(this.#mergeCtx(), roundId, ids, merge, solo);
       else if (mode === 'tentacules') started = await startTentacules(this.#tentCtx(), roundId, ids, tentacules, solo);
+      else if (mode === 'vortex') started = await startVortex(this.#vortexCtx(), roundId, ids, vortex, solo);
       // `direct` is the default because it needs no explanation: grab your icon
       // and it follows your finger. `capped` is the deliberate choice.
       else started = await startCatMouse(this.#cmCtx(), roundId, ids, drag === 'capped' ? 'capped' : 'direct', solo);
@@ -1326,7 +1359,7 @@ export class Room extends DurableObject<Env> {
       this.#send(ws, { t: 'error', d: { code: 'bad-message', message: 'Game unavailable' } });
       return;
     }
-    for (const key of ['duel', 'bomb', 'steady', 'rush', 'hunt', 'spill', 'siege', 'sling', 'chase', 'grid', 'squash', 'neon', 'taptap', 'taps100', 'ufo-hunt', 'abduct', 'tiles', 'gravity', 'asteroid', 'color-match', 'color-hunt', 'math', 'tilt', 'scream', 'dark', 'tttt', 'fighter', 'crowd', 'rhino', 'jump', 'blink', 'merge', 'tentacules', 'roundId', 'scores', 'lobbyOptions']) {
+    for (const key of ['duel', 'bomb', 'steady', 'rush', 'hunt', 'spill', 'siege', 'sling', 'chase', 'grid', 'squash', 'neon', 'taptap', 'taps100', 'ufo-hunt', 'abduct', 'tiles', 'gravity', 'asteroid', 'color-match', 'color-hunt', 'math', 'tilt', 'scream', 'dark', 'tttt', 'fighter', 'crowd', 'rhino', 'jump', 'blink', 'merge', 'tentacules', 'vortex', 'roundId', 'scores', 'lobbyOptions']) {
       await this.ctx.storage.delete(key);
     }
     for (const player of players.values()) player.ready = false;
@@ -1676,6 +1709,22 @@ export class Room extends DurableObject<Env> {
       broadcast: (msg) => this.#broadcast(msg),
       load: () => this.#math(),
       save: (s) => this.ctx.storage.put('math', s),
+      setAlarm: () => this.#rearm(),
+      random: () => Math.random(),
+    };
+  }
+
+  async #vortex(): Promise<Vortex | null> {
+    return (await this.ctx.storage.get<Vortex>('vortex')) ?? null;
+  }
+
+  #vortexCtx(): VortexCtx {
+    return {
+      now: () => Date.now(),
+      nextSeq: () => this.#nextSeq(),
+      broadcast: (msg) => this.#broadcast(msg),
+      load: () => this.#vortex(),
+      save: (s) => this.ctx.storage.put('vortex', s),
       setAlarm: () => this.#rearm(),
       random: () => Math.random(),
     };
@@ -2213,6 +2262,12 @@ export class Room extends DurableObject<Env> {
       this.#send(ws, { t: 'asteroid', s: this.#nextSeq(), d: asteroidToState(racing) });
     }
 
+    /* Vortex: every pod is public, so a phone that comes back gets the field. */
+    const swirling = await this.#vortex();
+    if (swirling && swirling.phase !== 'done') {
+      this.#send(ws, { t: 'vortex', s: this.#nextSeq(), d: vortexToState(swirling) });
+    }
+
     /* Both colour games: the level or target in flight, its deadline, and the
        running totals. Nobody's pick for the round in flight is in there —
        `toState` withholds it (spec §8). */
@@ -2406,6 +2461,7 @@ export class Room extends DurableObject<Env> {
     await huntColorPlayerGone(this.#huntColorCtx(), id);
     await mathPlayerGone(this.#mathCtx(), id);
     await tiltPlayerGone(this.#tiltCtx(), id);
+    await vortexPlayerGone(this.#vortexCtx(), id);
     await screamPlayerGone(this.#screamCtx(), id);
     await darkPlayerGone(this.#darkCtx(), id);
     // Crowd Race freezes rather than eliminates too — nobody was racing them
@@ -2548,6 +2604,9 @@ export class Room extends DurableObject<Env> {
 
     const tilting = await this.#tilt();
     if (tilting && tilting.phase !== 'done') return tiltDeadline(tilting);
+
+    const swirling = await this.#vortex();
+    if (swirling && swirling.phase !== 'done') return vortexDeadline(swirling, Date.now());
 
     const screaming = await this.#scream();
     if (screaming && screaming.phase !== 'done') return screamDeadline(screaming);
