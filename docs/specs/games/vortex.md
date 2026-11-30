@@ -7,9 +7,9 @@
 | **Illustration** | `www/src/games/vortex/art/card.svg` — a small round hover-pod seen from behind, diving into a swirling fuchsia-and-cyan tunnel lit by speed rings, two rival pods ahead on the far walls, a bright core at the vanishing point |
 | **Players** | 1–8 |
 | **Round length** | ~60–90 s (race), capped at 120 s |
-| **Inputs** | touch (default) · orientation (optional steering) |
+| **Inputs** | orientation (default: steer) · touch (drag), picked by each player in the lobby |
 | **Accent colour** | `#D946EF` |
-| **Status** | 📝 draft — awaiting approval; **needs a rendering decision first** (§12 Q1) |
+| **Status** | 🚧 building — approved; hand-written WebGL2 (§12), `race` and `collapse` first |
 
 ## 1. Pitch
 
@@ -24,9 +24,9 @@ enough to see them, never close enough to crash into them.
 
 ## 2. Core loop
 
-In the lobby: *"You fly by yourself — drag left or right to ride round the
-tunnel wall. Swipe up to flip to the other side. Hit the rings, dodge the fins,
-first to the core wins."*
+In the lobby: *"Turn your phone like a wheel: your pod always rides the wall
+that is down. Swipe up to jump. Hit the rings, dodge the fins, first to the core
+wins."*
 
 1. 3·2·1, and every pod launches from the mouth of the same tunnel, spread round
    the wall.
@@ -43,25 +43,41 @@ first to the core wins."*
 **Scoring:** placing by finish time; anyone not through at the cap is placed by
 distance covered. No points carry between rounds.
 
-### 2.1 Orbit
+### 2.1 Orbit — two ways to steer, each player picks
 
 The pod's position is two numbers: **distance** `s` down the tunnel (metres)
-and **angle** `θ` round its wall (0–360°). Orbiting changes `θ`, at most
-`ORBIT_MAX` = 240°/s.
+and **angle** `θ` round its wall. Each player picks how they change `θ`, in the
+lobby, for their own phone (remembered on it):
 
-The camera stays behind the pod and **rolls with it**, so the pod always sits at
-the bottom of the screen and the tunnel turns around it — the signature look of
-the game. Calm view (§11) keeps the tunnel still and moves the pod instead.
+- **Steer (default)**: the tunnel is **locked to the screen** — it never rolls —
+  and the pod always rides the wall that is *down*, by the phone's gravity
+  sensor. Turn the phone like a steering wheel and the pod slides round to stay
+  at the real bottom. It eases there quickly (`STEER_GRIP`) rather than
+  teleporting, which is what lets a Twister drag it off-line. There is **no
+  fallback control** in this mode: a phone without the sensor, or a refusal,
+  can only play the Drag mode, and the lobby says so (§5).
+- **Drag**: the camera rolls with the pod, so it sits at the bottom of the
+  screen and the tunnel turns around it; a horizontal drag orbits, at most
+  `ORBIT_MAX` = 240°/s. Calm view (§11) keeps the tunnel still instead.
 
-### 2.2 Flip
+Either way the page asks for **fullscreen and a portrait lock** from the Ready /
+Start tap (`screen` on the card, [device-capabilities.md](../../device-capabilities.md)),
+so turning the phone steers the pod instead of rotating the page.
 
-A swipe up launches the pod across the tunnel through its centre, landing at
-`θ + 180°`, `FLIP_MS` = 600 ms later. In the air it is immune to wall obstacles
-and **passes through the eye**, where floating boost orbs sit (§2.5). Cooldown
-`FLIP_COOLDOWN_MS` = 3 s, shown as a ring round the pod. Speed is kept.
+### 2.2 Jump
 
-The flip is the game's big decision: it dodges a wall that is about to close, it
-is the only way to the eye orbs, and it costs you the rings you were lining up.
+A swipe up jumps, both modes. `FLIP_MS` = 600 ms in the air, through the
+**eye** at the tunnel's centre, where floating boost orbs sit (§2.5); immune to
+wall obstacles while airborne; cooldown `FLIP_COOLDOWN_MS` = 3 s, shown as a
+ring round the pod; speed is kept.
+
+- **Drag**: a *flip* — it lands on the opposite wall, `θ + 180°`.
+- **Steer**: a *hop* — up through the eye and back down onto the wall that is
+  down, wherever the phone points by then. (Landing on the ceiling would fight
+  the one rule of the mode.)
+
+The jump is the game's big decision: it clears a wall about to close, it is the
+only way to the eye orbs, and it costs you the rings you were lining up.
 
 ### 2.3 Speed and Flow
 
@@ -107,7 +123,7 @@ and twists visually, but the curve is cosmetic: gameplay is `s` and `θ` only.
 | --- | --- | --- |
 | `race` | *First to the core wins* | baseline |
 | `collapse` | *The tunnel caves in behind you. Last pod flying wins* | No core: a wall of collapse chases from the mouth, starting at 30 m/s and +1 m/s every 5 s. Caught = out (you watch the rest). Last pod flying wins; at the 120 s cap, furthest wins |
-| `solo` | *Beat your own best run* | 1 player only (selected automatically): a race against your best time on this phone, drawn as a translucent ghost pod. The ghost's path is stored in `localStorage`, never sent |
+| solo | — | Not a mode: a room of one plays `race` against its own best time, kept on the phone (`localStorage`), never sent |
 
 ## 4. Screens
 
@@ -140,18 +156,18 @@ streak.
 
 ## 5. Inputs & sensors
 
-- **Drag (default)**: horizontal finger movement anywhere on the lower 60 % of
-  the screen maps to `θ` (one screen width ≈ 180°), clamped to `ORBIT_MAX`.
-  **Swipe up** (≥ 60 px in ≤ 250 ms) flips.
-- **Tilt (optional)**: roll angle from `DeviceOrientationEvent`, calibrated at
-  the countdown, low-pass filtered, ±30° = full orbit speed
-  ([device-capabilities.md](../../device-capabilities.md)). Flip
-  stays a swipe up.
+- **Steer (default)**: gravity's direction in the screen plane, from
+  `deviceorientation` (`core/sensors/gravity.ts`, the same reading Tilt Race
+  steers with), sets the angle the pod eases to. Below 15° off flat the reading
+  means nothing and the pod holds its line (Tilt Race's `ROLL_MIN_GRAVITY`).
+- **Drag**: horizontal finger movement maps to `θ` (one screen width ≈ 180°),
+  clamped to `ORBIT_MAX`.
+- **Jump**: a swipe up (≥ 60 px in ≤ 300 ms), anywhere, in both modes.
 
-**Fallbacks:** touch is the main control, so nothing is gated. If orientation
-permission is refused or the sensor is missing, the tilt option is shown
-disabled with the reason, and the game plays on drag. No mic, camera, GPS or
-motion.
+**Fallbacks:** each player picks their mode. Steer asks for the sensor from the
+Ready / Start tap and has no fallback of its own; when the sensor is missing or
+refused, the lobby says so and that player switches to Drag, which needs nothing.
+No mic, camera, GPS or motion.
 
 ## 6. Networking
 
@@ -184,7 +200,7 @@ collide.
 | `vortex` | server → everyone | see above | Every pod, the phase, the winner. Nothing private |
 
 Cost for 6 players over a 90 s round: ~2,200 in + ~2,200 out, about **4× a
-Profile A game and 1/7 of Profile B** (§12 Q3).
+Profile A game and 1/7 of Profile B**.
 
 **Latency:** a finish is decided by the referee from the phone's reported
 finish time (`at`, in server time), checked against the bound below, so 300 ms
@@ -202,7 +218,7 @@ of lag does not reorder a photo finish.
 - **Ties:** same finish time to the millisecond → shared place.
 - **Collapse, everyone caught at once:** furthest pod wins; equal → shared.
 - **One player:** `solo` mode; nothing on the wire but the start and finish.
-- **WebGL unavailable or context lost:** see §12 Q1; on a lost context the
+- **WebGL2 unavailable:** the game says it cannot run on this phone. **Context lost:** the
   renderer rebuilds and the race continues.
 
 ## 8. Anti-cheat
@@ -223,9 +239,8 @@ accepted limit, as in Asteroid Race.
 
 ## 9. Safety
 
-Tilt is optional and needs only a gentle roll of the wrists. Copy in the lobby
-when tilt is picked: *"Tilt gently, sitting or standing still. No need to move
-your arms."* The rolling camera can make some people queasy — the lobby says:
+Steering is a gentle turn of the wrists. Copy in the lobby: *"Turn the phone
+gently, sitting or standing still. No need to swing your arms."* The rolling camera can make some people queasy — the lobby says:
 *"Feeling dizzy? Switch to Calm view."*
 
 ## 10. Data & privacy
@@ -236,32 +251,25 @@ in the phone's own storage.
 
 ## 11. Accessibility
 
-- **Calm view**: the tunnel never rolls; the pod moves round the wall instead.
-  It is the default when the OS asks for reduced motion.
+- **Calm view**: in Drag mode, the tunnel never rolls; the pod moves round the
+  wall instead. It is what Drag does when the OS asks for reduced motion. Steer
+  mode never rolls the tunnel in the first place.
 - No flashing above 3 Hz; ring and boost flashes are single pulses.
 - Obstacles differ by **shape** (fins are spikes, blocks are slabs, orbs are
   spheres), never by colour alone.
 - Sound (whoosh, ring chime, hit thud) is optional; every cue is also visual.
-- Drag works one-handed with the thumb; tilt is never required.
+- Drag works one-handed with the thumb, for anyone who cannot or would rather not turn the phone.
 
-## 12. Open questions
+## 12. Decisions and open questions
 
-1. **Rendering (needs a yes before any code, AGENTS.md §3.3).** Nothing in the
-   catalogue draws 3D yet. Options, against the 150 KB per-game budget
-   ([../../architecture.md](../../architecture.md) §4):
-   - **Hand-written WebGL2, no library** *(recommended)*: a tube mesh, flat
-     shaded rings and obstacles, one pod model; about 15–30 KB gzipped of our
-     own code. Fits the budget easily and adds no dependency.
-   - **three.js**: fastest to write, but ~130 KB+ gzipped for the core alone —
-     it would eat almost the whole budget for one game, and it is a new
-     dependency.
-   - **Canvas 2D pseudo-3D** (projected rings, scaled sprites): no WebGL at all,
-     the classic tunnel effect. Cheapest and most compatible; flatter look.
-     Could be the fallback when WebGL2 is missing, or the whole renderer.
-2. **4 Hz positions**: acceptable cost (§6), or should rivals be shown from a
-   1 Hz report with heavier extrapolation (Profile A, jerkier pods)?
-3. **Collapse mode** in the first build, or `race` + `solo` first?
-4. **Pod art**: one pod model tinted per player (as Tentacules tints its
-   octopus), or a choice of a few shapes?
-5. Numbers to playtest: `V0`/`VMAX`, Flow bonus, slipstream window, vortex pull,
-   `L`, flip cooldown, section difficulty curve.
+Decided at approval:
+
+1. **Rendering**: hand-written WebGL2, no library — a tube drawn in its vertex
+   shader, everything else flat shapes on quads drawn in a fragment shader. A
+   phone without WebGL2 is told the game cannot run there.
+2. **Positions at 4 Hz**, and the referee rebroadcasts at most every 200 ms.
+3. **`race` and `collapse`** both ship; the solo ghost pod is left for later.
+4. **One pod**, tinted with each player's avatar colour.
+
+Open, for playtest: `V0`/`VMAX`, Flow bonus, slipstream window, vortex pull,
+`L`, jump cooldown, `STEER_GRIP`, section difficulty curve, collapse speed.

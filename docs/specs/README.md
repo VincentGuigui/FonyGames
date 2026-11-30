@@ -56,7 +56,7 @@ Each game is sold by **one illustration + one catchy sentence**. Status:
 | [Blink Tapper](games/blink-tapper.md) | *Catch the blink. Miss it and lose the point* | touch | 1–8 | 🎮 beta — flashes past the 3 Hz ceiling by explicit exception ([ui-guidelines.md](../design/ui-guidelines.md) §7); the ramp and the on-fraction untested on real thumbs |
 | [Double Fusion](games/double-fusion.md) | *Swipe, merge, double and win!* | touch | 1–8 | 🎮 beta — Crescendo, Race and Highlander modes; round lengths, spawn mix and puzzle difficulty untested on real thumbs |
 | [Tentacules](games/tentacules.md) | *Climb a wall of pegs, one tentacle at a time* | touch | 1–8 | 🎮 beta — reach, leap and gap spacing untested on real thumbs |
-| [Vortex](games/vortex.md) | *Ride the vortex walls. First to the core wins* | touch · orientation | 1–8 | 📝 draft — awaiting approval; first 3D game, rendering choice open (§12 Q1) |
+| [Vortex](games/vortex.md) | *Ride the vortex walls. First to the core wins* | orientation · touch | 1–8 | 🚧 building — the first 3D game, hand-written WebGL2 |
 
 ### Idea notes (not yet specs)
 
