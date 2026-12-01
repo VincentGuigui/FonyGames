@@ -4190,8 +4190,8 @@ export const VORTEX_REPORT_MS = 250;
 export const VORTEX_BROADCAST_MS = 200;
 /** Cruise and top speed, m/s. */
 export const VORTEX_V0 = 40;
-export const VORTEX_VMAX = 70;
-/** The most a phone may claim to have covered: top speed with every bonus stacked, plus slack. */
+export const VORTEX_VMAX = 100;
+/** The most a phone may claim to have covered: a boost at 2×, with slipstream and the catch-up on top, plus slack. */
 export const VORTEX_CLAIM_SPEED = VORTEX_VMAX * 1.25;
 export const VORTEX_CLAIM_SLACK_M = 5;
 /** Collapse: the wall starts this far behind the start and speeds up (vortex.md §3). */

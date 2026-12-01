@@ -4,7 +4,7 @@ import { bend, irisSpan, twistAt, type Obstacle, type Tunnel } from '../../../..
  * Vortex's renderer: hand-written WebGL2, no library (spec §12).
  *
  * Two programs. The tube is a grid of rings whose shape is computed in the
- * vertex shader; everything else — rings, fins, walls, orbs, pods, the core —
+ * vertex shader; everything else — rings, fins, walls, pods, the gauge, the core —
  * is a quad whose shape is drawn by the fragment shader. World units are
  * metres, the pod's own `s` is z = 0 and the tunnel runs towards −z.
  */
@@ -16,16 +16,14 @@ const SEGMENTS = 48;
 const BEHIND = 12;
 const AHEAD = RINGS * SPACING - BEHIND - SPACING;
 
-export type Sprite = 'ring' | 'fin' | 'wall' | 'orb' | 'pod' | 'core' | 'cooldown';
-const KIND: Record<Sprite, number> = { ring: 0, fin: 1, wall: 2, orb: 3, pod: 4, core: 5, cooldown: 6 };
+export type Sprite = 'ring' | 'fin' | 'wall' | 'pod' | 'core' | 'gauge';
+const KIND: Record<Sprite, number> = { ring: 0, fin: 1, wall: 2, pod: 4, core: 5, gauge: 6 };
 
 export type PodView = {
   s: number;
   theta: number;
-  /** 0..1 through a jump, or null on the wall. */
-  jump: number | null;
-  /** Where the jump lands. */
-  landing: number;
+  /** How far from the wall to the eye the pod is: 0 on the wall, 1 in the centre. */
+  depth: number;
   tint: [number, number, number];
   wobble: boolean;
 };
@@ -39,8 +37,10 @@ export type Frame = {
   seed: number;
   tunnel: Tunnel;
   me: PodView;
-  /** 0..1 of the jump cooldown still to run. */
-  cooldown: number;
+  /** The speed gauge above my pod, 0..1: 0.5 is the normal speed, 1 is twice that. */
+  gauge: number;
+  /** How far sideways the pod is pulled, 0..1: the camera backs off so a pod on a side wall stays in view. */
+  pull: number;
   rivals: PodView[];
   /** Drag mode: the camera rolls so the pod sits at the bottom of the screen. */
   roll: boolean;
@@ -139,11 +139,6 @@ void main() {
     float rim = step(gap(a, uParam.x), uParam.z) * (1.0 - smoothstep(0.0, 0.04, abs(r - uParam.y)));
     c.rgb = mix(c.rgb * (0.7 + 0.3 * r), vec3(1.0, 0.9, 0.9), rim);
     c.a *= max(inside, rim);
-  } else if (uKind == 3) {
-    float body = 1.0 - smoothstep(0.85, 1.0, r);
-    float light = clamp(1.0 - length(p - vec2(-0.3, 0.35)) * 0.9, 0.0, 1.0);
-    c.rgb = c.rgb * (0.6 + 0.6 * light) + vec3(0.4) * pow(light, 6.0);
-    c.a *= body;
   } else if (uKind == 4) {
     vec2 q = p * vec2(1.0, 1.6);
     float hull = 1.0 - smoothstep(0.88, 1.0, length(q - vec2(0.0, -0.1)));
@@ -157,9 +152,18 @@ void main() {
   } else if (uKind == 5) {
     c.a *= pow(clamp(1.0 - r, 0.0, 1.0), 1.5);
   } else {
-    float a = atan(p.x, p.y);
-    float on = step(mod(a + 6.2831853, 6.2831853) / 6.2831853, uParam.x);
-    c.a *= on * (1.0 - smoothstep(0.0, 0.08, abs(r - 0.9)));
+    // The gauge: a track, filled left to right with red → green (normal) → yellow (1.5×) → purple (2×).
+    float x = p.x * 0.5 + 0.5;
+    vec3 red = vec3(0.94, 0.27, 0.27);
+    vec3 green = vec3(0.29, 0.87, 0.5);
+    vec3 yellow = vec3(0.98, 0.8, 0.08);
+    vec3 purple = vec3(0.75, 0.3, 1.0);
+    vec3 g = x < 0.5 ? mix(red, green, x / 0.5) : x < 0.75 ? mix(green, yellow, (x - 0.5) / 0.25) : mix(yellow, purple, (x - 0.75) / 0.25);
+    float fill = step(x, uParam.x);
+    float tick = 1.0 - smoothstep(0.0, 0.012, abs(x - 0.5));
+    c.rgb = mix(vec3(0.1, 0.05, 0.15), g, fill);
+    c.rgb = mix(c.rgb, vec3(1.0), tick * 0.8);
+    c.a = 0.95;
   }
   if (c.a < 0.01) discard;
   c.rgb = mix(c.rgb, vec3(0.04, 0.0, 0.09), uFog * uFog);
@@ -219,19 +223,11 @@ export function worldAt(s: number, theta: number, r: number, meS: number, seed: 
   return [r * Math.sin(theta) + b.x - m.x, -r * Math.cos(theta) + b.y - m.y, -(s - meS)];
 }
 
-/** Where a pod is drawn: on the wall, or on its chord through the eye mid-jump. */
+/** Where a pod is drawn: on the wall, or out along its chord towards the eye mid-jump. */
 function podPoint(p: PodView, meS: number, seed: number): { at: V3; inward: V3 } {
-  const lift = 0.55;
-  if (p.jump === null) {
-    return { at: worldAt(p.s, p.theta, R - lift, meS, seed), inward: [-Math.sin(p.theta), Math.cos(p.theta), 0] };
-  }
-  const from = worldAt(p.s, p.theta, R - lift, meS, seed);
-  const to = worldAt(p.s, p.landing, R - lift, meS, seed);
+  const wall = worldAt(p.s, p.theta, R - 0.55, meS, seed);
   const centre = worldAt(p.s, 0, 0, meS, seed);
-  const u = p.jump;
-  const at: V3 = u < 0.5 ? add(from, scale(sub(centre, from), u * 2)) : add(centre, scale(sub(to, centre), u * 2 - 1));
-  const th = u < 0.5 ? p.theta : p.landing;
-  return { at, inward: [-Math.sin(th), Math.cos(th), 0] };
+  return { at: add(wall, scale(sub(centre, wall), p.depth)), inward: [-Math.sin(p.theta), Math.cos(p.theta), 0] };
 }
 
 export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
@@ -302,14 +298,18 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
     // The camera: behind the pod. Rolling, it rides above the pod with the pod's
     // wall as its floor; locked to the screen, it sits on the axis, up is up.
     const roll = f.roll;
-    const th = me.jump === null ? me.theta : me.jump < 0.5 ? me.theta : me.landing;
+    const th = me.theta;
     const radial: V3 = [Math.sin(th), -Math.cos(th), 0];
     const up: V3 = roll ? [-radial[0], -radial[1], 0] : [0, 1, 0];
-    const back = 8;
+    const fov = ((f.reduced ? 70 : 66 + 14 * f.speed) * Math.PI) / 180;
+    const aspect = f.width / f.height;
+    // Locked to the screen, a pod on a side wall can fall outside a narrow view (a phone held
+    // sideways): the camera backs off, in step with how far sideways, until it fits.
+    const sideways = (R - 0.55) / (Math.tan(fov / 2) * aspect * 0.8);
+    const back = roll ? 8 : 8 + Math.max(0, sideways - 8) * Math.max(0, Math.min(1, f.pull));
     const eye: V3 = roll ? worldAt(me.s - back, th, R * 0.42, me.s, f.seed) : worldAt(me.s - back, 0, 0, me.s, f.seed);
     const target: V3 = roll ? worldAt(me.s + 18, th, R * 0.55, me.s, f.seed) : worldAt(me.s + 25, 0, 0, me.s, f.seed);
-    const fov = ((f.reduced ? 70 : 66 + 14 * f.speed) * Math.PI) / 180;
-    const vp = multiply(perspective(fov, f.width / f.height, 0.1, AHEAD + 40), lookAt(eye, target, up));
+    const vp = multiply(perspective(fov, aspect, 0.1, AHEAD + AHEAD / 3), lookAt(eye, target, up));
 
     // The tube.
     gl.enable(gl.DEPTH_TEST);
@@ -350,8 +350,6 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
     const uFog = gl.getUniformLocation(sprite, 'uFog');
     type Quad = { depth: number; kind: Sprite; centre: V3; u: V3; v: V3; color: [number, number, number, number]; param?: [number, number, number, number] };
     const quads: Quad[] = [];
-    const camRight = norm(cross(norm(sub(target, eye)), up));
-    const camUp = up;
 
     if (f.tunnel.length - me.s < AHEAD) {
       quads.push({ depth: f.tunnel.length - me.s, kind: 'core', centre: worldAt(f.tunnel.length, 0, 0, me.s, f.seed), u: [R * 1.6, 0, 0], v: [0, R * 1.6, 0], color: [1, 0.95, 0.85, 1] });
@@ -359,7 +357,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
     for (const o of f.tunnel.obstacles) {
       const d = o.s - me.s;
       if (d < -BEHIND || d > AHEAD) continue;
-      quads.push(obstacleQuad(o, d, me.s, f, camRight, camUp));
+      quads.push(obstacleQuad(o, d, me.s, f));
     }
     for (const p of [...f.rivals, me]) {
       const d = p.s - me.s;
@@ -369,8 +367,9 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
       const wob = p.wobble && !f.reduced ? Math.sin(f.ms / 40) * 0.25 : 0;
       const tu = norm(add(tangent, scale(inward, wob)));
       quads.push({ depth: d - (p === me ? 0.01 : 0), kind: 'pod', centre: at, u: scale(tu, 0.7), v: scale(add(inward, [0, 0, 0.3]), 0.45), color: [...p.tint, p === me ? 1 : 0.9] });
-      if (p === me && f.cooldown > 0) {
-        quads.push({ depth: d - 0.02, kind: 'cooldown', centre: at, u: scale(tu, 1.3), v: scale(inward, 1.3), color: [1, 1, 1, 0.8], param: [f.cooldown, 0, 0, 0] });
+      if (p === me) {
+        // The speed gauge, a small bar standing above the pod.
+        quads.push({ depth: d - 0.02, kind: 'gauge', centre: add(at, scale(inward, 0.55)), u: scale(tangentOf(inward), 0.7), v: scale(inward, 0.07), color: [1, 1, 1, 1], param: [f.gauge, 0, 0, 0] });
       }
     }
     quads.sort((a, b) => b.depth - a.depth);
@@ -397,7 +396,9 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
   };
 }
 
-function obstacleQuad(o: Obstacle, depth: number, meS: number, f: Frame, camRight: V3, camUp: V3): {
+const tangentOf = (inward: V3): V3 => [inward[1], -inward[0], 0];
+
+function obstacleQuad(o: Obstacle, depth: number, meS: number, f: Frame): {
   depth: number; kind: Sprite; centre: V3; u: V3; v: V3; color: [number, number, number, number]; param?: [number, number, number, number];
 } {
   const inward: V3 = [-Math.sin(o.theta), Math.cos(o.theta), 0];
@@ -409,9 +410,6 @@ function obstacleQuad(o: Obstacle, depth: number, meS: number, f: Frame, camRigh
   }
   if (o.kind === 'fin') {
     return { depth, kind: 'fin', centre: worldAt(o.s, o.theta, R - 0.9, meS, f.seed), u: scale(tangent, 0.8), v: scale(inward, 0.9), color: [1, 0.3, 0.32, 1] };
-  }
-  if (o.kind === 'orb') {
-    return { depth, kind: 'orb', centre: worldAt(o.s, 0, 0, meS, f.seed), u: scale(camRight, 0.6), v: scale(camUp, 0.6), color: [0.35, 1, 0.75, 1] };
   }
   const span = o.kind === 'iris' ? irisSpan(o, f.ms) : o.span;
   return {

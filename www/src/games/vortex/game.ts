@@ -14,18 +14,17 @@ export type Pod = {
   s: number;
   theta: number;
   v: number;
-  /** 0–10. */
-  flow: number;
-  bestFlow: number;
-  /** ms since the start until which each boost lasts. */
-  ringUntil: number;
-  orbUntil: number;
+  /** Rings touched since the last hit, counting towards the speed bonus (capped by `BONUS_RINGS`). */
+  streak: number;
+  /** Rings touched towards each bonus; a bonus is ready when its count is full, and spending it empties it. */
+  jumpCharge: number;
+  boostCharge: number;
+  /** Until when (ms since the start) a boost lasts. */
+  boostUntil: number;
   /** No steering until then: the wobble after a hit. */
   wobbleUntil: number;
-  /** A jump in the air: when it began, and the angle it left from. Null on the wall. */
+  /** A jump through the eye: when it began, and the angle it left from. Null on the wall. */
   jump: { at: number; from: number } | null;
-  /** When the next jump is allowed. */
-  readyAt: number;
   finished: boolean;
 };
 
@@ -35,27 +34,32 @@ export type Input = {
   down: number | null;
   /** Drag: radians the finger asked to orbit since the last step. */
   drag: number;
-  /** A swipe up since the last step. */
+  /** A double tap since the last step. */
   jump: boolean;
+  /** A single tap since the last step. */
+  boost: boolean;
   /** The rivals, as this phone last heard of them. */
   rivals: readonly { s: number; theta: number }[];
   /** The furthest anyone has got. */
   leader: number;
 };
 
-export type Events = { ring: number; orb: number; hit: boolean; jumped: boolean; landed: boolean };
+export type Events = { ring: number; hit: boolean; jumped: boolean; landed: boolean; boosted: boolean };
 
 export const ORBIT_MAX = (240 * Math.PI) / 180;
 /** Steer: how hard the pod is pulled towards the wall that is down, per second. */
 export const STEER_GRIP = 7;
-export const FLIP_MS = 600;
-export const FLIP_COOLDOWN_MS = 3000;
-export const RING_BOOST = 4;
-export const RING_MS = 1500;
-export const ORB_BOOST = 8;
-export const ORB_MS = 2000;
-export const FLOW_MAX = 10;
-export const FLOW_STEP = 0.015;
+/** A jump flies through the eye for this long, immune to the walls. */
+export const JUMP_MS = 3000;
+/** How much of it is spent getting to the centre and getting back to the wall. */
+export const JUMP_EASE = 0.15;
+export const JUMP_RINGS = 15;
+export const BOOST_RINGS = 20;
+export const BOOST_MS = 3000;
+export const BOOST_MULT = 2;
+/** Each ring touched is +5 % speed, up to +50 %. */
+export const RING_BONUS = 0.05;
+export const BONUS_RINGS = 10;
 export const HIT_KEEP = 0.6;
 export const WOBBLE_MS = 800;
 export const SLIP_BEHIND = 40;
@@ -67,7 +71,7 @@ export const PULL_FULL_GAP = 200;
 const ACCEL = 1.5;
 
 export function fresh(theta = 0): Pod {
-  return { s: 0, theta, v: 0, flow: 0, bestFlow: 0, ringUntil: 0, orbUntil: 0, wobbleUntil: 0, jump: null, readyAt: 0, finished: false };
+  return { s: 0, theta, v: 0, streak: 0, jumpCharge: 0, boostCharge: 0, boostUntil: 0, wobbleUntil: 0, jump: null, finished: false };
 }
 
 /** Spread round the wall at the start, by place in the room. */
@@ -75,20 +79,31 @@ export function startAngle(index: number, count: number): number {
   return count <= 1 ? 0 : wrapAngle((index / count) * TAU);
 }
 
+export const jumpReady = (p: Pod): boolean => p.jumpCharge >= JUMP_RINGS && !p.jump;
+export const boostReady = (p: Pod, ms: number): boolean => p.boostCharge >= BOOST_RINGS && ms >= p.boostUntil;
+
 /** How far through a jump the pod is, 0..1, or null on the wall. */
 export function jumpProgress(p: Pod, ms: number): number | null {
-  return p.jump ? Math.min(1, Math.max(0, (ms - p.jump.at) / FLIP_MS)) : null;
+  return p.jump ? Math.min(1, Math.max(0, (ms - p.jump.at) / JUMP_MS)) : null;
 }
 
-/** What speed the pod is heading for. */
+/** How far from the wall to the centre the pod is mid-jump: 0 on the wall, 1 in the eye. */
+export function depthOf(progress: number): number {
+  if (progress < JUMP_EASE) return progress / JUMP_EASE;
+  if (progress > 1 - JUMP_EASE) return (1 - progress) / JUMP_EASE;
+  return 1;
+}
+
+/** The speed the pod is heading for, as a multiple of the normal one. */
+export function targetMultiple(p: Pod, ms: number, input: Input): number {
+  let m = ms < p.boostUntil ? BOOST_MULT : 1 + RING_BONUS * Math.min(BONUS_RINGS, p.streak);
+  if (inSlipstream(p, input.rivals)) m *= 1 + SLIP_BONUS;
+  m *= 1 + PULL_MAX * Math.min(1, Math.max(0, input.leader - p.s) / PULL_FULL_GAP);
+  return m;
+}
+
 export function targetSpeed(p: Pod, ms: number, input: Input): number {
-  let v = VORTEX_V0 * (1 + FLOW_STEP * p.flow);
-  if (inSlipstream(p, input.rivals)) v *= 1 + SLIP_BONUS;
-  const gap = Math.max(0, input.leader - p.s);
-  v *= 1 + PULL_MAX * Math.min(1, gap / PULL_FULL_GAP);
-  if (ms < p.ringUntil) v += RING_BOOST;
-  if (ms < p.orbUntil) v += ORB_BOOST;
-  return Math.min(VORTEX_VMAX, v);
+  return Math.min(VORTEX_VMAX, VORTEX_V0 * targetMultiple(p, ms, input));
 }
 
 export function inSlipstream(p: Pod, rivals: Input['rivals']): boolean {
@@ -97,22 +112,27 @@ export function inSlipstream(p: Pod, rivals: Input['rivals']): boolean {
 
 /** `dt` seconds pass; `ms` is the time since the start, after them. */
 export function step(t: Tunnel, p: Pod, input: Input, dt: number, ms: number): { pod: Pod; events: Events } {
-  const events: Events = { ring: 0, orb: 0, hit: false, jumped: false, landed: false };
+  const events: Events = { ring: 0, hit: false, jumped: false, landed: false, boosted: false };
   if (p.finished) return { pod: p, events };
-  let pod = { ...p };
+  const pod = { ...p };
 
-  if (input.jump && !pod.jump && ms >= pod.readyAt) {
+  if (input.jump && jumpReady(pod)) {
     pod.jump = { at: ms, from: pod.theta };
-    pod.readyAt = ms + FLIP_COOLDOWN_MS;
+    pod.jumpCharge = 0;
     events.jumped = true;
+  }
+  if (input.boost && boostReady(pod, ms)) {
+    pod.boostUntil = ms + BOOST_MS;
+    pod.boostCharge = 0;
+    events.boosted = true;
   }
 
   const wobbling = ms < pod.wobbleUntil;
   const drift = twistAt(t, pod.s);
   if (pod.jump) {
-    if (ms - pod.jump.at >= FLIP_MS) {
-      // Drag flips to the far wall; Steer hops and comes down where down is.
-      pod.theta = input.control === 'drag' ? wrapAngle(pod.jump.from + Math.PI) : (input.down ?? pod.jump.from);
+    // Out of the wall's reach: steering waits until it comes back down — to the wall that is down, or the one it left.
+    if (ms - pod.jump.at >= JUMP_MS) {
+      pod.theta = input.control === 'steer' ? (input.down ?? pod.jump.from) : pod.jump.from;
       pod.jump = null;
       events.landed = true;
     }
@@ -127,24 +147,16 @@ export function step(t: Tunnel, p: Pod, input: Input, dt: number, ms: number): {
   const want = targetSpeed(pod, ms, input);
   pod.v += (want - pod.v) * Math.min(1, ACCEL * dt);
   const s1 = pod.s + pod.v * dt;
-  const jumpAt = jumpProgress(pod, ms);
   for (const o of crossed(t, pod.s, s1)) {
-    if (o.kind === 'orb') {
-      if (jumpAt !== null && Math.abs(jumpAt - 0.5) < 0.3) {
-        pod.orbUntil = ms + ORB_MS;
-        events.orb++;
-      }
-      continue;
-    }
     if (pod.jump || !hits(o, pod.theta, ms)) continue;
     if (o.kind === 'ring') {
-      pod.ringUntil = ms + RING_MS;
-      pod.flow = Math.min(FLOW_MAX, pod.flow + 1);
-      pod.bestFlow = Math.max(pod.bestFlow, pod.flow);
+      pod.streak++;
+      pod.jumpCharge = Math.min(JUMP_RINGS, pod.jumpCharge + 1);
+      pod.boostCharge = Math.min(BOOST_RINGS, pod.boostCharge + 1);
       events.ring++;
     } else if (ms >= pod.wobbleUntil) {
       pod.v *= HIT_KEEP;
-      pod.flow = 0;
+      pod.streak = 0;
       pod.wobbleUntil = ms + WOBBLE_MS;
       events.hit = true;
     }

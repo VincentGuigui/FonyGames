@@ -6,7 +6,7 @@ import {
   VORTEX_MIN_PLAYERS,
   VORTEX_MODES,
   VORTEX_REPORT_MS,
-  VORTEX_VMAX,
+  VORTEX_V0,
   collapseAt,
   type ServerMessage,
   type VortexMode,
@@ -27,7 +27,8 @@ import { useGameText } from '../../core/i18n/gameText';
 import { colorFor, loadAvatarColors } from '../../core/avatarColor';
 import { downVector } from '../../core/sensors/gravity';
 import { orientationSupport, requestOrientation, type OrientationSupport } from '../../core/sensors/orientation';
-import { FLIP_COOLDOWN_MS, FLOW_MAX, fresh, jumpProgress, startAngle, step, type Control, type Pod } from './game';
+import { BOOST_RINGS, JUMP_RINGS, boostReady, depthOf, fresh, jumpProgress, jumpReady, startAngle, step, type Control, type Pod } from './game';
+import { noTaps, onTap, onWait, type Tap, type Tapper } from './taps';
 import { createRenderer, downAngle, rgb, type PodView, type Renderer } from './render';
 import './vortex.css';
 
@@ -55,9 +56,9 @@ const MODE_TEXT: Record<VortexMode, { name: { en: string; fr: string }; blurb: {
 const CONTROL_KEY = 'vortex.control';
 const BEST_KEY = 'vortex.best';
 const ACCENT = '#D946EF';
-/** A swipe up: this far, this fast. */
-const SWIPE_PX = 60;
-const SWIPE_MS = 300;
+/** A tap: a touch that hardly moves and soon lifts. */
+const TAP_PX = 14;
+const TAP_MS = 300;
 
 function readControl(): Control {
   try {
@@ -136,12 +137,12 @@ function Controls({
         <span>{text({ en: 'Slide a finger left or right to ride round the wall', fr: 'Glissez le doigt à gauche ou à droite pour tourner sur la paroi' })}</span>
       </button>
       {value === 'steer' && <p class="howto__aside">{steerNote}</p>}
-      <p class="howto__aside">{text({ en: 'Both: swipe up to jump.', fr: 'Dans les deux cas : balayez vers le haut pour sauter.' })}</p>
+      <p class="howto__aside">{text({ en: 'Both: double tap to jump (15 rings), tap to boost (20 rings).', fr: 'Dans les deux cas : double tap pour sauter (15 anneaux), tap pour le boost (20 anneaux).' })}</p>
     </fieldset>
   );
 }
 
-type Hud = { place: number; total: number; s: number; flow: number; wall: number | null; caught: boolean };
+type Hud = { place: number; total: number; s: number; jump: number; boost: number; boosting: boolean; wall: number | null; caught: boolean };
 
 function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Element {
   const t = useT();
@@ -206,10 +207,14 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
   const down = useRef<number | null>(null);
   const dragged = useRef(0);
   const jumpAsked = useRef(false);
-  const gesture = useRef<{ x: number; y: number; at: number; swiped: boolean } | null>(null);
+  const boostAsked = useRef(false);
+  const tapper = useRef<Tapper>(noTaps);
+  const gesture = useRef<{ x: number; y: number; at: number; moved: boolean } | null>(null);
+  /** How far sideways the phone is turned, 0 upright to 1 on its side, for the camera. */
+  const sideways = useRef(0);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [noGl, setNoGl] = useState(false);
-  const [hud, setHud] = useState<Hud>({ place: 1, total: 1, s: 0, flow: 0, wall: null, caught: false });
+  const [hud, setHud] = useState<Hud>({ place: 1, total: 1, s: 0, jump: 0, boost: 0, boosting: false, wall: null, caught: false });
   const [countdown, setCountdown] = useState(0);
   const [best, setBest] = useState<number | null>(null);
 
@@ -231,6 +236,8 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
     const onOrient = (e: DeviceOrientationEvent): void => {
       const g = downVector(e.gamma, e.beta);
       down.current = downAngle(g.x, g.y);
+      const flat = Math.hypot(g.x, g.y);
+      if (flat > 0.25) sideways.current = Math.abs(g.x) / flat;
     };
     window.addEventListener('deviceorientation', onOrient);
     return () => window.removeEventListener('deviceorientation', onOrient);
@@ -275,13 +282,18 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
         });
       const leader = Math.max(pod.current.s, ...rivals.map((r) => r.s));
 
+      // A lone tap is a boost only once the wait for a second one is over.
+      const waited = onWait(tapper.current, performance.now(), boostReady(pod.current, ms));
+      tapper.current = waited.state;
+      if (waited.action === 'boost') boostAsked.current = true;
       if (ms >= 0 && !caught) {
-        const r = step(tn, pod.current, { control: controlRef.current, down: down.current, drag: dragged.current, jump: jumpAsked.current, rivals, leader }, dt, ms);
+        const r = step(tn, pod.current, { control: controlRef.current, down: down.current, drag: dragged.current, jump: jumpAsked.current, boost: boostAsked.current, rivals, leader }, dt, ms);
         pod.current = r.pod;
         if (r.events.hit && 'vibrate' in navigator) navigator.vibrate?.(60);
       }
       dragged.current = 0;
       jumpAsked.current = false;
+      boostAsked.current = false;
       const p = pod.current;
 
       if (st.mode === 'collapse' && ms > 0 && !caught && p.s < collapseAt(ms)) caught = true;
@@ -305,12 +317,10 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
       }
       const myAvatar = playersRef.current.find((q) => q.id === me)?.avatar ?? '';
       const jp = jumpProgress(p, ms);
-      const landing = controlRef.current === 'drag' && p.jump ? p.jump.from + Math.PI : (down.current ?? p.theta);
       const meView: PodView = {
         s: p.s,
         theta: p.jump ? p.jump.from : p.theta,
-        jump: jp,
-        landing,
+        depth: jp === null ? 0 : depthOf(jp),
         tint: rgb(colorFor(myAvatar) ?? ACCENT),
         wobble: ms < p.wobbleUntil,
       };
@@ -321,10 +331,11 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
         seed: st.seed,
         tunnel: tn,
         me: meView,
-        cooldown: Math.max(0, Math.min(1, (p.readyAt - ms) / FLIP_COOLDOWN_MS)),
-        rivals: rivals.map((r) => ({ s: r.s, theta: r.theta, jump: r.flip ? 0.5 : null, landing: r.theta, tint: rgb(r.tint), wobble: false })),
+        gauge: Math.max(0, Math.min(1, p.v / (2 * VORTEX_V0))),
+        pull: controlRef.current === 'steer' ? sideways.current : 0,
+        rivals: rivals.map((r) => ({ s: r.s, theta: r.theta, depth: r.flip ? 1 : 0, tint: rgb(r.tint), wobble: false })),
         roll: controlRef.current === 'drag' && !reduced,
-        speed: p.v / VORTEX_VMAX,
+        speed: p.v / (2 * VORTEX_V0),
         reduced,
       });
 
@@ -332,7 +343,7 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
         lastHud = at;
         const others = Object.entries(st.pods).filter(([id]) => id !== me);
         const place = 1 + others.filter(([, q]) => (q.finishedMs !== null ? st.length : q.s) > p.s).length;
-        setHud({ place, total: others.length + 1, s: p.s, flow: p.flow, wall: st.mode === 'collapse' ? Math.max(0, p.s - collapseAt(ms)) : null, caught });
+        setHud({ place, total: others.length + 1, s: p.s, jump: p.jumpCharge, boost: p.boostCharge, boosting: ms < p.boostUntil, wall: st.mode === 'collapse' ? Math.max(0, p.s - collapseAt(ms)) : null, caught });
         setCountdown(ms < 0 ? Math.ceil(-ms / 1000) : 0);
       }
     };
@@ -364,25 +375,32 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
     setBest(prev);
   }, [state?.phase, state?.roundId]);
 
-  /* Input: drag to orbit (Drag), swipe up to jump (both). */
+  /* Input: drag to orbit (Drag mode); a tap is the boost, a double tap the jump (both modes). */
   const onDown = (e: PointerEvent): void => {
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    gesture.current = { x: e.clientX, y: e.clientY, at: performance.now(), swiped: false };
+    gesture.current = { x: e.clientX, y: e.clientY, at: performance.now(), moved: false };
   };
   const onMove = (e: PointerEvent): void => {
     const g = gesture.current;
     const el = canvas.current;
     if (!g || !el) return;
-    if (!g.swiped && g.y - e.clientY >= SWIPE_PX && performance.now() - g.at <= SWIPE_MS) {
-      g.swiped = true;
-      jumpAsked.current = true;
+    if (Math.hypot(e.clientX - g.x, e.clientY - g.y) > TAP_PX) g.moved = true;
+    if (controlRef.current === 'drag') {
+      dragged.current += ((e.clientX - g.x) / el.clientWidth) * Math.PI;
+      g.x = e.clientX;
+      g.y = e.clientY;
     }
-    if (controlRef.current === 'drag' && !g.swiped) dragged.current += ((e.clientX - g.x) / el.clientWidth) * Math.PI;
-    g.x = e.clientX;
-    g.y = e.clientY;
   };
   const onUp = (): void => {
+    const g = gesture.current;
     gesture.current = null;
+    if (!g || g.moved || performance.now() - g.at > TAP_MS) return;
+    const ms = now() - (stateRef.current?.startsAt ?? Infinity);
+    const r = onTap(tapper.current, performance.now(), jumpReady(pod.current), boostReady(pod.current, ms));
+    tapper.current = r.state;
+    const act: Tap = r.action;
+    if (act === 'jump') jumpAsked.current = true;
+    if (act === 'boost') boostAsked.current = true;
   };
 
   const nameOf = (id: string): string => players.find((p) => p.id === id)?.name ?? text({ en: 'Someone', fr: 'Quelqu’un' });
@@ -462,8 +480,17 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
           onPointerCancel={onUp}
           aria-label={text({ en: 'The tunnel', fr: 'Le tunnel' })}
         />
-        <div class="vortex__flow" aria-hidden="true">
-          <span class="vortex__flow-fill" style={{ width: `${(hud.flow / FLOW_MAX) * 100}%` }} />
+        <div class="vortex__bonuses">
+          <p class={`vortex__bonus${hud.jump >= JUMP_RINGS ? ' vortex__bonus--ready' : ''}`}>
+            <b>{text({ en: 'Jump', fr: 'Saut' })}</b>
+            <span class="vortex__bonus-bar"><i style={{ width: `${(hud.jump / JUMP_RINGS) * 100}%` }} /></span>
+            <small>{hud.jump >= JUMP_RINGS ? text({ en: 'double tap', fr: 'double tap' }) : `${hud.jump}/${JUMP_RINGS}`}</small>
+          </p>
+          <p class={`vortex__bonus${hud.boost >= BOOST_RINGS ? ' vortex__bonus--ready' : ''}${hud.boosting ? ' vortex__bonus--on' : ''}`}>
+            <b>{text({ en: 'Boost', fr: 'Boost' })}</b>
+            <span class="vortex__bonus-bar"><i style={{ width: `${(hud.boost / BOOST_RINGS) * 100}%` }} /></span>
+            <small>{hud.boost >= BOOST_RINGS ? text({ en: 'tap', fr: 'tap' }) : `${hud.boost}/${BOOST_RINGS}`}</small>
+          </p>
         </div>
         {hud.wall !== null && !hud.caught && (
           <p class={`vortex__wall${hud.wall < 80 ? ' vortex__wall--near' : ''}`}>

@@ -28,23 +28,58 @@
   filter: blur(8px);
 }
 
-.vortex__flow {
+.vortex__bonuses {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+  bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
   translate: -50% 0;
-  width: min(60vw, 16rem);
-  height: 0.6rem;
-  border-radius: 999px;
-  background: #ffffff22;
-  overflow: hidden;
+  display: grid;
+  gap: var(--space-1);
+  width: min(70vw, 18rem);
   pointer-events: none;
 }
 
-.vortex__flow-fill {
+.vortex__bonus {
+  display: grid;
+  grid-template-columns: 3.4rem 1fr 4.6rem;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--font-small);
+  color: #fff;
+  opacity: 0.8;
+}
+
+.vortex__bonus small {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.vortex__bonus-bar {
+  height: 0.55rem;
+  border-radius: 999px;
+  background: #ffffff22;
+  overflow: hidden;
+}
+
+.vortex__bonus-bar i {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, #22d3ee, var(--game-accent));
+  background: #67e8f9;
+}
+
+.vortex__bonus--ready {
+  opacity: 1;
+  font-weight: 800;
+}
+
+.vortex__bonus--ready .vortex__bonus-bar i {
+  background: var(--game-accent);
+  box-shadow: 0 0 0.6rem var(--game-accent);
+}
+
+.vortex__bonus--on .vortex__bonus-bar i {
+  background: #c084fc;
 }
 
 .vortex__wall {

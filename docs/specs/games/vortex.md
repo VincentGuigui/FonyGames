@@ -15,9 +15,10 @@
 
 A third-person race down the inside of a twisting tunnel, camera just behind your
 pod. You never brake and you never steer left or right in the usual sense: you
-**orbit** — slide round the tube's wall, 360°, to dodge fins, string speed rings
-together and tuck into a rival's slipstream. When the wall ahead is blocked, you
-**flip**: leap across the eye of the vortex and land on the opposite wall.
+**orbit** — slide round the tube's wall, 360°, to dodge fins, string rings
+together and tuck into a rival's slipstream. Rings pay for two bonuses: a **jump**
+that flies you through the eye of the vortex, clear of the walls, and a 2×
+**boost**.
 
 It should feel like falling down a plughole at 300 km/h with your friends, close
 enough to see them, never close enough to crash into them.
@@ -25,15 +26,17 @@ enough to see them, never close enough to crash into them.
 ## 2. Core loop
 
 In the lobby: *"Turn your phone like a wheel: your pod always rides the wall
-that is down. Swipe up to jump. Hit the rings, dodge the fins, first to the core
+that is down. Fly through rings to speed up. Double tap to jump, tap to boost, once
+they have charged. Dodge the fins, first to the core
 wins."*
 
 1. 3·2·1, and every pod launches from the mouth of the same tunnel, spread round
    the wall.
 2. The pod moves forward on its own, accelerating up to a cruise speed.
 3. The player **orbits** (§2.1) to line up rings and avoid obstacles, and
-   **flips** (§2.2) across the tunnel when it pays.
-4. Rings fill **Flow** (§2.3); hits empty it and cost speed for a moment.
+   **jumps** (§2.2) through the eye when a wall is closing.
+4. Each ring touched is +5 % speed, and charges both bonuses (§2.2, §2.3); hits
+   cost speed and the ring bonus.
 5. Rivals are drawn as pods on the walls ahead or behind; riding close behind
    one gives a **slipstream** (§2.4).
 6. The first pod through the **core** at the end of the tunnel wins. The others
@@ -64,30 +67,49 @@ Either way the page asks for **fullscreen and a portrait lock** from the Ready /
 Start tap (`screen` on the card, [device-capabilities.md](../../device-capabilities.md)),
 so turning the phone steers the pod instead of rotating the page.
 
-### 2.2 Jump
+### 2.1.1 Held sideways
 
-A swipe up jumps, both modes. `FLIP_MS` = 600 ms in the air, through the
-**eye** at the tunnel's centre, where floating boost orbs sit (§2.5); immune to
-wall obstacles while airborne; cooldown `FLIP_COOLDOWN_MS` = 3 s, shown as a
-ring round the pod; speed is kept.
+Locked to the screen, a Steer pod sits on the side wall when the phone is turned
+on its side, and a narrow portrait view can then lose it past its edge. So the
+camera **backs off linearly with how far sideways the phone is turned** (the
+gravity sensor's sideways share, 0 upright to 1 on its side) until the pod fits
+the view, from the base 8 m to whatever the screen's own aspect needs. Upright,
+nothing changes; Drag mode, whose camera rolls with the pod, needs none.
 
-- **Drag**: a *flip* — it lands on the opposite wall, `θ + 180°`.
-- **Steer**: a *hop* — up through the eye and back down onto the wall that is
-  down, wherever the phone points by then. (Landing on the ceiling would fight
-  the one rule of the mode.)
+### 2.2 The two bonuses
 
-The jump is the game's big decision: it clears a wall about to close, it is the
-only way to the eye orbs, and it costs you the rings you were lining up.
+Rings pay for both. **Touching a ring means the pod collides with it** — flying
+through it on the wall, not in the air. Every ring touched adds 1 to each bonus's
+count; a bonus is **ready** when its count is full, **spending it empties its
+count**, and it stays unavailable until enough rings have been touched again.
 
-### 2.3 Speed and Flow
+| Bonus | Needs | How | What |
+| --- | --- | --- | --- |
+| **Jump** | 15 rings | **Double tap** | The pod flies through the **eye** at the tunnel's centre for 3 s (`JUMP_MS`), immune to every wall, and touches no ring. It spends 0.45 s going in and 0.45 s coming back. It lands where it left from (Drag) or on the wall that is down (Steer) |
+| **Boost** | 20 rings | **Single tap** | Speed is **2×** the normal one for 3 s (`BOOST_MS`) |
 
-- Cruise speed `V0` = 40 m/s, reached in ~2 s; top speed `VMAX` = 70 m/s.
-- **Rings** — hoops standing on the wall, flown through: +4 m/s for 1.5 s, and +1 Flow.
-- **Flow** 0–10, shown as a bar under the pod: each point is +1.5 % cruise
-  speed (so +15 % at full). Any hit resets it to 0. A full bar glows — that is
-  the whole reward, and it is what keeps a leader honest.
-- **Fins / blocks** (wall obstacles): a hit drops speed by 40 %, wobbles the pod
-  for 0.8 s (no steering), and empties Flow. The pod never stops.
+A single tap and a double tap can only be told apart by waiting for a second tap
+(`DOUBLE_TAP_MS` = 280 ms), so the wait is paid only when it decides something:
+with just one bonus ready a tap does not wait (the boost fires at once; the jump
+still needs its second tap), and with neither ready a tap does nothing. The tap
+is a touch that hardly moves (≤ 14 px) and lifts within 300 ms, so in Drag mode
+a drag is never a tap. Both bonuses work in both control modes. They are shown as
+two bars at the foot of the screen, each filling to its count, glowing and
+naming its gesture ("double tap", "tap") once ready.
+
+### 2.3 Speed
+
+- Normal speed `V0` = 40 m/s, reached in ~2 s; the most the referee will believe
+  is `VMAX` = 100 m/s (a boost at 2× with slipstream and catch-up on top).
+- **Rings** — hoops standing on the wall, flown through: each is **+5 % speed,
+  up to +50 %** (ten rings). Hits take the whole bonus away.
+- **Fins / blocks / irises** (wall obstacles): a hit drops speed by 40 %, wobbles
+  the pod for 0.8 s (no steering) and empties the ring bonus; the two bonus counts
+  are kept, they are earned. The pod never stops.
+- **The speed gauge**, a small bar standing above the pod, is filled in
+  proportion to speed, from nothing to twice the normal speed, and coloured along
+  its length: **red** when slow, **green** at normal speed (a tick marks it),
+  **yellow** at 1.5×, **purple** at 2×.
 
 ### 2.4 Slipstream and the vortex pull
 
@@ -107,12 +129,12 @@ set, harder further in:
 
 | Section | What it asks |
 | --- | --- |
-| Straight + ring chain | Line up a spiral of rings: pure Flow |
+| Straight + ring chain | Line up a spiral of rings: pure speed and charge |
 | Slalom fins | Fins every ~30 m at alternating angles: orbit rhythm |
 | Iris gate | A wall ring that opens and closes on a 2 s cycle round part of the tube: timing |
 | Twister | The wall itself rotates, dragging `θ` at up to 90°/s: fight the current or ride it |
-| Half-wall | A block covering 180° of wall: orbit round it or flip over it |
-| Eye run | Boost orbs float on the axis (+8 m/s for 2 s each): reachable only mid-flip |
+| Half-wall | A block covering 180° of wall: orbit round it or jump through the eye |
+| Eye run | A wide wall to jump through, with rings on the far side to pay for the next jump |
 
 `L` = 3,000 m, so a clean run is ~60 s and a messy one ~90 s. The tunnel curves
 and twists visually, but the curve is cosmetic: gameplay is `s` and `θ` only.
@@ -142,17 +164,18 @@ Standard flow ([../../multiplayer.md](../../multiplayer.md)): lobby → countdow
  │   (    the tunnel    )   │
  │      ▔▔▔ fins ▔▔▔        │
  │                          │
- │          ▲ you           │  pod, bottom-centre, cooldown ring round it
- │   [■■■■■■□□□□] Flow      │
+ │        [▓▓▓▓░░░]         │  speed gauge, above the pod
+ │          ▲ you           │  pod, bottom-centre
+ │ Jump  [■■■■■□□□] 9/15    │  the two bonuses
+ │ Boost [■■■□□□□□] 7/20    │
  │  ◀ ─ drag zone ─ ▶       │  whole lower half is the drag zone
  └──────────────────────────┘
 ```
 
-Big: the tunnel and your pod. Live: placing, distance, Flow. A rival's pod shows
+Big: the tunnel and your pod. Live: placing, distance, the speed gauge, the two bonuses. A rival's pod shows
 their avatar in a small badge above it. Players out of sight ahead or behind
 appear as chips on the top/bottom edge with their gap in metres (as in
-Tentacules). Results: placings, finish times, and each player's longest Flow
-streak.
+Tentacules). Results: placings and finish times.
 
 ## 5. Inputs & sensors
 
@@ -162,7 +185,7 @@ streak.
   means nothing and the pod holds its line (Tilt Race's `ROLL_MIN_GRAVITY`).
 - **Drag**: horizontal finger movement maps to `θ` (one screen width ≈ 180°),
   clamped to `ORBIT_MAX`.
-- **Jump**: a swipe up (≥ 60 px in ≤ 300 ms), anywhere, in both modes.
+- **Jump / Boost**: a double tap / a single tap, anywhere, in both modes (§2.2).
 
 **Fallbacks:** each player picks their mode. Steer asks for the sensor from the
 Ready / Start tap and has no fallback of its own; when the sensor is missing or
@@ -246,7 +269,7 @@ gently, sitting or standing still. No need to swing your arms."* The rolling cam
 
 ## 10. Data & privacy
 
-Only `s`, `theta`, speed and the flip flag leave the phone, at 4 Hz, relayed
+Only `s`, `theta`, speed and whether the pod is in the eye leave the phone, at 4 Hz, relayed
 within the room for the round's lifetime and never stored. The `solo` ghost stays
 in the phone's own storage.
 
@@ -256,8 +279,8 @@ in the phone's own storage.
   wall instead. It is what Drag does when the OS asks for reduced motion. Steer
   mode never rolls the tunnel in the first place.
 - No flashing above 3 Hz; ring and boost flashes are single pulses.
-- Obstacles differ by **shape** (fins are spikes, blocks are slabs, orbs are
-  spheres), never by colour alone.
+- Obstacles differ by **shape** (fins are spikes, blocks are slabs, rings are
+  hoops), never by colour alone. The speed gauge has a tick at normal speed.
 - Sound (whoosh, ring chime, hit thud) is optional; every cue is also visual.
 - Drag works one-handed with the thumb, for anyone who cannot or would rather not turn the phone.
 
@@ -272,5 +295,5 @@ Decided at approval:
 3. **`race` and `collapse`** both ship; the solo ghost pod is left for later.
 4. **One pod**, tinted with each player's avatar colour.
 
-Open, for playtest: `V0`/`VMAX`, Flow bonus, slipstream window, vortex pull,
-`L`, jump cooldown, `STEER_GRIP`, section difficulty curve, collapse speed.
+Open, for playtest: `V0`/`VMAX`, the ring counts (15 / 20), slipstream window,
+vortex pull, `L`, `STEER_GRIP`, section difficulty curve, collapse speed.

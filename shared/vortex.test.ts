@@ -22,7 +22,7 @@ check('obstacles come in order down the tunnel', t.obstacles.every((o, i) => i =
 check('the launch is clear', t.obstacles.every((o) => o.s >= 100));
 check('nothing past the core', t.obstacles.every((o) => o.s < t.length));
 const kinds = new Set(Array.from({ length: 20 }, (_, i) => buildTunnel(i * 7919 + 1, VORTEX_RACE_LENGTH)).flatMap((x) => x.obstacles.map((o) => o.kind)));
-check('every kind of obstacle turns up', ['ring', 'fin', 'block', 'iris', 'orb'].every((k) => kinds.has(k as Obstacle['kind'])), [...kinds]);
+check('every kind of obstacle turns up', ['ring', 'fin', 'block', 'iris'].every((k) => kinds.has(k as Obstacle['kind'])), [...kinds]);
 check('crossed is half-open: passed, not reached', crossed(t, 0, (t.obstacles[0] as Obstacle).s).length >= 1 && crossed(t, (t.obstacles[0] as Obstacle).s, (t.obstacles[0] as Obstacle).s).length === 0);
 
 console.log('\nno wall is ever whole (§2.5)');
@@ -31,7 +31,7 @@ let closed = 0;
 for (let seed = 1; seed < 60; seed++) {
   const tt = buildTunnel(seed, VORTEX_RACE_LENGTH);
   const groups = new Map<number, Obstacle[]>();
-  for (const o of tt.obstacles) if (o.kind !== 'ring' && o.kind !== 'orb') groups.set(o.s, [...(groups.get(o.s) ?? []), o]);
+  for (const o of tt.obstacles) if (o.kind !== 'ring') groups.set(o.s, [...(groups.get(o.s) ?? []), o]);
   for (const [, os] of groups) {
     const open = Array.from({ length: 72 }, (_, k) => (k / 72) * Math.PI * 2).some((a) => os.every((o) => !hits(o, a, 0) && !hits(o, a, 1000)));
     if (!open) closed++;

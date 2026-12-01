@@ -1,6 +1,7 @@
 import { VORTEX_V0, VORTEX_VMAX } from '../../../../shared/protocol';
 import { wrapAngle, type Obstacle, type Tunnel } from '../../../../shared/vortex';
-import { FLIP_COOLDOWN_MS, FLIP_MS, FLOW_MAX, ORBIT_MAX, fresh, startAngle, step, type Input, type Pod } from './game';
+import { BOOST_MS, BOOST_RINGS, JUMP_MS, JUMP_RINGS, ORBIT_MAX, RING_BONUS, boostReady, depthOf, fresh, jumpReady, startAngle, step, type Input, type Pod } from './game';
+import { DOUBLE_TAP_MS, noTaps, onTap, onWait } from './taps';
 
 /** One phone's pod. Module: vortex/game.ts · spec §2 */
 
@@ -17,17 +18,18 @@ function check(name: string, ok: boolean, detail?: unknown): void {
 
 const ob = (kind: Obstacle['kind'], s: number, theta = 0, span = 0): Obstacle => ({ kind, s, theta, span, phase: 0 });
 const tunnel = (obstacles: Obstacle[], twisters: Tunnel['twisters'] = [], length = 3000): Tunnel => ({ length, obstacles, twisters });
-const input = (over: Partial<Input> = {}): Input => ({ control: 'drag', down: null, drag: 0, jump: false, rivals: [], leader: 0, ...over });
+const input = (over: Partial<Input> = {}): Input => ({ control: 'drag', down: null, drag: 0, jump: false, boost: false, rivals: [], leader: 0, ...over });
 
 /** Fly for `ms`, at 60 frames a second, from `start` ms. */
 function fly(t: Tunnel, pod: Pod, ms: number, over: Partial<Input> | ((at: number) => Partial<Input>) = {}, start = 0) {
   let p = pod;
-  const seen = { ring: 0, orb: 0, hits: 0, landed: 0 };
+  const seen = { ring: 0, hits: 0, landed: 0, boosted: 0, jumped: 0 };
   for (let at = start; at < start + ms; at += 1000 / 60) {
     const r = step(t, p, input(typeof over === 'function' ? over(at) : over), 1 / 60, at + 1000 / 60);
     p = r.pod;
     seen.ring += r.events.ring;
-    seen.orb += r.events.orb;
+    seen.boosted += r.events.boosted ? 1 : 0;
+    seen.jumped += r.events.jumped ? 1 : 0;
     seen.hits += r.events.hit ? 1 : 0;
     seen.landed += r.events.landed ? 1 : 0;
   }
@@ -45,58 +47,84 @@ check('tucked in behind a rival, the slipstream pushes', slip.v > cruise.v * 1.0
 const wide = fly(empty, fresh(), 6000, (at) => ({ rivals: [{ s: (VORTEX_V0 * at) / 1000 + 10, theta: 2 }] })).p;
 check('off to one side, it does not', Math.abs(wide.v - cruise.v) < 0.5);
 
-console.log('\nrings and Flow (§2.3)');
-const rings = tunnel(Array.from({ length: 14 }, (_, i) => ob('ring', 60 + i * 15)));
-const strung = fly(rings, fresh(), 10_000);
-check('rings on its line are collected', strung.seen.ring === 14, strung.seen);
-check(`Flow fills, up to ${FLOW_MAX}`, strung.p.flow === FLOW_MAX && strung.p.bestFlow === FLOW_MAX);
-const missed = fly(rings, fresh(Math.PI), 10_000);
-check('rings across the tunnel are not', missed.seen.ring === 0);
-check('a full Flow bar is faster than none', fly(empty, { ...strung.p, s: 0 }, 3000, {}, 20_000).p.v > cruise.v * 1.1);
+console.log('\nrings (§2.3)');
+const rings = (n: number, gap = 15) => tunnel(Array.from({ length: n }, (_, i) => ob('ring', 60 + i * gap)));
+const four = fly(rings(4), fresh(), 6000).p;
+check('each ring touched is +5 % speed', four.streak === 4 && Math.abs(four.v / VORTEX_V0 - (1 + 4 * RING_BONUS)) < 0.03, four.v / VORTEX_V0);
+const many = fly(rings(30, 12), fresh(), 14_000).p;
+check('and no more than +50 %', many.v / VORTEX_V0 < 1.52 && many.v / VORTEX_V0 > 1.45, many.v / VORTEX_V0);
+check('rings across the tunnel are not touched', fly(rings(14), fresh(Math.PI), 10_000).seen.ring === 0);
 
 console.log('\nhits (§2.3)');
 const fin = tunnel([ob('fin', 200)]);
 const before = fly(fin, fresh(), 4000).p;
 const after = fly(fin, before, 2000, {}, 4000);
 check('a fin on its line is hit', after.seen.hits === 1);
-check('the hit costs speed and empties Flow', after.p.v < before.v && after.p.flow === 0);
-check('and it never stops', after.p.v > 0 && after.p.s > before.s);
-const dodged = fly(fin, fresh(1.5), 6000);
-check('a fin elsewhere is not', dodged.seen.hits === 0);
+check('the hit costs speed', after.p.v < before.v && after.p.s > before.s);
+const bonused = fly(tunnel([...rings(5).obstacles, ob('fin', 300)]), fresh(), 9000).p;
+check('and takes the ring bonus with it', bonused.streak === 0);
+check('a fin elsewhere is not hit', fly(fin, fresh(1.5), 6000).seen.hits === 0);
 
 console.log('\norbit (§2.1)');
 const dragged = fly(empty, fresh(), 1000, { drag: 1 });
 check('drag orbits, no faster than its limit', Math.abs(wrapAngle(dragged.p.theta - ORBIT_MAX)) < 0.1, dragged.p.theta);
 const steered = fly(empty, fresh(), 1000, { control: 'steer', down: 1.2 });
 check('steer: the pod slides round to the wall that is down', Math.abs(steered.p.theta - 1.2) < 0.02, steered.p.theta);
-const flat = fly(empty, fresh(0.4), 1000, { control: 'steer', down: null });
-check('steer, phone flat: it holds its line', Math.abs(flat.p.theta - 0.4) < 1e-9);
+check('steer, phone flat: it holds its line', Math.abs(fly(empty, fresh(0.4), 1000, { control: 'steer', down: null }).p.theta - 0.4) < 1e-9);
 const twister = tunnel([], [{ s0: 0, s1: 3000, rate: 1.5 }]);
 const dragging = fly(twister, fresh(), 2000, { control: 'steer', down: 0 });
 check('a twister drags a steering pod off the wall that is down', dragging.p.theta > 0.1 && dragging.p.theta < 0.5, dragging.p.theta);
 
-console.log('\njump (§2.2)');
-const flip = fly(empty, fresh(0.3), FLIP_MS + 100, (at) => ({ jump: at < 20 }));
-check('drag: a flip lands on the far wall', Math.abs(Math.abs(flip.p.theta - 0.3) - Math.PI) < 1e-6 && flip.seen.landed === 1, flip.p.theta);
-const hop = fly(empty, fresh(0.3), FLIP_MS + 100, (at) => ({ control: 'steer', down: 1.0, jump: at < 20 }));
-check('steer: a hop lands where down is', Math.abs(hop.p.theta - 1.0) < 0.05, hop.p.theta);
-const block = tunnel([ob('block', 30, 0, Math.PI / 2)]);
-const over = fly(block, { ...fresh(), s: 20, v: 40 }, 1000, (at) => ({ jump: at < 20 }));
-check('in the air, a wall is cleared', over.seen.hits === 0);
-const into = fly(block, { ...fresh(), s: 20, v: 40 }, 1000);
-check('on the wall, it is hit', into.seen.hits === 1);
-const again = fly(empty, fresh(), 1000, () => ({ jump: true }));
-check(`one jump per ${FLIP_COOLDOWN_MS / 1000} s`, again.seen.landed === 1);
-const orbs = tunnel([ob('orb', 32)]);
-const caught = fly(orbs, { ...fresh(), s: 20, v: 40 }, 1000, (at) => ({ jump: at < 20 }));
-check('mid-jump, an orb in the eye is caught', caught.seen.orb === 1);
-check('on the wall, it is out of reach', fly(orbs, { ...fresh(), s: 20, v: 40 }, 1000).seen.orb === 0);
+console.log('\nthe two bonuses (§2.2)');
+const full = (over: Partial<Pod>): Pod => ({ ...fresh(0.3), ...over });
+check(`not ready before ${JUMP_RINGS} rings for the jump, nor ${BOOST_RINGS} for the boost`, !jumpReady(full({ jumpCharge: JUMP_RINGS - 1 })) && !boostReady(full({ boostCharge: BOOST_RINGS - 1 }), 0));
+check('ready once the rings are in', jumpReady(full({ jumpCharge: JUMP_RINGS })) && boostReady(full({ boostCharge: BOOST_RINGS }), 0));
+const early = fly(empty, full({ jumpCharge: JUMP_RINGS - 1, boostCharge: BOOST_RINGS - 1 }), 500, { jump: true, boost: true });
+check('asked for too early, nothing happens', early.seen.jumped === 0 && early.seen.boosted === 0);
+const charged = fly(rings(JUMP_RINGS + 5, 12), fresh(), 12_000).p;
+check(`${JUMP_RINGS} rings charge the jump; ${BOOST_RINGS} the boost`, charged.jumpCharge === JUMP_RINGS && charged.boostCharge === Math.min(BOOST_RINGS, JUMP_RINGS + 5));
+
+const jumped = fly(empty, full({ jumpCharge: JUMP_RINGS }), JUMP_MS + 200, (at) => ({ jump: at < 20 }));
+check('a jump spends its charge, and lands after 3 s where it left from (drag)', jumped.seen.jumped === 1 && jumped.p.jumpCharge === 0 && jumped.seen.landed === 1 && Math.abs(jumped.p.theta - 0.3) < 1e-9, jumped.p);
+const hop = fly(empty, full({ jumpCharge: JUMP_RINGS }), JUMP_MS + 200, (at) => ({ control: 'steer', down: 1.0, jump: at < 20 }));
+check('steer: it comes down on the wall that is down', Math.abs(hop.p.theta - 1.0) < 0.05, hop.p.theta);
+const block = tunnel([ob('block', 40, 0, Math.PI / 2), ob('block', 90, 0.2, Math.PI / 2)]);
+const over = fly(block, { ...full({ jumpCharge: JUMP_RINGS }), theta: 0, s: 20, v: 40 }, 3000, (at) => ({ jump: at < 20 }));
+check('in the eye, the walls are cleared', over.seen.hits === 0);
+check('on the wall, they are hit', fly(block, { ...fresh(), s: 20, v: 40 }, 3000).seen.hits >= 1);
+const ringsInAir = fly(rings(6, 20), full({ jumpCharge: JUMP_RINGS, s: 50 }), 2500, (at) => ({ jump: at < 20 }));
+check('rings are not touched in the air', ringsInAir.seen.ring === 0);
+check('depth: out to the eye, a long hold, and back', depthOf(0) === 0 && depthOf(0.5) === 1 && depthOf(1) === 0 && depthOf(0.075) === 0.5);
+
+const boosted = fly(empty, full({ boostCharge: BOOST_RINGS }), BOOST_MS - 300, (at) => ({ boost: at < 20 }));
+check('a boost spends its charge and doubles the speed', boosted.seen.boosted === 1 && boosted.p.boostCharge === 0 && boosted.p.v > VORTEX_V0 * 1.85 && boosted.p.v <= VORTEX_V0 * 2.05, boosted.p.v);
+const spent = fly(empty, full({ boostCharge: BOOST_RINGS }), BOOST_MS + 3500, (at) => ({ boost: at < 20 }));
+check('after 3 s it is over, and the pod is back to normal', Math.abs(spent.p.v - VORTEX_V0) < 1.5, spent.p.v);
+check('a boost cannot be re-fired while it runs', fly(empty, full({ boostCharge: BOOST_RINGS }), 500, () => ({ boost: true })).seen.boosted === 1);
+
+console.log('\ntaps: double is the jump, single is the boost');
+let st = noTaps;
+let r = onTap(st, 1000, true, true);
+check('both ready: the first tap waits', r.action === null && r.state.at === 1000);
+r = onTap(r.state, 1000 + DOUBLE_TAP_MS - 10, true, true);
+check('a second tap in time is the jump', r.action === 'jump' && r.state.at === null);
+r = onTap(noTaps, 1000, true, true);
+const w = onWait(r.state, 1000 + DOUBLE_TAP_MS + 1, true);
+check('no second tap: it was a boost', w.action === 'boost' && w.state.at === null);
+check('not before the wait is over', onWait(r.state, 1000 + DOUBLE_TAP_MS - 1, true).action === null);
+check('only the boost ready: a tap boosts at once', onTap(noTaps, 0, false, true).action === 'boost');
+r = onTap(noTaps, 0, true, false);
+check('only the jump ready: a tap waits, and alone does nothing', r.action === null && onWait(r.state, DOUBLE_TAP_MS + 1, false).action === null);
+check('only the jump ready: a double tap flies', onTap(r.state, 100, true, false).action === 'jump');
+check('nothing ready: nothing happens', onTap(noTaps, 0, false, false).action === null);
+r = onTap(onTap(noTaps, 0, true, true).state, DOUBLE_TAP_MS + 50, true, true);
+check('a second tap too late starts a new wait', r.action === null && r.state.at === DOUBLE_TAP_MS + 50);
 
 console.log('\nthe core');
 const short = tunnel([], [], 100);
 const home = fly(short, fresh(), 6000).p;
 check('through the core, it is finished and stays there', home.finished && home.s === 100);
-check('never faster than top speed', fly(rings, fresh(), 10_000, { leader: 2000, rivals: [] }).p.v <= VORTEX_VMAX);
+check('never faster than top speed', fly(rings(30, 12), { ...fresh(), boostCharge: BOOST_RINGS }, 12_000, () => ({ leader: 2000, boost: true })).p.v <= VORTEX_VMAX);
 check('pods start spread round the wall', new Set([0, 1, 2, 3].map((i) => startAngle(i, 4).toFixed(2))).size === 4 && startAngle(0, 1) === 0);
 
 if (failures > 0) throw new Error(`${failures} of ${checks} check(s) failed`);

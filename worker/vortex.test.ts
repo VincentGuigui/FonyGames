@@ -114,7 +114,7 @@ async function racing(): Promise<void> {
   lone.advance(VORTEX_CAP_MS);
   await tick(lone.ctx);
   check('alone, nobody is a winner', lone.state().phase === 'done' && lone.state().winner === null);
-  check('the claim speed allows every bonus', VORTEX_CLAIM_SPEED > 70);
+  check('the claim speed allows a boost with every bonus on top', VORTEX_CLAIM_SPEED > 2 * 40 * 1.08 * 1.1);
 }
 
 async function collapsing(): Promise<void> {

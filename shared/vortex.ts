@@ -9,12 +9,12 @@ import { VORTEX_COLLAPSE_LENGTH, VORTEX_MODES, VORTEX_RACE_LENGTH, type VortexMo
  * growing towards the right); the tunnel's curves are only drawn.
  */
 
-export type ObstacleKind = 'ring' | 'fin' | 'block' | 'iris' | 'orb';
+export type ObstacleKind = 'ring' | 'fin' | 'block' | 'iris';
 
 export type Obstacle = {
   kind: ObstacleKind;
   s: number;
-  /** Centre angle on the wall; unused for an orb, which floats on the axis. */
+  /** Centre angle on the wall. */
   theta: number;
   /** Half the angle a block or iris covers at its widest. */
   span: number;
@@ -118,10 +118,10 @@ export function buildTunnel(seed: number, length: number): Tunnel {
       ob('block', s + 70, at + Math.PI, Math.PI / 2 + 0.25 * d);
       len = 120;
     } else {
-      // An eye run: a wall to jump, and orbs in the middle for whoever does.
+      // A wall to jump through the eye, with rings on the far side to pay for the next jump.
       ob('block', s, at, Math.PI * (0.6 + 0.25 * d));
-      for (let i = 0; i < 3; i++) ob('orb', s - 6 + i * 6, 0);
       ob('ring', s + 40, at + Math.PI);
+      ob('ring', s + 58, at + Math.PI * 0.9);
       len = 90;
     }
     s += len;
@@ -135,14 +135,13 @@ export function irisSpan(o: Obstacle, ms: number): number {
   return o.span * (0.675 + 0.325 * Math.sin((ms / IRIS_PERIOD_MS) * TAU + o.phase));
 }
 
-/** Does a wall obstacle meet a pod at angle `theta`? (Orbs are for the air.) */
+/** Does an obstacle meet a pod on the wall at angle `theta`? */
 export function hits(o: Obstacle, theta: number, ms: number): boolean {
   const gap = angleGap(o.theta, theta);
   if (o.kind === 'ring') return gap <= RING_HALF;
   if (o.kind === 'fin') return gap <= FIN_HALF;
   if (o.kind === 'block') return gap <= o.span;
-  if (o.kind === 'iris') return gap <= irisSpan(o, ms);
-  return false;
+  return gap <= irisSpan(o, ms);
 }
 
 /** The obstacles passed going from `s0` to `s1`: `s0 < o.s <= s1`. */
