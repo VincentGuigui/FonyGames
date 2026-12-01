@@ -1,5 +1,5 @@
 import { VORTEX_V0, VORTEX_VMAX } from '../../../../shared/protocol';
-import { TAU, angleGap, crossed, hits, twistAt, wrapAngle, type Tunnel } from '../../../../shared/vortex';
+import { TAU, angleGap, crossed, hits, twistAt, wrapAngle, type Obstacle, type Tunnel } from '../../../../shared/vortex';
 
 /**
  * One phone's pod. Spec: docs/specs/games/vortex.md §2
@@ -23,8 +23,8 @@ export type Pod = {
   boostUntil: number;
   /** No steering until then: the wobble after a hit. */
   wobbleUntil: number;
-  /** A jump through the eye: when it began, and the angle it left from. Null on the wall. */
-  jump: { at: number; from: number } | null;
+  /** A jump through the eye: when it began. Null on the wall. */
+  jump: { at: number } | null;
   finished: boolean;
 };
 
@@ -46,7 +46,7 @@ export type Input = {
   leader: number;
 };
 
-export type Events = { ring: number; hit: boolean; jumped: boolean; landed: boolean; boosted: boolean };
+export type Events = { ring: number; touched: Obstacle[]; hit: boolean; jumped: boolean; landed: boolean; boosted: boolean };
 
 export const ORBIT_MAX = (240 * Math.PI) / 180;
 /** Mouse: the fastest the pod chases the pointer round its circle, per second. */
@@ -121,12 +121,12 @@ export function inSlipstream(p: Pod, rivals: Input['rivals']): boolean {
 
 /** `dt` seconds pass; `ms` is the time since the start, after them. */
 export function step(t: Tunnel, p: Pod, input: Input, dt: number, ms: number): { pod: Pod; events: Events } {
-  const events: Events = { ring: 0, hit: false, jumped: false, landed: false, boosted: false };
+  const events: Events = { ring: 0, touched: [], hit: false, jumped: false, landed: false, boosted: false };
   if (p.finished) return { pod: p, events };
   const pod = { ...p };
 
   if (input.jump && jumpReady(pod)) {
-    pod.jump = { at: ms, from: pod.theta };
+    pod.jump = { at: ms };
     pod.jumpCharge = 0;
     events.jumped = true;
   }
@@ -138,15 +138,13 @@ export function step(t: Tunnel, p: Pod, input: Input, dt: number, ms: number): {
 
   const wobbling = ms < pod.wobbleUntil;
   const drift = twistAt(t, pod.s);
-  if (pod.jump) {
-    // Out of the wall's reach: steering waits until it comes back down — to the wall that is down, or the one it left.
-    if (ms - pod.jump.at >= JUMP_MS) {
-      const there = input.control === 'steer' ? input.down : input.control === 'mouse' ? input.aim : null;
-      pod.theta = there ?? pod.jump.from;
-      pod.jump = null;
-      events.landed = true;
-    }
-  } else if (input.control === 'steer') {
+  // In the eye the pod is out of the walls' reach but still turns with the controls,
+  // so it lands wherever they have taken it.
+  if (pod.jump && ms - pod.jump.at >= JUMP_MS) {
+    pod.jump = null;
+    events.landed = true;
+  }
+  if (input.control === 'steer') {
     if (input.down !== null && !wobbling) pod.theta = wrapAngle(pod.theta + wrapAngle(input.down - pod.theta) * Math.min(1, STEER_GRIP * dt));
     pod.theta = wrapAngle(pod.theta + drift * dt);
   } else if (input.control === 'mouse') {
@@ -168,6 +166,7 @@ export function step(t: Tunnel, p: Pod, input: Input, dt: number, ms: number): {
       pod.jumpCharge = Math.min(JUMP_RINGS, pod.jumpCharge + 1);
       pod.boostCharge = Math.min(BOOST_RINGS, pod.boostCharge + 1);
       events.ring++;
+      events.touched.push(o);
     } else if (ms >= pod.wobbleUntil) {
       pod.v *= HIT_KEEP;
       pod.streak = 0;

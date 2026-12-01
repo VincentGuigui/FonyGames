@@ -55,6 +55,13 @@ const many = fly(rings(30, 12), fresh(), 14_000).p;
 check('and no more than +50 %', many.v / VORTEX_V0 < 1.52 && many.v / VORTEX_V0 > 1.45, many.v / VORTEX_V0);
 check('rings across the tunnel are not touched', fly(rings(14), fresh(Math.PI), 10_000).seen.ring === 0);
 
+console.log('\nrings explode when touched');
+const touched = fly(rings(3), fresh(), 5000);
+check('the rings touched are reported, in order, with their place', touched.seen.ring === 3);
+const rep = step(tunnel([ob('ring', 5), ob('fin', 6)]), { ...fresh(), v: 40 }, input(), 0.5, 500).events;
+check('and only those: a fin is a hit, not a ring', rep.touched.length === 1 && rep.touched[0]?.kind === 'ring' && rep.hit);
+check('in the eye, none are touched', step(tunnel([ob('ring', 5)]), { ...fresh(), v: 40, jump: { at: 0 } }, input(), 0.5, 500).events.touched.length === 0);
+
 console.log('\nhits (§2.3)');
 const fin = tunnel([ob('fin', 200)]);
 const before = fly(fin, fresh(), 4000).p;
@@ -96,7 +103,13 @@ const charged = fly(rings(JUMP_RINGS + 5, 12), fresh(), 12_000).p;
 check(`${JUMP_RINGS} rings charge the jump; ${BOOST_RINGS} the boost`, charged.jumpCharge === JUMP_RINGS && charged.boostCharge === Math.min(BOOST_RINGS, JUMP_RINGS + 5));
 
 const jumped = fly(empty, full({ jumpCharge: JUMP_RINGS }), JUMP_MS + 200, (at) => ({ jump: at < 20 }));
-check('a jump spends its charge, and lands after 3 s where it left from (drag)', jumped.seen.jumped === 1 && jumped.p.jumpCharge === 0 && jumped.seen.landed === 1 && Math.abs(jumped.p.theta - 0.3) < 1e-9, jumped.p);
+check('a jump spends its charge and lands after 3 s', jumped.seen.jumped === 1 && jumped.p.jumpCharge === 0 && jumped.seen.landed === 1 && jumped.p.jump === null, jumped.p);
+check('with nothing to turn it, it lands where it left', Math.abs(jumped.p.theta - 0.3) < 1e-9, jumped.p.theta);
+const turning = fly(empty, full({ jumpCharge: JUMP_RINGS }), JUMP_MS / 2, (at) => ({ control: 'steer', down: 1.0, jump: at < 20 }));
+check('in the eye it keeps turning with the controls, so the ship still rotates', turning.p.jump !== null && Math.abs(turning.p.theta - 1.0) < 0.05, turning.p.theta);
+const dragTurn = fly(empty, full({ jumpCharge: JUMP_RINGS }), 1000, (at) => ({ jump: at < 20, drag: at > 100 ? 0.02 : 0 }));
+check('and in Drag too', dragTurn.p.jump !== null && Math.abs(wrapAngle(dragTurn.p.theta - 0.3)) > 0.2, dragTurn.p.theta);
+check('and with the mouse', Math.abs(fly(empty, full({ jumpCharge: JUMP_RINGS }), JUMP_MS / 2, (at) => ({ control: 'mouse', aim: 2, jump: at < 20 })).p.theta - 2) < 1e-6);
 const hop = fly(empty, full({ jumpCharge: JUMP_RINGS }), JUMP_MS + 200, (at) => ({ control: 'steer', down: 1.0, jump: at < 20 }));
 check('steer: it comes down on the wall that is down', Math.abs(hop.p.theta - 1.0) < 0.05, hop.p.theta);
 const block = tunnel([ob('block', 40, 0, Math.PI / 2), ob('block', 90, 0.2, Math.PI / 2)]);

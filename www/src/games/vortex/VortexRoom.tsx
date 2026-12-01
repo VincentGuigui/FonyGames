@@ -29,7 +29,7 @@ import { downVector } from '../../core/sensors/gravity';
 import { orientationSupport, requestOrientation, type OrientationSupport } from '../../core/sensors/orientation';
 import { BOOST_RINGS, JUMP_RINGS, boostReady, depthOf, fresh, jumpProgress, jumpReady, rushOf, startAngle, step, type Control, type Pod } from './game';
 import { noTaps, onTap, onWait, type Tap, type Tapper } from './taps';
-import { createRenderer, downAngle, rgb, type PodView, type Renderer } from './render';
+import { BURST_MS, createRenderer, downAngle, rgb, ringKey, type Burst, type PodView, type Renderer } from './render';
 import './vortex.css';
 
 /**
@@ -230,6 +230,9 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
   const dragged = useRef(0);
   /** Mouse: the angle round the wall the pointer is at. */
   const aim = useRef<number | null>(null);
+  /** Rings the pod has touched lately, for their explosions. */
+  const bursts = useRef<{ s: number; theta: number; at: number }[]>([]);
+  const gone = useRef(new Set<string>());
   const jumpAsked = useRef(false);
   const boostAsked = useRef(false);
   const tapper = useRef<Tapper>(noTaps);
@@ -249,6 +252,8 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
   useEffect(() => {
     if (!state || myId === undefined || state.phase === 'done' || builtFor.current === state.roundId) return;
     builtFor.current = state.roundId;
+    bursts.current = [];
+    gone.current = new Set();
     const ids = Object.keys(state.pods);
     const mine = state.pods[myId];
     pod.current = { ...fresh(mine?.theta ?? startAngle(Math.max(0, ids.indexOf(myId)), ids.length)), s: mine?.s ?? 0 };
@@ -313,6 +318,10 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
       if (ms >= 0 && !caught) {
         const r = step(tn, pod.current, { control: controlRef.current, down: down.current, drag: dragged.current, aim: aim.current, jump: jumpAsked.current, boost: boostAsked.current, rivals, leader }, dt, ms);
         pod.current = r.pod;
+        for (const o of r.events.touched) {
+          bursts.current.push({ s: o.s, theta: o.theta, at: ms });
+          gone.current.add(ringKey(o));
+        }
         if (r.events.hit && 'vibrate' in navigator) navigator.vibrate?.(60);
       }
       dragged.current = 0;
@@ -340,10 +349,12 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
         el.height = h;
       }
       const myAvatar = playersRef.current.find((q) => q.id === me)?.avatar ?? '';
+      bursts.current = bursts.current.filter((b) => ms - b.at < BURST_MS);
+      const liveBursts: Burst[] = bursts.current.map((b) => ({ s: b.s, theta: b.theta, age: ms - b.at }));
       const jp = jumpProgress(p, ms);
       const meView: PodView = {
         s: p.s,
-        theta: p.jump ? p.jump.from : p.theta,
+        theta: p.theta,
         depth: jp === null ? 0 : depthOf(jp),
         tint: rgb(colorFor(myAvatar) ?? ACCENT),
         wobble: ms < p.wobbleUntil,
@@ -361,6 +372,8 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
         roll: controlRef.current === 'drag' && !reduced,
         speed: p.v / (2 * VORTEX_V0),
         rush: rushOf(p.v),
+        bursts: liveBursts,
+        gone: gone.current,
         reduced,
       });
 

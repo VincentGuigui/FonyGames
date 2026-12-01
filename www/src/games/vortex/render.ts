@@ -20,8 +20,17 @@ const SEGMENTS = 48;
 const BEHIND = 12;
 const AHEAD = RINGS * SPACING - BEHIND - SPACING;
 
-export type Sprite = 'ring' | 'fin' | 'wall' | 'pod' | 'core' | 'gauge';
-const KIND: Record<Sprite, number> = { ring: 0, fin: 1, wall: 2, pod: 4, core: 5, gauge: 6 };
+export type Sprite = 'ring' | 'fin' | 'wall' | 'pod' | 'core' | 'gauge' | 'burst';
+const KIND: Record<Sprite, number> = { ring: 0, fin: 1, wall: 2, pod: 4, core: 5, gauge: 6, burst: 7 };
+
+/** How long a touched ring takes to blow apart, ms. */
+export const BURST_MS = 550;
+
+/** What names a ring: nothing else shares its place. */
+export const ringKey = (o: { s: number; theta: number }): string => `${o.s}|${o.theta}`;
+
+/** A ring the pod has touched: where it was, and how long ago. */
+export type Burst = { s: number; theta: number; age: number };
 
 export type PodView = {
   s: number;
@@ -50,6 +59,9 @@ export type Frame = {
   roll: boolean;
   /** 0..1, how fast the pod is going, for the field of view. */
   speed: number;
+  /** Rings just touched, drawn exploding; and every ring touched this round, which stay gone. */
+  bursts: Burst[];
+  gone: ReadonlySet<string>;
   /** 0..1, how close to top speed: the camera pulls back and shakes as it rises. */
   rush: number;
   reduced: boolean;
@@ -156,6 +168,15 @@ void main() {
     c = vec4(tinted, t.a * c.a);
   } else if (uKind == 5) {
     c.a *= pow(clamp(1.0 - r, 0.0, 1.0), 1.5);
+  } else if (uKind == 7) {
+    // A ring blowing apart: a shock ring racing out, and sparks flying from where it was.
+    float k = uParam.x;
+    float a = atan(p.x, p.y);
+    float shock = (1.0 - smoothstep(0.0, 0.1, abs(r - (0.3 + 0.65 * k)))) * (1.0 - k);
+    float spark = step(0.55, fract(a * 1.9098593 + 0.13)) * step(0.3 + 0.55 * k, r) * step(r, 0.42 + 0.58 * k) * (1.0 - k);
+    float flash = (1.0 - smoothstep(0.0, 0.6, r)) * pow(1.0 - k, 3.0);
+    c.rgb = mix(c.rgb, vec3(1.0, 0.97, 0.8), flash + 0.3 * spark);
+    c.a *= clamp(shock + spark + flash, 0.0, 1.0);
   } else {
     // The gauge: a track, filled left to right with red → green (normal) → yellow (1.5×) → purple (2×).
     float x = p.x * 0.5 + 0.5;
@@ -389,6 +410,18 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
     for (const o of f.tunnel.obstacles) {
       const d = o.s - me.s;
       if (d < -BEHIND || d > AHEAD) continue;
+      const burst = o.kind === 'ring' ? f.bursts.find((b) => b.s === o.s && b.theta === o.theta) : undefined;
+      if (o.kind === 'ring' && !burst && f.gone.has(ringKey(o))) continue;
+      if (burst) {
+        // Touched: the hoop is gone, and what is left of it is the explosion (a calm view skips that).
+        if (!f.reduced && burst.age < BURST_MS) {
+          const k = burst.age / BURST_MS;
+          const inward: V3 = [-Math.sin(o.theta), Math.cos(o.theta), 0];
+          const size = 1.1 + 2.4 * k;
+          quads.push({ depth: d - 0.03, kind: 'burst', centre: worldAt(o.s, o.theta, R - 0.95, me.s, f.seed), u: scale(tangentOf(inward), size), v: scale(inward, size), color: [1, 0.82, 0.25, 1], param: [k, 0, 0, 0] });
+        }
+        continue;
+      }
       quads.push(obstacleQuad(o, d, me.s, f));
     }
     for (const p of [...f.rivals, me]) {

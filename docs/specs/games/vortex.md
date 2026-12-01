@@ -92,7 +92,7 @@ count**, and it stays unavailable until enough rings have been touched again.
 
 | Bonus | Needs | How | What |
 | --- | --- | --- | --- |
-| **Jump** | 15 rings | **Double tap** | The pod flies through the **eye** at the tunnel's centre for 3 s (`JUMP_MS`), immune to every wall, and touches no ring. It spends 0.45 s going in and 0.45 s coming back. It lands where it left from (Drag), on the wall that is down (Steer) or at the pointer (Mouse) |
+| **Jump** | 15 rings | **Double tap** | The pod flies through the **eye** at the tunnel's centre for 3 s (`JUMP_MS`), immune to every wall, and touches no ring. It spends 0.45 s going in and 0.45 s coming back. **It keeps turning with the controls the whole time** (Steer, Mouse, Drag), so the ship still rotates in the middle of the screen, and it lands wherever they have taken it |
 | **Boost** | 20 rings | **Single tap** | Speed is **2×** the normal one for 3 s (`BOOST_MS`) |
 
 A single tap and a double tap can only be told apart by waiting for a second tap
@@ -103,6 +103,13 @@ is a touch that hardly moves (≤ 14 px) and lifts within 300 ms, so in Drag mod
 a drag is never a tap. Both bonuses work in every control mode. They are shown as
 two bars at the foot of the screen, each filling to its count, glowing and
 naming its gesture ("double tap", "tap") once ready.
+
+### 2.2.1 A ring explodes when touched
+
+A ring the pod touches is gone for the rest of the round and **blows apart**
+where it hung: a flash, a shock ring racing out and a burst of sparks, over 0.55 s
+(`BURST_MS`), drawn as one more sprite. With reduced motion the ring simply
+disappears.
 
 ### 2.3 Speed
 
