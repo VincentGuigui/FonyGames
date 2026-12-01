@@ -1,3 +1,4 @@
+import shipSheet from '../asteroid-race/art/ship.png?url&no-inline';
 import { bend, irisSpan, twistAt, type Obstacle, type Tunnel } from '../../../../shared/vortex';
 
 /**
@@ -8,6 +9,9 @@ import { bend, irisSpan, twistAt, type Obstacle, type Tunnel } from '../../../..
  * is a quad whose shape is drawn by the fragment shader. World units are
  * metres, the pod's own `s` is z = 0 and the tunnel runs towards −z.
  */
+
+/** The pod is the asteroid game's ship: the top-middle pose of its 5×5 sheet (row 0, column 2). */
+const POD_CELL = { col: 2, row: 0, of: 5 };
 
 export const R = 4;
 const SPACING = 5;
@@ -46,6 +50,8 @@ export type Frame = {
   roll: boolean;
   /** 0..1, how fast the pod is going, for the field of view. */
   speed: number;
+  /** 0..1, how close to top speed: the camera pulls back and shakes as it rises. */
+  rush: number;
   reduced: boolean;
 };
 
@@ -118,6 +124,7 @@ uniform int uKind;
 uniform vec4 uColor;
 uniform vec4 uParam;
 uniform float uFog;
+uniform sampler2D uTex;
 out vec4 outColor;
 float gap(float a, float b) { return abs(mod(a - b + 3.14159265, 6.2831853) - 3.14159265); }
 void main() {
@@ -140,15 +147,13 @@ void main() {
     c.rgb = mix(c.rgb * (0.7 + 0.3 * r), vec3(1.0, 0.9, 0.9), rim);
     c.a *= max(inside, rim);
   } else if (uKind == 4) {
-    vec2 q = p * vec2(1.0, 1.6);
-    float hull = 1.0 - smoothstep(0.88, 1.0, length(q - vec2(0.0, -0.1)));
-    float canopy = 1.0 - smoothstep(0.32, 0.4, length((p - vec2(0.0, 0.25)) * vec2(1.4, 1.0)));
-    float jet = (1.0 - smoothstep(0.1, 0.22, length(p - vec2(-0.35, -0.35)))) + (1.0 - smoothstep(0.1, 0.22, length(p - vec2(0.35, -0.35))));
-    vec3 col = c.rgb * (0.75 + 0.25 * p.y);
-    col = mix(col, vec3(0.75, 0.95, 1.0), canopy);
-    col = mix(col, vec3(1.0, 0.95, 0.6), clamp(jet, 0.0, 1.0));
-    c.rgb = col;
-    c.a *= max(hull, clamp(jet, 0.0, 1.0));
+    // The ship, from its sheet: the quad is the cell, nose towards the middle of the tunnel.
+    vec2 cell = vec2(uParam.y, uParam.z);
+    vec2 uv = vec2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5);
+    uv = clamp(uv, 0.004, 0.996);
+    vec4 t = texture(uTex, (cell + uv) * uParam.w);
+    vec3 tinted = t.rgb * mix(vec3(1.0), c.rgb * 1.6, uParam.x);
+    c = vec4(tinted, t.a * c.a);
   } else if (uKind == 5) {
     c.a *= pow(clamp(1.0 - r, 0.0, 1.0), 1.5);
   } else {
@@ -239,6 +244,10 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
   let quadVao: WebGLVertexArrayObject;
   let indexCount = 0;
   let lost = false;
+  let podTex: WebGLTexture | null = null;
+  let podUploaded = false;
+  const podImage = new Image();
+  podImage.src = shipSheet;
 
   const build = (): void => {
     tube = compile(gl, TUBE_VS, TUBE_FS);
@@ -277,11 +286,25 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
   };
   build();
 
+  /** The ship's sheet goes up as a texture once it has decoded, and again if the context is rebuilt. */
+  const uploadPod = (): void => {
+    if (podUploaded || !podImage.complete || podImage.naturalWidth === 0) return;
+    podTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, podTex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, podImage);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    podUploaded = true;
+  };
+
   const onLost = (e: Event): void => {
     e.preventDefault();
     lost = true;
   };
   const onRestored = (): void => {
+    podUploaded = false;
     build();
     lost = false;
   };
@@ -301,13 +324,18 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
     const th = me.theta;
     const radial: V3 = [Math.sin(th), -Math.cos(th), 0];
     const up: V3 = roll ? [-radial[0], -radial[1], 0] : [0, 1, 0];
-    const fov = ((f.reduced ? 70 : 66 + 14 * f.speed) * Math.PI) / 180;
+    // Near top speed the view widens, backs off and shakes, as a car game does.
+    const rush = f.reduced ? 0 : Math.max(0, Math.min(1, f.rush));
+    const fov = ((f.reduced ? 70 : 66 + 14 * f.speed + 10 * rush) * Math.PI) / 180;
     const aspect = f.width / f.height;
     // Locked to the screen, a pod on a side wall can fall outside a narrow view (a phone held
     // sideways): the camera backs off, in step with how far sideways, until it fits.
     const sideways = (R - 0.55) / (Math.tan(fov / 2) * aspect * 0.8);
-    const back = roll ? 8 : 8 + Math.max(0, sideways - 8) * Math.max(0, Math.min(1, f.pull));
-    const eye: V3 = roll ? worldAt(me.s - back, th, R * 0.42, me.s, f.seed) : worldAt(me.s - back, 0, 0, me.s, f.seed);
+    const back = (roll ? 8 : 8 + Math.max(0, sideways - 8) * Math.max(0, Math.min(1, f.pull))) + 3.5 * rush;
+    const eye0: V3 = roll ? worldAt(me.s - back, th, R * 0.42, me.s, f.seed) : worldAt(me.s - back, 0, 0, me.s, f.seed);
+    const shake = 0.07 * rush * rush;
+    const t = f.ms / 1000;
+    const eye: V3 = add(eye0, [shake * (Math.sin(t * 47) + Math.sin(t * 83 + 1)), shake * (Math.sin(t * 61 + 2) + Math.sin(t * 97)), 0]);
     const target: V3 = roll ? worldAt(me.s + 18, th, R * 0.55, me.s, f.seed) : worldAt(me.s + 25, 0, 0, me.s, f.seed);
     const vp = multiply(perspective(fov, aspect, 0.1, AHEAD + AHEAD / 3), lookAt(eye, target, up));
 
@@ -335,7 +363,11 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
     gl.drawElements(gl.TRIANGLES, indexCount, gl.UNSIGNED_SHORT, 0);
 
     // Everything else, far to near, blended, tested against the tube but not written.
+    uploadPod();
     gl.useProgram(sprite);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, podTex);
+    gl.uniform1i(gl.getUniformLocation(sprite, 'uTex'), 0);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
@@ -363,13 +395,14 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
       const d = p.s - me.s;
       if (d < -BEHIND || d > AHEAD) continue;
       const { at, inward } = podPoint(p, me.s, f.seed);
-      const tangent: V3 = [inward[1], -inward[0], 0];
+      const tangent = tangentOf(inward);
       const wob = p.wobble && !f.reduced ? Math.sin(f.ms / 40) * 0.25 : 0;
       const tu = norm(add(tangent, scale(inward, wob)));
-      quads.push({ depth: d - (p === me ? 0.01 : 0), kind: 'pod', centre: at, u: scale(tu, 0.7), v: scale(add(inward, [0, 0, 0.3]), 0.45), color: [...p.tint, p === me ? 1 : 0.9] });
+      // Rivals take their avatar's colour over the ship's own; mine keeps the ship as drawn.
+      quads.push({ depth: d - (p === me ? 0.01 : 0), kind: 'pod', centre: at, u: scale(tu, 0.95), v: scale(inward, 0.95), color: [...p.tint, p === me ? 1 : 0.92], param: [p === me ? 0 : 0.45, POD_CELL.col, POD_CELL.row, 1 / POD_CELL.of] });
       if (p === me) {
         // The speed gauge, a small bar standing above the pod.
-        quads.push({ depth: d - 0.02, kind: 'gauge', centre: add(at, scale(inward, 0.55)), u: scale(tangentOf(inward), 0.7), v: scale(inward, 0.07), color: [1, 1, 1, 1], param: [f.gauge, 0, 0, 0] });
+        quads.push({ depth: d - 0.02, kind: 'gauge', centre: add(at, scale(inward, 1.1)), u: scale(tangentOf(inward), 0.7), v: scale(inward, 0.07), color: [1, 1, 1, 1], param: [f.gauge, 0, 0, 0] });
       }
     }
     quads.sort((a, b) => b.depth - a.depth);

@@ -106,6 +106,11 @@ export function targetMultiple(p: Pod, ms: number, input: Input): number {
   return m;
 }
 
+/** How close to top speed the pod is, 0 at 1.5× normal and below, 1 at 2×: what the camera's pull-back and shake follow. */
+export function rushOf(v: number): number {
+  return Math.max(0, Math.min(1, (v / VORTEX_V0 - 1.5) / 0.5));
+}
+
 export function targetSpeed(p: Pod, ms: number, input: Input): number {
   return Math.min(VORTEX_VMAX, VORTEX_V0 * targetMultiple(p, ms, input));
 }

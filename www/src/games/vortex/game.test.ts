@@ -1,6 +1,6 @@
 import { VORTEX_V0, VORTEX_VMAX } from '../../../../shared/protocol';
 import { wrapAngle, type Obstacle, type Tunnel } from '../../../../shared/vortex';
-import { BOOST_MS, BOOST_RINGS, FOLLOW_MAX, JUMP_MS, JUMP_RINGS, ORBIT_MAX, RING_BONUS, boostReady, depthOf, fresh, jumpReady, startAngle, step, type Input, type Pod } from './game';
+import { BOOST_MS, BOOST_RINGS, FOLLOW_MAX, JUMP_MS, JUMP_RINGS, ORBIT_MAX, RING_BONUS, boostReady, depthOf, fresh, jumpReady, rushOf, startAngle, step, type Input, type Pod } from './game';
 import { DOUBLE_TAP_MS, noTaps, onTap, onWait } from './taps';
 
 /** One phone's pod. Module: vortex/game.ts · spec §2 */
@@ -130,6 +130,12 @@ check('only the jump ready: a double tap flies', onTap(r.state, 100, true, false
 check('nothing ready: nothing happens', onTap(noTaps, 0, false, false).action === null);
 r = onTap(onTap(noTaps, 0, true, true).state, DOUBLE_TAP_MS + 50, true, true);
 check('a second tap too late starts a new wait', r.action === null && r.state.at === DOUBLE_TAP_MS + 50);
+
+console.log('\nthe rush: pull-back and shake near top speed');
+check('none up to 1.5× normal speed', rushOf(0) === 0 && rushOf(VORTEX_V0) === 0 && rushOf(VORTEX_V0 * 1.5) === 0);
+check('full at 2×, and no more beyond it', rushOf(VORTEX_V0 * 2) === 1 && rushOf(VORTEX_V0 * 3) === 1);
+check('rising in between', Math.abs(rushOf(VORTEX_V0 * 1.75) - 0.5) < 1e-9);
+check('a boost brings it on, the ring bonus alone does not', fly(empty, { ...fresh(), boostCharge: BOOST_RINGS }, 2500, (at) => ({ boost: at < 20 })).p.v / VORTEX_V0 > 1.9 && rushOf(many.v) === 0);
 
 console.log('\nthe core');
 const short = tunnel([], [], 100);

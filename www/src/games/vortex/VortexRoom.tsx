@@ -27,7 +27,7 @@ import { useGameText } from '../../core/i18n/gameText';
 import { colorFor, loadAvatarColors } from '../../core/avatarColor';
 import { downVector } from '../../core/sensors/gravity';
 import { orientationSupport, requestOrientation, type OrientationSupport } from '../../core/sensors/orientation';
-import { BOOST_RINGS, JUMP_RINGS, boostReady, depthOf, fresh, jumpProgress, jumpReady, startAngle, step, type Control, type Pod } from './game';
+import { BOOST_RINGS, JUMP_RINGS, boostReady, depthOf, fresh, jumpProgress, jumpReady, rushOf, startAngle, step, type Control, type Pod } from './game';
 import { noTaps, onTap, onWait, type Tap, type Tapper } from './taps';
 import { createRenderer, downAngle, rgb, type PodView, type Renderer } from './render';
 import './vortex.css';
@@ -360,6 +360,7 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
         rivals: rivals.map((r) => ({ s: r.s, theta: r.theta, depth: r.flip ? 1 : 0, tint: rgb(r.tint), wobble: false })),
         roll: controlRef.current === 'drag' && !reduced,
         speed: p.v / (2 * VORTEX_V0),
+        rush: rushOf(p.v),
         reduced,
       });
 

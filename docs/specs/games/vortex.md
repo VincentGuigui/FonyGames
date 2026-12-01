@@ -118,6 +118,18 @@ naming its gesture ("double tap", "tap") once ready.
   its length: **red** when slow, **green** at normal speed (a tick marks it),
   **yellow** at 1.5×, **purple** at 2×.
 
+### 2.3.1 The pod, and the rush
+
+The pod is **the Asteroid Race ship**: the top-middle pose of its 5×5 sheet
+(`asteroid-race/art/ship.png`, row 0, column 2), drawn from behind, nose towards
+the middle of the tunnel. Mine is drawn as the sheet has it; a rival's is tinted
+towards its avatar's colour, so the two read apart.
+
+Near top speed the camera does what a car game's does: from 1.5× the normal speed
+to 2× (`rushOf`, 0 to 1) it **pulls back** (up to 3.5 m further), the field of
+view **widens** (up to 10°) and it **shakes**, a few centimetres of fast jitter
+that grows with the square of the rush. With reduced motion none of it happens.
+
 ### 2.4 Slipstream and the vortex pull
 
 - **Slipstream**: within 40 m behind a rival and within 20° of their `θ`, +8 %
