@@ -4,7 +4,7 @@
 | --- | --- |
 | **Slug** | `vortex` |
 | **Catchy sentence** | *Ride the vortex walls. First to the core wins* (FR: *Surfez les parois du vortex. Le premier au cœur gagne*) |
-| **Illustration** | `www/src/games/vortex/art/card.svg` — the ship (Asteroid Race's, grey and red) seen from behind, diving into a swirling fuchsia-and-cyan tunnel lit by speed rings, two rival ships ahead on the far walls, a bright core at the vanishing point |
+| **Illustration** | `www/src/games/vortex/art/card.svg` — the ship — the Asteroid Race sprite, top-middle pose, embedded as a PNG — seen from behind, diving into a swirling fuchsia-and-cyan tunnel lit by speed rings, two rival ships ahead on the far walls, a bright core at the vanishing point |
 | **Players** | 1–8 |
 | **Round length** | ~60–90 s (race), capped at 120 s |
 | **Inputs** | orientation (default: steer) · touch (drag) · mouse (on a computer, the default there), picked by each player in the lobby |
