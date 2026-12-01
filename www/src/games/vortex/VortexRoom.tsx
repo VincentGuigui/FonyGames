@@ -60,12 +60,21 @@ const ACCENT = '#D946EF';
 const TAP_PX = 14;
 const TAP_MS = 300;
 
+/** A computer: the main pointer is a mouse that can hover. */
+function hasMouse(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
+}
+
 function readControl(): Control {
+  let saved: string | null = null;
   try {
-    return localStorage.getItem(CONTROL_KEY) === 'drag' ? 'drag' : 'steer';
+    saved = localStorage.getItem(CONTROL_KEY);
   } catch {
-    return 'steer';
+    saved = null;
   }
+  if (saved === 'mouse' && hasMouse()) return 'mouse';
+  if (saved === 'drag' || saved === 'steer') return saved;
+  return hasMouse() ? 'mouse' : 'steer';
 }
 
 function Options({ value, onChange, editable }: { value: Options; onChange: (o: Options) => void; editable: boolean }): JSX.Element {
@@ -107,6 +116,7 @@ function Controls({
   asked: boolean;
 }): JSX.Element {
   const text = useGameText();
+  const mouse = hasMouse();
   const steerNote =
     support === 'unsupported'
       ? text({ en: 'This phone has no tilt sensor: pick Drag.', fr: 'Ce téléphone n’a pas de capteur d’inclinaison : choisissez Glisser.' })
@@ -136,8 +146,20 @@ function Controls({
         <b>{text({ en: 'Drag 👆', fr: 'Glisser 👆' })}</b>
         <span>{text({ en: 'Slide a finger left or right to ride round the wall', fr: 'Glissez le doigt à gauche ou à droite pour tourner sur la paroi' })}</span>
       </button>
+      {mouse && (
+        <button
+          type="button"
+          role="radio"
+          aria-checked={value === 'mouse'}
+          class={`vortex-options__pick${value === 'mouse' ? ' vortex-options__pick--on' : ''}`}
+          onClick={() => onChange('mouse')}
+        >
+          <b>{text({ en: 'Mouse 🖱️', fr: 'Souris 🖱️' })}</b>
+          <span>{text({ en: 'The pod follows your pointer round the tunnel; click to tap', fr: 'Le pod suit le pointeur autour du tunnel ; cliquez pour taper' })}</span>
+        </button>
+      )}
       {value === 'steer' && <p class="howto__aside">{steerNote}</p>}
-      <p class="howto__aside">{text({ en: 'Both: double tap to jump (15 rings), tap to boost (20 rings).', fr: 'Dans les deux cas : double tap pour sauter (15 anneaux), tap pour le boost (20 anneaux).' })}</p>
+      <p class="howto__aside">{text({ en: 'In every mode: double tap (or double click) to jump (15 rings), tap (or click) to boost (20 rings).', fr: 'Dans tous les cas : double tap (ou double clic) pour sauter (15 anneaux), tap (ou clic) pour le boost (20 anneaux).' })}</p>
     </fieldset>
   );
 }
@@ -194,7 +216,7 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
   }, []);
   /** Steer has no fallback of its own (spec §5): Ready waits on the sensor. Drag needs nothing. */
   const ensureTilt = useCallback(async (): Promise<boolean> => {
-    if (control === 'drag' || tiltOn) return true;
+    if (control !== 'steer' || tiltOn) return true;
     if (support === 'unsupported') return false;
     return enableTilt();
   }, [control, tiltOn, support, enableTilt]);
@@ -206,6 +228,8 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
   const pod = useRef<Pod>(fresh());
   const down = useRef<number | null>(null);
   const dragged = useRef(0);
+  /** Mouse: the angle round the wall the pointer is at. */
+  const aim = useRef<number | null>(null);
   const jumpAsked = useRef(false);
   const boostAsked = useRef(false);
   const tapper = useRef<Tapper>(noTaps);
@@ -287,7 +311,7 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
       tapper.current = waited.state;
       if (waited.action === 'boost') boostAsked.current = true;
       if (ms >= 0 && !caught) {
-        const r = step(tn, pod.current, { control: controlRef.current, down: down.current, drag: dragged.current, jump: jumpAsked.current, boost: boostAsked.current, rivals, leader }, dt, ms);
+        const r = step(tn, pod.current, { control: controlRef.current, down: down.current, drag: dragged.current, aim: aim.current, jump: jumpAsked.current, boost: boostAsked.current, rivals, leader }, dt, ms);
         pod.current = r.pod;
         if (r.events.hit && 'vibrate' in navigator) navigator.vibrate?.(60);
       }
@@ -375,15 +399,21 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
     setBest(prev);
   }, [state?.phase, state?.roundId]);
 
-  /* Input: drag to orbit (Drag mode); a tap is the boost, a double tap the jump (both modes). */
+  /* Input: drag to orbit (Drag), the pointer's angle (Mouse); a tap or click is the boost, a double one the jump. */
   const onDown = (e: PointerEvent): void => {
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     gesture.current = { x: e.clientX, y: e.clientY, at: performance.now(), moved: false };
   };
   const onMove = (e: PointerEvent): void => {
-    const g = gesture.current;
     const el = canvas.current;
-    if (!g || !el) return;
+    if (!el) return;
+    if (controlRef.current === 'mouse') {
+      // Where the pointer is round the tunnel's centre, as an angle on the wall: straight below it is 0.
+      const box = el.getBoundingClientRect();
+      aim.current = Math.atan2(e.clientX - (box.left + box.width / 2), e.clientY - (box.top + box.height / 2));
+    }
+    const g = gesture.current;
+    if (!g) return;
     if (Math.hypot(e.clientX - g.x, e.clientY - g.y) > TAP_PX) g.moved = true;
     if (controlRef.current === 'drag') {
       dragged.current += ((e.clientX - g.x) / el.clientWidth) * Math.PI;

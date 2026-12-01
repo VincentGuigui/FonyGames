@@ -1,6 +1,6 @@
 import { VORTEX_V0, VORTEX_VMAX } from '../../../../shared/protocol';
 import { wrapAngle, type Obstacle, type Tunnel } from '../../../../shared/vortex';
-import { BOOST_MS, BOOST_RINGS, JUMP_MS, JUMP_RINGS, ORBIT_MAX, RING_BONUS, boostReady, depthOf, fresh, jumpReady, startAngle, step, type Input, type Pod } from './game';
+import { BOOST_MS, BOOST_RINGS, FOLLOW_MAX, JUMP_MS, JUMP_RINGS, ORBIT_MAX, RING_BONUS, boostReady, depthOf, fresh, jumpReady, startAngle, step, type Input, type Pod } from './game';
 import { DOUBLE_TAP_MS, noTaps, onTap, onWait } from './taps';
 
 /** One phone's pod. Module: vortex/game.ts · spec §2 */
@@ -18,7 +18,7 @@ function check(name: string, ok: boolean, detail?: unknown): void {
 
 const ob = (kind: Obstacle['kind'], s: number, theta = 0, span = 0): Obstacle => ({ kind, s, theta, span, phase: 0 });
 const tunnel = (obstacles: Obstacle[], twisters: Tunnel['twisters'] = [], length = 3000): Tunnel => ({ length, obstacles, twisters });
-const input = (over: Partial<Input> = {}): Input => ({ control: 'drag', down: null, drag: 0, jump: false, boost: false, rivals: [], leader: 0, ...over });
+const input = (over: Partial<Input> = {}): Input => ({ control: 'drag', down: null, drag: 0, aim: null, jump: false, boost: false, rivals: [], leader: 0, ...over });
 
 /** Fly for `ms`, at 60 frames a second, from `start` ms. */
 function fly(t: Tunnel, pod: Pod, ms: number, over: Partial<Input> | ((at: number) => Partial<Input>) = {}, start = 0) {
@@ -74,6 +74,17 @@ check('steer, phone flat: it holds its line', Math.abs(fly(empty, fresh(0.4), 10
 const twister = tunnel([], [{ s0: 0, s1: 3000, rate: 1.5 }]);
 const dragging = fly(twister, fresh(), 2000, { control: 'steer', down: 0 });
 check('a twister drags a steering pod off the wall that is down', dragging.p.theta > 0.1 && dragging.p.theta < 0.5, dragging.p.theta);
+
+console.log('\nthe mouse');
+const chased = fly(empty, fresh(), 200, { control: 'mouse', aim: 2 });
+check('the pod chases the pointer along its circle, at no more than its top turn rate', chased.p.theta > 0.2 && chased.p.theta <= FOLLOW_MAX * (13 / 60) + 1e-6, chased.p.theta);
+const caught = fly(empty, fresh(), 2000, { control: 'mouse', aim: 2 });
+check('and gets there', Math.abs(caught.p.theta - 2) < 1e-6);
+const back = fly(empty, fresh(3), 2000, { control: 'mouse', aim: -3 });
+check('the short way round, across the top', Math.abs(Math.abs(wrapAngle(back.p.theta - -3)) ) < 1e-6 && back.p.theta !== 3);
+check('before the pointer has moved, it holds its line', Math.abs(fly(empty, fresh(0.4), 500, { control: 'mouse', aim: null }).p.theta - 0.4) < 1e-9);
+const mouseHop = fly(empty, { ...fresh(0.3), jumpCharge: JUMP_RINGS }, JUMP_MS + 200, (at) => ({ control: 'mouse', aim: 1.0, jump: at < 20 }));
+check('after a jump it comes down where the pointer is', Math.abs(mouseHop.p.theta - 1.0) < 1e-6, mouseHop.p.theta);
 
 console.log('\nthe two bonuses (§2.2)');
 const full = (over: Partial<Pod>): Pod => ({ ...fresh(0.3), ...over });

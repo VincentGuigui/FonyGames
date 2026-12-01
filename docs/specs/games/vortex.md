@@ -7,7 +7,7 @@
 | **Illustration** | `www/src/games/vortex/art/card.svg` — a small round hover-pod seen from behind, diving into a swirling fuchsia-and-cyan tunnel lit by speed rings, two rival pods ahead on the far walls, a bright core at the vanishing point |
 | **Players** | 1–8 |
 | **Round length** | ~60–90 s (race), capped at 120 s |
-| **Inputs** | orientation (default: steer) · touch (drag), picked by each player in the lobby |
+| **Inputs** | orientation (default: steer) · touch (drag) · mouse (on a computer, the default there), picked by each player in the lobby |
 | **Accent colour** | `#D946EF` |
 | **Status** | 🚧 building — approved; hand-written WebGL2 (§12), `race` and `collapse` first |
 
@@ -46,7 +46,7 @@ wins."*
 **Scoring:** placing by finish time; anyone not through at the cap is placed by
 distance covered. No points carry between rounds.
 
-### 2.1 Orbit — two ways to steer, each player picks
+### 2.1 Orbit — three ways to steer, each player picks
 
 The pod's position is two numbers: **distance** `s` down the tunnel (metres)
 and **angle** `θ` round its wall. Each player picks how they change `θ`, in the
@@ -59,6 +59,13 @@ lobby, for their own phone (remembered on it):
   teleporting, which is what lets a Twister drag it off-line. There is **no
   fallback control** in this mode: a phone without the sensor, or a refusal,
   can only play the Drag mode, and the lobby says so (§5).
+- **Mouse** (offered, and the default, on a computer — a main pointer that
+  hovers): the tunnel is locked to the screen like Steer, and the pod **follows
+  the pointer**. The pointer's angle round the centre of the view (straight below
+  it is 0) is where the pod wants to be; the pod **always stays on its circle**
+  and chases that angle no faster than `FOLLOW_MAX` = 270°/s, the short way
+  round. **A click is a tap** (§2.2), so a double click jumps. Before the pointer
+  has moved, the pod holds its line; after a jump it comes down at the pointer.
 - **Drag**: the camera rolls with the pod, so it sits at the bottom of the
   screen and the tunnel turns around it; a horizontal drag orbits, at most
   `ORBIT_MAX` = 240°/s. Calm view (§11) keeps the tunnel still instead.
@@ -85,7 +92,7 @@ count**, and it stays unavailable until enough rings have been touched again.
 
 | Bonus | Needs | How | What |
 | --- | --- | --- | --- |
-| **Jump** | 15 rings | **Double tap** | The pod flies through the **eye** at the tunnel's centre for 3 s (`JUMP_MS`), immune to every wall, and touches no ring. It spends 0.45 s going in and 0.45 s coming back. It lands where it left from (Drag) or on the wall that is down (Steer) |
+| **Jump** | 15 rings | **Double tap** | The pod flies through the **eye** at the tunnel's centre for 3 s (`JUMP_MS`), immune to every wall, and touches no ring. It spends 0.45 s going in and 0.45 s coming back. It lands where it left from (Drag), on the wall that is down (Steer) or at the pointer (Mouse) |
 | **Boost** | 20 rings | **Single tap** | Speed is **2×** the normal one for 3 s (`BOOST_MS`) |
 
 A single tap and a double tap can only be told apart by waiting for a second tap
@@ -93,7 +100,7 @@ A single tap and a double tap can only be told apart by waiting for a second tap
 with just one bonus ready a tap does not wait (the boost fires at once; the jump
 still needs its second tap), and with neither ready a tap does nothing. The tap
 is a touch that hardly moves (≤ 14 px) and lifts within 300 ms, so in Drag mode
-a drag is never a tap. Both bonuses work in both control modes. They are shown as
+a drag is never a tap. Both bonuses work in every control mode. They are shown as
 two bars at the foot of the screen, each filling to its count, glowing and
 naming its gesture ("double tap", "tap") once ready.
 
@@ -185,11 +192,12 @@ Tentacules). Results: placings and finish times.
   means nothing and the pod holds its line (Tilt Race's `ROLL_MIN_GRAVITY`).
 - **Drag**: horizontal finger movement maps to `θ` (one screen width ≈ 180°),
   clamped to `ORBIT_MAX`.
-- **Jump / Boost**: a double tap / a single tap, anywhere, in both modes (§2.2).
+- **Mouse**: the pointer's angle round the centre of the view, no click needed.
+- **Jump / Boost**: a double tap / a single tap — or click — anywhere, in every mode (§2.2).
 
 **Fallbacks:** each player picks their mode. Steer asks for the sensor from the
 Ready / Start tap and has no fallback of its own; when the sensor is missing or
-refused, the lobby says so and that player switches to Drag, which needs nothing.
+refused, the lobby says so and that player switches to Drag or, on a computer, Mouse, which need nothing.
 No mic, camera, GPS or motion.
 
 ## 6. Networking

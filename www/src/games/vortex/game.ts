@@ -8,7 +8,7 @@ import { TAU, angleGap, crossed, hits, twistAt, wrapAngle, type Tunnel } from '.
  * gets back the pod and what just happened, for sound and flashes.
  */
 
-export type Control = 'steer' | 'drag';
+export type Control = 'steer' | 'drag' | 'mouse';
 
 export type Pod = {
   s: number;
@@ -34,6 +34,8 @@ export type Input = {
   down: number | null;
   /** Drag: radians the finger asked to orbit since the last step. */
   drag: number;
+  /** Mouse: the angle round the wall the pointer is at, or null before it has moved. */
+  aim: number | null;
   /** A double tap since the last step. */
   jump: boolean;
   /** A single tap since the last step. */
@@ -47,6 +49,8 @@ export type Input = {
 export type Events = { ring: number; hit: boolean; jumped: boolean; landed: boolean; boosted: boolean };
 
 export const ORBIT_MAX = (240 * Math.PI) / 180;
+/** Mouse: the fastest the pod chases the pointer round its circle, per second. */
+export const FOLLOW_MAX = (270 * Math.PI) / 180;
 /** Steer: how hard the pod is pulled towards the wall that is down, per second. */
 export const STEER_GRIP = 7;
 /** A jump flies through the eye for this long, immune to the walls. */
@@ -132,13 +136,18 @@ export function step(t: Tunnel, p: Pod, input: Input, dt: number, ms: number): {
   if (pod.jump) {
     // Out of the wall's reach: steering waits until it comes back down — to the wall that is down, or the one it left.
     if (ms - pod.jump.at >= JUMP_MS) {
-      pod.theta = input.control === 'steer' ? (input.down ?? pod.jump.from) : pod.jump.from;
+      const there = input.control === 'steer' ? input.down : input.control === 'mouse' ? input.aim : null;
+      pod.theta = there ?? pod.jump.from;
       pod.jump = null;
       events.landed = true;
     }
   } else if (input.control === 'steer') {
     if (input.down !== null && !wobbling) pod.theta = wrapAngle(pod.theta + wrapAngle(input.down - pod.theta) * Math.min(1, STEER_GRIP * dt));
     pod.theta = wrapAngle(pod.theta + drift * dt);
+  } else if (input.control === 'mouse') {
+    // It stays on its circle and chases the pointer's angle, no faster than it can turn.
+    const gap = input.aim === null || wobbling ? 0 : wrapAngle(input.aim - pod.theta);
+    pod.theta = wrapAngle(pod.theta + Math.max(-FOLLOW_MAX * dt, Math.min(FOLLOW_MAX * dt, gap)) + drift * dt);
   } else {
     const turn = wobbling ? 0 : Math.max(-ORBIT_MAX * dt, Math.min(ORBIT_MAX * dt, input.drag));
     pod.theta = wrapAngle(pod.theta + turn + drift * dt);
