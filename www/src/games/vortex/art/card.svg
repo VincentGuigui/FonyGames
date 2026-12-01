@@ -3,8 +3,8 @@
     Vortex — hub card illustration.
     Style: docs/design/ui-guidelines.md §6 · mechanics: docs/design/illustrations.md
 
-    The tunnel from just behind the player's pod: rings of wall closing in on a
-    bright core, swirling pink to cyan, two rival pods ahead on the walls and
+    The tunnel from just behind the player's ship (the Asteroid Race ship, seen from behind): rings of wall closing in on a
+    bright core, swirling pink to cyan, two rival ships ahead on the walls and
     speed rings on the floor. Literal hexes: this loads through an img element
     with no access to the page's CSS.
   -->
@@ -39,10 +39,15 @@
     <ellipse cx="38" cy="30" rx="4.5" ry="3" fill="#4ADE80"/>
     <ellipse cx="80" cy="44" rx="4" ry="2.7" fill="#FACC15"/>
   </g>
-  <g transform="translate(60 74)">
-    <ellipse cx="0" cy="0" rx="13" ry="8" fill="#D946EF" stroke="#4A0E57" stroke-width="1.6"/>
-    <ellipse cx="0" cy="-3" rx="6" ry="4" fill="#C7F4FF" stroke="#4A0E57" stroke-width="1.2"/>
-    <circle cx="-6" cy="3.5" r="2.4" fill="#FFF3A3"/>
-    <circle cx="6" cy="3.5" r="2.4" fill="#FFF3A3"/>
+  <g transform="translate(60 72)" stroke="#2A1020" stroke-width="0.9" stroke-linejoin="round">
+    <path d="M-17 -2 L-12 -9 L-8 -3 L-4 -3 L-2.5 -13 L0 -16 L2.5 -13 L4 -3 L8 -3 L12 -9 L17 -2 L11 5 L-11 5 Z" fill="#D8DDE6"/>
+    <path d="M-17 -2 L-14 -10 L-12 -9 L-10 1 Z" fill="#E23A44"/>
+    <path d="M17 -2 L14 -10 L12 -9 L10 1 Z" fill="#E23A44"/>
+    <path d="M-2.5 -13 L0 -16 L2.5 -13 L1.5 -3 L-1.5 -3 Z" fill="#E23A44"/>
+    <rect x="-3.5" y="-3" width="7" height="8" rx="1.5" fill="#3A3F4B"/>
+    <circle cx="-6.5" cy="3" r="3.2" fill="#6FD3FF" stroke="#1B4F73"/>
+    <circle cx="6.5" cy="3" r="3.2" fill="#6FD3FF" stroke="#1B4F73"/>
+    <circle cx="-6.5" cy="3" r="1.4" fill="#E8FAFF" stroke="none"/>
+    <circle cx="6.5" cy="3" r="1.4" fill="#E8FAFF" stroke="none"/>
   </g>
 </svg>
