@@ -125,11 +125,11 @@ the brick counts, the draws, the clock and the winner.
 | Message | Direction | Payload | Meaning |
 | --- | --- | --- | --- |
 | `pong-pass` | client → server | `{roundId, ball}` | A ball left my top. `ball` is already in the other phone's frame (mirrored) |
-| `pong-ball` | server → all | `{roundId, to, ball}` | Relayed: only `to` takes it |
+| `brick-pong-ball` | server → all | `{roundId, to, ball}` | Relayed: only `to` takes it |
 | `pong-bricks` | client → server | `{roundId, owner, n}` | My screen saw `n` bricks broken by `owner`'s balls |
 | `pong-special` | client → server | `{roundId, owner}` | A ball of `owner`'s hit a bonus brick on my screen |
 | `pong-miss` | client → server | `{roundId}` | A ball got past my paddle |
-| `pong` | server → all | `PongState` | Seats, lives, brick counts, effect deadlines, the draws so far, phase, winner |
+| `brick-pong` | server → all | `PongState` | Seats, lives, brick counts, effect deadlines, the draws so far, phase, winner |
 
 Profile A: a handful of messages a second at most, only when something happens. A
 ball takes 100–300 ms to cross the gap between the phones — the gap the players

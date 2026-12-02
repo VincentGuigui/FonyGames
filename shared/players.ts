@@ -71,6 +71,7 @@ export const PLAYERS = {
   'together-in-the-dark': [1, 8],
   'crowd-race': [1, 8],
   vortex: [1, 8],
+  'brick-pong': [2, 2],
 } as const satisfies Record<string, PlayerLimits>;
 
 export type GameSlug = keyof typeof PLAYERS;
@@ -93,6 +94,7 @@ const GAME_OF_MODE: Record<string, GameSlug> = {
   crowd: 'crowd-race', rhino: 'rhino-spin', jump: 'maximum-jump', blink: 'blink-tapper', merge: 'double-fusion',
   tentacules: 'tentacules',
   vortex: 'vortex',
+  pong: 'brick-pong',
 };
 
 export const MODE_GAMES: readonly GameSlug[] = Object.values(GAME_OF_MODE);

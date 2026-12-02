@@ -176,6 +176,19 @@ import {
   type Ctx as VortexCtx,
 } from './vortex';
 import {
+  nextDeadline as pongDeadline,
+  onBricks as onPongBricks,
+  onMiss as onPongMiss,
+  onPass as onPongPass,
+  onPlayerGone as pongPlayerGone,
+  onSpecial as onPongSpecial,
+  startBrickPong,
+  tick as pongTick,
+  toState as pongToState,
+  type BrickPong,
+  type Ctx as PongCtx,
+} from './brickPong';
+import {
   nextDeadline as screamDeadline,
   onAlive as onScreamAlive,
   onLevel as onScreamLevel,
@@ -716,6 +729,26 @@ export class Room extends DurableObject<Env> {
         if (id) await onVortexPos(this.#vortexCtx(), id, msg.d.roundId, msg.d.s, msg.d.theta, msg.d.v, msg.d.flip);
         return;
       }
+      case 'pong-pass': {
+        const id = this.#idOf(ws);
+        if (id) await onPongPass(this.#pongCtx(), id, msg.d.roundId, msg.d.ball);
+        return;
+      }
+      case 'pong-bricks': {
+        const id = this.#idOf(ws);
+        if (id) await onPongBricks(this.#pongCtx(), id, msg.d.roundId, msg.d.owner, msg.d.n);
+        return;
+      }
+      case 'pong-special': {
+        const id = this.#idOf(ws);
+        if (id) await onPongSpecial(this.#pongCtx(), id, msg.d.roundId, msg.d.owner);
+        return;
+      }
+      case 'pong-miss': {
+        const id = this.#idOf(ws);
+        if (id) await onPongMiss(this.#pongCtx(), id, msg.d.roundId);
+        return;
+      }
       case 'vortex-finish': {
         const id = this.#idOf(ws);
         if (id) await onVortexFinish(this.#vortexCtx(), id, msg.d.roundId);
@@ -963,6 +996,12 @@ export class Room extends DurableObject<Env> {
       await this.#rearm();
       return;
     }
+    const ponging = await this.#pong();
+    if (ponging && ponging.phase !== 'done' && Date.now() >= pongDeadline(ponging)) {
+      await pongTick(this.#pongCtx());
+      await this.#rearm();
+      return;
+    }
     const swirling = await this.#vortex();
     if (swirling && swirling.phase !== 'done' && Date.now() >= vortexDeadline(swirling, Date.now())) {
       await vortexTick(this.#vortexCtx());
@@ -1184,6 +1223,8 @@ export class Room extends DurableObject<Env> {
     if (tilting && tilting.phase !== 'done') return;
     const swirling = await this.#vortex();
     if (swirling && swirling.phase !== 'done') return;
+    const ponging = await this.#pong();
+    if (ponging && ponging.phase !== 'done') return;
     const screaming = await this.#scream();
     if (screaming && screaming.phase !== 'done') return;
     const inTheDark = await this.#dark();
@@ -1245,6 +1286,7 @@ export class Room extends DurableObject<Env> {
       || mode === 'merge'
       || mode === 'tentacules'
       || mode === 'vortex'
+      || mode === 'pong'
     ) {
       const roundId = ((await this.ctx.storage.get<number>('roundId')) ?? 0) + 1;
       await this.ctx.storage.put('roundId', roundId);
@@ -1282,6 +1324,7 @@ export class Room extends DurableObject<Env> {
       else if (mode === 'merge') started = await startMergeRush(this.#mergeCtx(), roundId, ids, merge, solo);
       else if (mode === 'tentacules') started = await startTentacules(this.#tentCtx(), roundId, ids, tentacules, solo);
       else if (mode === 'vortex') started = await startVortex(this.#vortexCtx(), roundId, ids, vortex, solo);
+      else if (mode === 'pong') started = await startBrickPong(this.#pongCtx(), roundId, ids, solo);
       // `direct` is the default because it needs no explanation: grab your icon
       // and it follows your finger. `capped` is the deliberate choice.
       else started = await startCatMouse(this.#cmCtx(), roundId, ids, drag === 'capped' ? 'capped' : 'direct', solo);
@@ -1359,7 +1402,7 @@ export class Room extends DurableObject<Env> {
       this.#send(ws, { t: 'error', d: { code: 'bad-message', message: 'Game unavailable' } });
       return;
     }
-    for (const key of ['duel', 'bomb', 'steady', 'rush', 'hunt', 'spill', 'siege', 'sling', 'chase', 'grid', 'squash', 'neon', 'taptap', 'taps100', 'ufo-hunt', 'abduct', 'tiles', 'gravity', 'asteroid', 'color-match', 'color-hunt', 'math', 'tilt', 'scream', 'dark', 'tttt', 'fighter', 'crowd', 'rhino', 'jump', 'blink', 'merge', 'tentacules', 'vortex', 'roundId', 'scores', 'lobbyOptions']) {
+    for (const key of ['duel', 'bomb', 'steady', 'rush', 'hunt', 'spill', 'siege', 'sling', 'chase', 'grid', 'squash', 'neon', 'taptap', 'taps100', 'ufo-hunt', 'abduct', 'tiles', 'gravity', 'asteroid', 'color-match', 'color-hunt', 'math', 'tilt', 'scream', 'dark', 'tttt', 'fighter', 'crowd', 'rhino', 'jump', 'blink', 'merge', 'tentacules', 'vortex', 'brick-pong', 'roundId', 'scores', 'lobbyOptions']) {
       await this.ctx.storage.delete(key);
     }
     for (const player of players.values()) player.ready = false;
@@ -1709,6 +1752,22 @@ export class Room extends DurableObject<Env> {
       broadcast: (msg) => this.#broadcast(msg),
       load: () => this.#math(),
       save: (s) => this.ctx.storage.put('math', s),
+      setAlarm: () => this.#rearm(),
+      random: () => Math.random(),
+    };
+  }
+
+  async #pong(): Promise<BrickPong | null> {
+    return (await this.ctx.storage.get<BrickPong>('brick-pong')) ?? null;
+  }
+
+  #pongCtx(): PongCtx {
+    return {
+      now: () => Date.now(),
+      nextSeq: () => this.#nextSeq(),
+      broadcast: (msg) => this.#broadcast(msg),
+      load: () => this.#pong(),
+      save: (s) => this.ctx.storage.put('brick-pong', s),
       setAlarm: () => this.#rearm(),
       random: () => Math.random(),
     };
@@ -2262,6 +2321,12 @@ export class Room extends DurableObject<Env> {
       this.#send(ws, { t: 'asteroid', s: this.#nextSeq(), d: asteroidToState(racing) });
     }
 
+    /* Brick Pong: lives, counts and draws, so a phone that comes back can carry on. */
+    const ponging = await this.#pong();
+    if (ponging && ponging.phase !== 'done') {
+      this.#send(ws, { t: 'brick-pong', s: this.#nextSeq(), d: pongToState(ponging) });
+    }
+
     /* Vortex: every pod is public, so a phone that comes back gets the field. */
     const swirling = await this.#vortex();
     if (swirling && swirling.phase !== 'done') {
@@ -2462,6 +2527,7 @@ export class Room extends DurableObject<Env> {
     await mathPlayerGone(this.#mathCtx(), id);
     await tiltPlayerGone(this.#tiltCtx(), id);
     await vortexPlayerGone(this.#vortexCtx(), id);
+    await pongPlayerGone(this.#pongCtx(), id);
     await screamPlayerGone(this.#screamCtx(), id);
     await darkPlayerGone(this.#darkCtx(), id);
     // Crowd Race freezes rather than eliminates too — nobody was racing them
@@ -2607,6 +2673,9 @@ export class Room extends DurableObject<Env> {
 
     const swirling = await this.#vortex();
     if (swirling && swirling.phase !== 'done') return vortexDeadline(swirling, Date.now());
+
+    const ponging = await this.#pong();
+    if (ponging && ponging.phase !== 'done') return pongDeadline(ponging);
 
     const screaming = await this.#scream();
     if (screaming && screaming.phase !== 'done') return screamDeadline(screaming);

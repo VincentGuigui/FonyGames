@@ -413,6 +413,14 @@ export type ClientMessage =
   | { t: 'vortex-pos'; d: { roundId: number; s: number; theta: number; v: number; flip: boolean } }
   /** Vortex: my pod went through the core. */
   | { t: 'vortex-finish'; d: { roundId: number } }
+  /** Brick Pong: a ball left the top of my screen, already in the other phone's frame (brick-pong.md §6). */
+  | { t: 'pong-pass'; d: { roundId: number; ball: PongBall } }
+  /** Brick Pong: `n` bricks on my screen broken by `owner`'s balls. */
+  | { t: 'pong-bricks'; d: { roundId: number; owner: PlayerId; n: number } }
+  /** Brick Pong: a ball of `owner`'s hit a bonus brick on my screen. */
+  | { t: 'pong-special'; d: { roundId: number; owner: PlayerId } }
+  /** Brick Pong: a ball got past my paddle. */
+  | { t: 'pong-miss'; d: { roundId: number } }
   | { t: 'tentacules-let-go'; d: { roundId: number; arms: number[] } }
   | { t: 'tentacules-reset'; d: { roundId: number } }
   | { t: 'switch-game'; d: { game: string; bring: boolean } };
@@ -1436,6 +1444,8 @@ export type ServerMessage =
   | { t: 'double-fusion'; s: number; d: MergeRushState }
   | { t: 'tentacules'; s: number; d: TentaculesState }
   | { t: 'vortex'; s: number; d: VortexState }
+  | { t: 'brick-pong'; s: number; d: PongState }
+  | { t: 'brick-pong-ball'; s: number; d: { roundId: number; to: PlayerId; ball: PongBall } }
   | { t: 'room-redirect'; s: number; d: { code: string; game: string } }
   /**
    * Tap Tap Music: sent to **one player only** — their own cleared
@@ -2191,6 +2201,10 @@ const CLIENT_TYPES = new Set([
   'tentacules-grab',
   'vortex-pos',
   'vortex-finish',
+  'pong-pass',
+  'pong-bricks',
+  'pong-special',
+  'pong-miss',
   'tentacules-let-go',
   'tentacules-reset',
   'switch-game',
@@ -4228,6 +4242,68 @@ export type VortexState = {
   pods: Record<PlayerId, VortexPod>;
   /** Finishers first, then the rest by distance — final once `done`. */
   order: PlayerId[];
+  solo: boolean;
+  winner: PlayerId | null;
+};
+
+/* ── Brick Pong ────────────────────────────────────────────────────────────────
+ * Spec: docs/specs/games/brick-pong.md
+ *
+ * Each phone runs the balls on its own half and hands one over when it leaves
+ * the top; the referee owns lives, brick counts, the draws, the clock and the winner.
+ */
+
+export const PONG_MIN_PLAYERS = PLAYERS['brick-pong'][0];
+export const PONG_MAX_PLAYERS = PLAYERS['brick-pong'][1];
+export const PONG_LIVES = 10;
+export const PONG_COUNTDOWN_MS = 3000;
+export const PONG_CAP_MS = 5 * 60_000;
+/** Every this many bricks a player's balls break, a draw (§2.2). */
+export const PONG_BRICKS_PER_BONUS = 7;
+export const PONG_EFFECT_MS = 5000;
+/** A bonus brick pays a player at most this often (§2.3, §8). */
+export const PONG_SPECIAL_MIN_GAP_MS = 2000;
+/** The most bricks one report can claim: every brick on a screen. */
+export const PONG_MAX_BRICKS_REPORT = 44;
+export const PONG_BONUSES = ['multi', 'wide', 'narrow', 'wall', 'silver', 'rocket'] as const;
+export type PongBonusKind = (typeof PONG_BONUSES)[number];
+
+/** A ball as it crosses from one phone to the other, in the receiving phone's frame. */
+export type PongBall = {
+  id: string;
+  /** 0..1 across the field, where it enters at the top. */
+  x: number;
+  vx: number;
+  vy: number;
+  owner: PlayerId;
+  silver: boolean;
+  /** A rocket that has not looped yet. */
+  rocket: boolean;
+};
+
+export type PongPlayer = {
+  lives: number;
+  /** Bricks towards the next draw, 0..6. */
+  bricks: number;
+  /** Server times the effects end at; 0 when off. */
+  wideUntil: number;
+  narrowUntil: number;
+  wallUntil: number;
+  /** When a bonus brick last paid this player. */
+  specialAt: number;
+};
+
+export type PongDraw = { n: number; kind: PongBonusKind; from: PlayerId; to: PlayerId; at: number };
+
+export type PongState = {
+  roundId: number;
+  phase: 'playing' | 'done';
+  startsAt: number;
+  endsAt: number;
+  seats: PlayerId[];
+  players: Record<PlayerId, PongPlayer>;
+  /** Every draw so far, in order; phones act on the ones they have not seen. */
+  draws: PongDraw[];
   solo: boolean;
   winner: PlayerId | null;
 };
