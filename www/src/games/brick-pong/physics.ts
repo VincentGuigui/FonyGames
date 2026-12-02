@@ -16,10 +16,10 @@ export const ROWS = 4;
 export const BRICK_TOP = 0.03;
 export const BRICK_H = 0.026;
 export const BRICK_GAP = 0.005;
-/** The two bonus bricks: bottom row, columns 2 and 7 (§2.3). */
+/** The two bonus bricks: second row from the top, columns 2 and 7 (§2.3). */
 export const SPECIALS: readonly [number, number][] = [
-  [3, 2],
-  [3, 7],
+  [1, 2],
+  [1, 7],
 ];
 export const SPECIAL_REST_MS = 4000;
 export const REFILL_MS = 3000;

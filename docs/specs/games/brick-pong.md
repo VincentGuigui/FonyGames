@@ -72,7 +72,7 @@ malus, and it always lands on the other player.
 
 ### 2.3 The two bonus bricks
 
-Two gold 🎁 bricks sit in the bottom brick row of each screen and **cannot be
+Two gold 🎁 bricks sit in the second brick row from the top of each screen and **cannot be
 broken**. A ball that hits one bounces off it and earns its owner a draw straight
 away, as if they had broken seven. Each then rests for 4 s (drawn dimmed) before
 it pays out again.

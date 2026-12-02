@@ -58,6 +58,7 @@ function run(f0: Field, ms: number, s: Partial<Step> = {}, start = 0) {
 
 console.log('\nthe field (§2.1)');
 check(`${ROWS} rows of ${COLS} bricks, two of them bonus bricks`, freshBricks().length === ROWS * COLS && freshBricks().filter((b) => b.special).length === 2);
+check('the bonus bricks sit in the second row from the top', freshBricks().filter((b) => b.special).every((b) => b.row === 1));
 check('bricks fit the field and sit at its top', freshBricks().every((b) => { const r = brickRect(b); return r.x0 >= 0 && r.x1 <= FIELD_W && r.y1 < 0.2; }));
 check('the ball speeds up over time, to a limit', speedAt(0) === 0.55 && speedAt(10_000) > 0.6 && speedAt(600_000) === 0.9);
 check('a wide bar is wider, a narrow one narrower', paddleWidth(true, false) > paddleWidth(false, false) && paddleWidth(false, true) < paddleWidth(false, false));
@@ -95,7 +96,7 @@ const silver = run(silverFor(withBall(wallOf, { x: 0.55, y: 0.25, vy: -0.55, own
 check('a silver ball breaks every brick on its way and goes through', (silver.seen.broken.get(THEM) ?? 0) === ROWS && silver.seen.passed.length === 1);
 check('silver is only for the earner', silverFor(withBall(noBricks(), { owner: ME }), THEM).balls[0]?.silver === false);
 const sp = { ...freshField(), bricks: freshBricks().map((k) => ({ ...k, alive: k.special && k.col === 2 })) };
-const spr = brickRect({ row: 3, col: 2 });
+const spr = brickRect({ row: 1, col: 2 });
 const gift = run(withBall(sp, { x: (spr.x0 + spr.x1) / 2, y: 0.2, vy: -0.55, owner: THEM }), 400);
 check('a bonus brick does not break, bounces the ball and pays its owner', gift.seen.specials.join() === THEM && gift.f.bricks.some((k) => k.special && k.alive) && (gift.f.balls[0]?.vy ?? -1) > 0);
 check(`then rests for ${SPECIAL_REST_MS / 1000} s`, (gift.f.bricks.find((k) => k.special && k.alive)?.restUntil ?? 0) > 0);
