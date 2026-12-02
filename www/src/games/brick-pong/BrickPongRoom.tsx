@@ -64,17 +64,17 @@ const DRAW_TEXT: Record<PongBonusKind, { en: string; fr: string }> = {
 
 function Controls({ value, onChange, support }: { value: Control; onChange: (c: Control) => void; support: OrientationSupport }): JSX.Element {
   const text = useGameText();
-  const pick = (c: Control, name: { en: string; fr: string }, blurb: { en: string; fr: string }): JSX.Element => (
-    <button type="button" role="radio" aria-checked={value === c} class={`pong-options__pick${value === c ? ' pong-options__pick--on' : ''}`} onClick={() => onChange(c)}>
-      <b>{text(name)}</b>
-      <span>{text(blurb)}</span>
-    </button>
-  );
   return (
     <fieldset class="pong-options">
       <legend class="pong-options__legend">{text({ en: 'Your paddle', fr: 'Votre raquette' })}</legend>
-      {pick('drag', { en: 'Drag 👆', fr: 'Glisser 👆' }, { en: 'The paddle follows your finger', fr: 'La raquette suit votre doigt' })}
-      {pick('turn', { en: 'Turn 🔄', fr: 'Tourner 🔄' }, { en: 'Turn the phone like a wheel to move the paddle', fr: 'Tournez le téléphone comme un volant pour déplacer la raquette' })}
+      <button type="button" role="radio" aria-checked={value === 'drag'} class={`pong-options__pick${value === 'drag' ? ' pong-options__pick--on' : ''}`} onClick={() => onChange('drag')}>
+        <b>{text({ en: 'Drag 👆', fr: 'Glisser 👆' })}</b>
+        <span>{text({ en: 'The paddle follows your finger', fr: 'La raquette suit votre doigt' })}</span>
+      </button>
+      <button type="button" role="radio" aria-checked={value === 'turn'} class={`pong-options__pick${value === 'turn' ? ' pong-options__pick--on' : ''}`} onClick={() => onChange('turn')}>
+        <b>{text({ en: 'Turn 🔄', fr: 'Tourner 🔄' })}</b>
+        <span>{text({ en: 'Turn the phone like a wheel to move the paddle', fr: 'Tournez le téléphone comme un volant pour déplacer la raquette' })}</span>
+      </button>
       {value === 'turn' && support === 'unsupported' && (
         <p class="howto__aside">{text({ en: 'This phone has no tilt sensor: pick Drag.', fr: 'Ce téléphone n’a pas de capteur d’inclinaison : choisissez Glisser.' })}</p>
       )}
