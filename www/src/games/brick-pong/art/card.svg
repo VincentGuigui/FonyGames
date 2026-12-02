@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90" width="120" height="90">
+  <!--
+    Brick Pong — hub card illustration.
+    Style: docs/design/ui-guidelines.md §6 · mechanics: docs/design/illustrations.md
+
+    Two phones held sideways, top edge to top edge, as one table: a paddle at each
+    end, two walls of bricks back to back where the phones meet, balls crossing,
+    a gold bonus brick in each wall. Literal hexes: this loads through an img
+    element with no access to the page's CSS.
+  -->
+  <rect x="3.5" y="3.5" width="113" height="83" rx="9" fill="#0B1020" stroke="#60A5FA" stroke-width="2"/>
+  <rect x="10" y="9" width="47" height="72" rx="6" fill="#111A33" stroke="#3B4A6B" stroke-width="2"/>
+  <rect x="63" y="9" width="47" height="72" rx="6" fill="#111A33" stroke="#3B4A6B" stroke-width="2"/>
+  <g stroke="#0B1020" stroke-width="0.8">
+    <rect x="49" y="14" width="5" height="12" fill="#F87171"/>
+    <rect x="49" y="27" width="5" height="12" fill="#FACC15"/>
+    <rect x="49" y="40" width="5" height="12" fill="#F87171"/>
+    <rect x="49" y="53" width="5" height="12" fill="#F87171"/>
+    <rect x="43" y="14" width="5" height="12" fill="#FBBF24"/>
+    <rect x="43" y="40" width="5" height="12" fill="#FBBF24"/>
+    <rect x="43" y="66" width="5" height="10" fill="#FBBF24"/>
+    <rect x="66" y="14" width="5" height="12" fill="#60A5FA"/>
+    <rect x="66" y="27" width="5" height="12" fill="#60A5FA"/>
+    <rect x="66" y="53" width="5" height="12" fill="#FACC15"/>
+    <rect x="66" y="66" width="5" height="10" fill="#60A5FA"/>
+    <rect x="72" y="27" width="5" height="12" fill="#34D399"/>
+    <rect x="72" y="53" width="5" height="12" fill="#34D399"/>
+  </g>
+  <rect x="15" y="30" width="3.5" height="24" rx="1.5" fill="#60A5FA"/>
+  <rect x="101.5" y="38" width="3.5" height="24" rx="1.5" fill="#F472B6"/>
+  <g fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="1.2" stroke-dasharray="2 2">
+    <path d="M22 40 Q 40 35 58 36 T 96 46"/>
+    <path d="M94 56 Q 80 62 62 60 T 30 52"/>
+  </g>
+  <circle cx="34" cy="37" r="2.6" fill="#FFFFFF"/>
+  <circle cx="86" cy="58" r="2.6" fill="#FFFFFF"/>
+</svg>
