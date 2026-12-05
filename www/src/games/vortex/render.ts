@@ -1,4 +1,6 @@
 import shipSheet from '../asteroid-race/art/ship.png?url&no-inline';
+import boostIcon from './art/icon-boost.png?url&no-inline';
+import jumpIcon from './art/icon-jump.png?url&no-inline';
 import { bend, irisSpan, twistAt, type Obstacle, type Tunnel } from '../../../../shared/vortex';
 
 /**
@@ -23,8 +25,8 @@ const AHEAD = RINGS * SPACING - BEHIND - SPACING;
 export type Sprite = 'ring' | 'fin' | 'wall' | 'pod' | 'core' | 'gauge' | 'burst' | 'icon';
 const KIND: Record<Sprite, number> = { ring: 0, fin: 1, wall: 2, pod: 4, core: 5, gauge: 6, burst: 7, icon: 8 };
 
-/** The two bonus icons, drawn once into a texture: boost, then the jump (to the safe zone). */
-const ICONS = ['⚡', '🦘'];
+/** The two bonus icons (`art/icon-*.png`): boost, then the jump to the safe zone. They are glows on black, so black is see-through. */
+const ICONS = [boostIcon, jumpIcon];
 
 /** How long a touched ring takes to blow apart, ms. */
 export const BURST_MS = 550;
@@ -182,7 +184,7 @@ void main() {
     // A bonus icon, from its cell of the icon strip.
     vec2 uv = vec2((uParam.y + p.x * 0.5 + 0.5) / 2.0, 0.5 - p.y * 0.5);
     vec4 t = texture(uIcons, uv);
-    c = vec4(t.rgb, t.a * c.a);
+    c = vec4(t.rgb, smoothstep(0.04, 0.4, max(t.r, max(t.g, t.b))) * c.a);
   } else if (uKind == 7) {
     // A ring blowing apart: a shock ring racing out, and sparks flying from where it was.
     float k = uParam.x;
@@ -331,22 +333,26 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
   };
   build();
 
-  /** The icon strip: drawn with the system's emoji font into a canvas, uploaded once per context. */
+  const iconImages = ICONS.map((src) => {
+    const img = new Image();
+    img.src = src;
+    return img;
+  });
+
+  /** The two icons go up side by side as one texture once both have decoded, and again if the context is rebuilt. */
   const uploadIcons = (): void => {
-    if (iconTex) return;
+    if (iconTex || !iconImages.every((im) => im.complete && im.naturalWidth > 0)) return;
     const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 128;
+    c.width = 512;
+    c.height = 256;
     const x = c.getContext('2d');
     if (!x) return;
-    x.font = '96px system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
-    x.textAlign = 'center';
-    x.textBaseline = 'middle';
-    ICONS.forEach((icon, i) => x.fillText(icon, 64 + i * 128, 70));
+    iconImages.forEach((im, i) => x.drawImage(im, i * 256, 0, 256, 256));
     iconTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, iconTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -486,10 +492,10 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
       quads.push({ depth: d - (p === me ? 0.01 : 0), kind: 'pod', centre: at, u: scale(tu, 0.95), v: scale(inward, 0.95), color: [...p.tint, p === me ? 1 : 0.92], param: [p === me ? 0 : 0.45, POD_CELL.col, POD_CELL.row, 1 / POD_CELL.of] });
       if (p === me && f.ready) {
         // Charged: the boost on one side of the ship, the safe-zone jump on the other.
-        const size = 0.42 * (f.reduced ? 1 : 1 + 0.08 * Math.sin(f.ms / 160));
+        const size = 0.62 * (f.reduced ? 1 : 1 + 0.08 * Math.sin(f.ms / 160));
         const spots = ICONS.map((_, i) => {
           const side = i === 0 ? -1 : 1;
-          const centre = add(at, add(scale(tangentOf(inward), side * 1.3), scale(inward, 0.15)));
+          const centre = add(at, add(scale(tangentOf(inward), side * 1.55), scale(inward, 0.2)));
           quads.push({ depth: d - 0.015, kind: 'icon', centre, u: scale(tangentOf(inward), size), v: scale(inward, size), color: [1, 1, 1, 1], param: [0, i, 0, 0] });
           return project(vp, centre);
         });

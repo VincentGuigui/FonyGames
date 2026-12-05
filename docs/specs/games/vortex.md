@@ -26,7 +26,7 @@ enough to see them, never close enough to crash into them.
 ## 2. Core loop
 
 In the lobby: *"Turn your phone like a wheel: your pod always rides the wall
-that is down. Fly through rings to speed up. Once they have charged, tap ⚡ to boost or 🦘 to jump. Dodge the fins, first to the core
+that is down. Fly through rings to speed up. Once they have charged, tap the blue icon to boost, the orange one to jump. Dodge the fins, first to the core
 wins."*
 
 1. 3·2·1, and every pod launches from the mouth of the same tunnel, spread round
@@ -92,11 +92,11 @@ more rings have been touched.
 
 | Bonus | Needs | How | What |
 | --- | --- | --- | --- |
-| **Jump** 🦘 | the charge | **Tap its icon** | The pod flies through the **eye** at the tunnel's centre for 3 s (`JUMP_MS`), immune to every wall, and touches no ring. It spends 0.45 s going in and 0.45 s coming back. **It keeps turning with the controls the whole time** (Steer, Mouse, Drag), so the ship still rotates in the middle of the screen, and it lands wherever they have taken it |
-| **Boost** ⚡ | the charge | **Tap its icon** | Speed is **2×** the normal one for 3 s (`BOOST_MS`) |
+| **Jump** (orange icon) | the charge | **Tap its icon** | The pod flies through the **eye** at the tunnel's centre for 3 s (`JUMP_MS`), immune to every wall, and touches no ring. It spends 0.45 s going in and 0.45 s coming back. **It keeps turning with the controls the whole time** (Steer, Mouse, Drag), so the ship still rotates in the middle of the screen, and it lands wherever they have taken it |
+| **Boost** (blue icon) | the charge | **Tap its icon** | Speed is **2×** the normal one for 3 s (`BOOST_MS`) |
 
 **No gauge shows the charge.** Once it is full, **an icon for each bonus appears
-either side of the ship** — ⚡ the boost, 🦘 the jump to the safe zone — gently
+either side of the ship** — a blue chevron badge for the boost (`art/icon-boost.png`), an orange one with a centre dot for the jump to the safe zone (`art/icon-jump.png`) — gently
 pulsing, and they go the moment either is spent. **A tap on an icon is that bonus**,
 at once: the touch lands on pointer-down, in every control mode, and does not also
 steer. The target is big, so a thumb need not be exact: within `ICON_HIT_PX` = 64 px
@@ -108,8 +108,8 @@ mouse, a click is the tap. A touch elsewhere is not a bonus.
 
 Under the two steering cards (*Steer*: "Tilt the phone to slide the pod along the
 wall", *Drag*: "Slide a finger left or right to slide along the wall"): "Follow the
-rings to gain speed and unlock bonuses. — Tap ⚡ for a speed boost. — Tap 🦘 to fly
-through the safe zone." (French in the game.)
+rings to gain speed and unlock bonuses. — Tap the blue icon for a speed boost. — Tap the
+orange icon to fly through the safe zone." (French in the game.)
 
 ### 2.3 Speed
 
@@ -192,7 +192,7 @@ Standard flow ([../../multiplayer.md](../../multiplayer.md)): lobby → countdow
  │                          │
  │        [▓▓▓▓░░░]         │  speed gauge, above the pod
  │          ▲ you           │  pod, bottom-centre
- │       ⚡  ▲  🛡️          │  ready: an icon each side
+ │      (⌃)  ▲  (◉)         │  ready: a badge each side
  │  ◀ ─ drag zone ─ ▶       │  whole lower half is the drag zone
  └──────────────────────────┘
 ```

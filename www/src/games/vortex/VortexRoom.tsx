@@ -122,8 +122,8 @@ function Controls({
       <div class="howto__aside">
         <p>{text({ en: 'Follow the rings to gain speed and unlock bonuses.', fr: 'Suivez les anneaux pour gagner de la vitesse et débloquer des bonus.' })}</p>
         <ul class="vortex-options__tips">
-          <li>{text({ en: 'Tap ⚡ for a speed boost.', fr: 'Touchez ⚡ pour un boost de vitesse.' })}</li>
-          <li>{text({ en: 'Tap 🦘 to fly through the safe zone.', fr: 'Touchez 🦘 pour voler en zone sécurisée.' })}</li>
+          <li>{text({ en: 'Tap the blue icon for a speed boost.', fr: 'Touchez l’icône bleue pour un boost de vitesse.' })}</li>
+          <li>{text({ en: 'Tap the orange icon to fly through the safe zone.', fr: 'Touchez l’icône orange pour voler en zone sécurisée.' })}</li>
         </ul>
       </div>
     </fieldset>
