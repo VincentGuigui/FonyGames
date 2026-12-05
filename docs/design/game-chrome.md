@@ -131,6 +131,23 @@ Each game's registry entry carries:
 - `concept: string` — the one idea the game turns on, in a sentence.
 - `rules: string[]` — two or three sentences, each under about 60 characters.
 
+### Writing it
+
+A player reads this once, on a phone, before a round. So:
+
+1. **Say what to do, not how it works.** Verbs the player performs, then the
+   goal. Everything the game itself shows or teaches in play — scoring, speeds,
+   cooldowns, how a bonus is earned — stays out.
+2. **No numbers, thresholds or durations** ("15 rings", "+5 %", "3 s", "from
+   behind"). If a number matters, the screen shows it. The one exception is
+   safety copy, which is exact.
+3. **Three bullets at most, each under about 60 characters, one idea each.** The
+   concept is one short sentence and is not repeated by a bullet.
+4. **Never say twice what the lobby already says.** A control picker, an options
+   panel or a primer explains itself; the bullets do not describe it again, and
+   do not offer "or" alternatives between controls.
+5. **French says the same, no more.** Translate the meaning at the same length.
+
 `concept` is **not** the pitch. The pitch sells the game on the hub; the concept
 explains the thing you have to *understand* to play it well, and it leads the
 bullets because a player who grasps "shooing is not free" can work out the

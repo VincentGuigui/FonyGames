@@ -71,7 +71,7 @@ Rules:
 ## 5. Copy
 
 - Short, playful, never smug. Two-word buttons: "Play again", "Copy link".
-- Rules explained in ≤ 3 bullets, shown once in the lobby, re-openable via "?".
+- Rules explained in ≤ 3 short bullets, shown once in the lobby, re-openable via "?" — written by the rule in [game-chrome.md](./game-chrome.md) §2 (what to do, no numbers).
 - Error copy says what to do next: "No GPS signal — step outside or try Same
   Room mode."
 - Language: English is written first, as the source of truth every French

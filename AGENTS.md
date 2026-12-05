@@ -96,16 +96,16 @@ host, `worker/` → Cloudflare. Nothing else ships; nothing outside `docs/` docu
   reachable in ≤ 3 taps from a shared link.
 - **A game is sold with two things**: one explicit illustration and one catchy
   sentence, both mandatory in its spec before any code.
-- **A game may have several modes/variations**, declared in its spec, sharing the
-  core loop, pickable in the lobby.
+- **A game may have several modes/variations**, declared in its spec and picked
+  in the lobby, sharing the core loop.
+- **How to play is short**: a one-sentence concept, ≤ 3 bullets under ~60 chars,
+  no numbers, nothing the lobby says ([game-chrome.md](./docs/design/game-chrome.md) §2).
 - **Rounds are short.** Target 30 s – 3 min per round. Fun beats depth.
-- **Degrade, never dead-end.** If a sensor or permission is unavailable, offer a
-  touch fallback or say clearly why the game can't run. **A fallback is the
-  recommendation, not a gate**: go without when the touch version would be a
-  lesser game built on one physical act. Either way the game says who it
-  excludes, in the lobby, before anyone starts, and any permission it cannot run
-  without is asked for by Ready/Start, not a button of its own
-  ([device-capabilities.md](./docs/device-capabilities.md) §2).
+- **Degrade, never dead-end.** No sensor or permission? Offer a touch fallback or
+  say why the game can't run. **A fallback is the recommendation, not a gate**:
+  go without when touch would be a lesser game built on one physical act. The
+  lobby says who it excludes; a permission it can't run without is asked for by
+  Ready/Start ([device-capabilities.md](./docs/device-capabilities.md) §2).
 
 ---
 
