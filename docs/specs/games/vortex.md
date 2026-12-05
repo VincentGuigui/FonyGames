@@ -26,8 +26,7 @@ enough to see them, never close enough to crash into them.
 ## 2. Core loop
 
 In the lobby: *"Turn your phone like a wheel: your pod always rides the wall
-that is down. Fly through rings to speed up. Double tap to jump, tap to boost, once
-they have charged. Dodge the fins, first to the core
+that is down. Fly through rings to speed up. Once they have charged, tap ⚡ to boost or 🦘 to jump. Dodge the fins, first to the core
 wins."*
 
 1. 3·2·1, and every pod launches from the mouth of the same tunnel, spread round
@@ -64,7 +63,7 @@ lobby, for their own phone (remembered on it):
   the pointer**. The pointer's angle round the centre of the view (straight below
   it is 0) is where the pod wants to be; the pod **always stays on its circle**
   and chases that angle no faster than `FOLLOW_MAX` = 270°/s, the short way
-  round. **A click is a tap** (§2.2), so a double click jumps. Before the pointer
+  round. **A click is a tap** (§2.2), so a click on an icon is its bonus. Before the pointer
   has moved, the pod holds its line; after a jump it comes down at the pointer.
 - **Drag**: the camera rolls with the pod, so it sits at the bottom of the
   screen and the tunnel turns around it; a horizontal drag orbits, at most
@@ -93,31 +92,23 @@ more rings have been touched.
 
 | Bonus | Needs | How | What |
 | --- | --- | --- | --- |
-| **Jump** | the charge | **Double tap** | The pod flies through the **eye** at the tunnel's centre for 3 s (`JUMP_MS`), immune to every wall, and touches no ring. It spends 0.45 s going in and 0.45 s coming back. **It keeps turning with the controls the whole time** (Steer, Mouse, Drag), so the ship still rotates in the middle of the screen, and it lands wherever they have taken it |
-| **Boost** | the charge | **Single tap** | Speed is **2×** the normal one for 3 s (`BOOST_MS`) |
+| **Jump** 🦘 | the charge | **Tap its icon** | The pod flies through the **eye** at the tunnel's centre for 3 s (`JUMP_MS`), immune to every wall, and touches no ring. It spends 0.45 s going in and 0.45 s coming back. **It keeps turning with the controls the whole time** (Steer, Mouse, Drag), so the ship still rotates in the middle of the screen, and it lands wherever they have taken it |
+| **Boost** ⚡ | the charge | **Tap its icon** | Speed is **2×** the normal one for 3 s (`BOOST_MS`) |
 
-A single tap and a double tap can only be told apart by waiting for a second tap
-(`DOUBLE_TAP_MS` = 280 ms), so the wait is paid only when it decides something:
-once charged a lone tap waits that long before it boosts, and uncharged a tap does
-nothing. The tap
-is a touch that hardly moves (≤ 14 px) and lifts within 300 ms, so in Drag mode
-a drag is never a tap. Both bonuses work in every control mode. **No gauge
-shows the charge.** Once it is full, **an icon for each bonus appears either side
-of the ship** — ⚡ the boost, 🛡️ the jump to the safe zone — gently pulsing, and
-they go the moment either is spent.
-
-### 2.2.1 A ring explodes when touched
-
-A ring the pod touches is gone for the rest of the round and **blows apart**
-where it hung: a flash, a shock ring racing out and a burst of sparks, over 0.55 s
-(`BURST_MS`), drawn as one more sprite. With reduced motion the ring simply
-disappears.
+**No gauge shows the charge.** Once it is full, **an icon for each bonus appears
+either side of the ship** — ⚡ the boost, 🦘 the jump to the safe zone — gently
+pulsing, and they go the moment either is spent. **A tap on an icon is that bonus**,
+at once: the touch lands on pointer-down, in every control mode, and does not also
+steer. The target is big, so a thumb need not be exact: within `ICON_HIT_PX` = 64 px
+of the icon's centre, or 16 % of the screen width if that is more (`iconAt`); the
+nearer icon wins, and an icon whose bonus is not ready ignores touches. With the
+mouse, a click is the tap. A touch elsewhere is not a bonus.
 
 ### 2.2.2 What the lobby says
 
 Under the two steering cards (*Steer*: "Tilt the phone to slide the pod along the
 wall", *Drag*: "Slide a finger left or right to slide along the wall"): "Follow the
-rings to gain speed and unlock bonuses. — Tap for a speed boost. — Double tap to fly
+rings to gain speed and unlock bonuses. — Tap ⚡ for a speed boost. — Tap 🦘 to fly
 through the safe zone." (French in the game.)
 
 ### 2.3 Speed
@@ -220,7 +211,7 @@ Tentacules). Results: placings and finish times.
 - **Drag**: horizontal finger movement maps to `θ` (one screen width ≈ 180°),
   clamped to `ORBIT_MAX`.
 - **Mouse**: the pointer's angle round the centre of the view, no click needed.
-- **Jump / Boost**: a double tap / a single tap — or click — anywhere, in every mode (§2.2).
+- **Jump / Boost**: a tap — or click — on the icon showing beside the ship, in every mode (§2.2).
 
 **Fallbacks:** each player picks their mode. Steer asks for the sensor from the
 Ready / Start tap and has no fallback of its own; when the sensor is missing or

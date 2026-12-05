@@ -91,6 +91,26 @@ export function jumpProgress(p: Pod, ms: number): number | null {
   return p.jump ? Math.min(1, Math.max(0, (ms - p.jump.at) / JUMP_MS)) : null;
 }
 
+/** A bonus icon is hit within this of its centre: at least this many pixels, or this share of the width. */
+export const ICON_HIT_PX = 64;
+export const ICON_HIT_SHARE = 0.16;
+
+type Spot = { x: number; y: number };
+
+/**
+ * Which bonus a touch at (`px`, `py`) on a `w` × `h` canvas means: the icon it is
+ * near, if that bonus is ready. Icon spots are fractions of the canvas.
+ */
+export function iconAt(spots: { boost: Spot; jump: Spot } | null, px: number, py: number, w: number, h: number, boostOk: boolean, jumpOk: boolean): 'boost' | 'jump' | null {
+  if (!spots) return null;
+  const reach = Math.max(ICON_HIT_PX, w * ICON_HIT_SHARE);
+  const boost = Math.hypot(px - spots.boost.x * w, py - spots.boost.y * h);
+  const jump = Math.hypot(px - spots.jump.x * w, py - spots.jump.y * h);
+  if (boost <= reach && boost <= jump && boostOk) return 'boost';
+  if (jump <= reach && jumpOk) return 'jump';
+  return null;
+}
+
 /** How far from the wall to the centre the pod is mid-jump: 0 on the wall, 1 in the eye. */
 export function depthOf(progress: number): number {
   if (progress < JUMP_EASE) return progress / JUMP_EASE;

@@ -23,9 +23,8 @@ import { useGameText } from '../../core/i18n/gameText';
 import { colorFor, loadAvatarColors } from '../../core/avatarColor';
 import { downVector } from '../../core/sensors/gravity';
 import { orientationSupport, requestOrientation, type OrientationSupport } from '../../core/sensors/orientation';
-import { boostReady, charged, depthOf, fresh, jumpProgress, jumpReady, rushOf, startAngle, step, type Control, type Pod } from './game';
-import { noTaps, onTap, onWait, type Tap, type Tapper } from './taps';
-import { BURST_MS, createRenderer, downAngle, rgb, ringKey, type Burst, type PodView, type Renderer } from './render';
+import { boostReady, charged, depthOf, fresh, iconAt, jumpProgress, jumpReady, rushOf, startAngle, step, type Control, type Pod } from './game';
+import { BURST_MS, createRenderer, downAngle, rgb, ringKey, type Burst, type IconSpots, type PodView, type Renderer } from './render';
 import './vortex.css';
 
 /**
@@ -45,10 +44,6 @@ const RACE = { en: 'Race', fr: 'Course' };
 const CONTROL_KEY = 'vortex.control';
 const BEST_KEY = 'vortex.best';
 const ACCENT = '#D946EF';
-/** A tap: a touch that hardly moves and soon lifts. */
-const TAP_PX = 14;
-const TAP_MS = 300;
-
 /** A computer: the main pointer is a mouse that can hover. */
 function hasMouse(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -120,15 +115,15 @@ function Controls({
           onClick={() => onChange('mouse')}
         >
           <b>{text({ en: 'Mouse 🖱️', fr: 'Souris 🖱️' })}</b>
-          <span>{text({ en: 'The pod follows your pointer round the tunnel; click to tap', fr: 'Le pod suit le pointeur autour du tunnel ; cliquez pour taper' })}</span>
+          <span>{text({ en: 'The pod follows your pointer round the tunnel; click the bonus icons', fr: 'Le pod suit le pointeur autour du tunnel ; cliquez sur les icônes de bonus' })}</span>
         </button>
       )}
       {value === 'steer' && steerNote !== null && <p class="howto__aside">{steerNote}</p>}
       <div class="howto__aside">
         <p>{text({ en: 'Follow the rings to gain speed and unlock bonuses.', fr: 'Suivez les anneaux pour gagner de la vitesse et débloquer des bonus.' })}</p>
         <ul class="vortex-options__tips">
-          <li>{text({ en: 'Tap for a speed boost.', fr: 'Tap pour un boost de vitesse.' })}</li>
-          <li>{text({ en: 'Double tap to fly through the safe zone.', fr: 'Double tap pour voler en zone sécurisée.' })}</li>
+          <li>{text({ en: 'Tap ⚡ for a speed boost.', fr: 'Touchez ⚡ pour un boost de vitesse.' })}</li>
+          <li>{text({ en: 'Tap 🦘 to fly through the safe zone.', fr: 'Touchez 🦘 pour voler en zone sécurisée.' })}</li>
         </ul>
       </div>
     </fieldset>
@@ -205,8 +200,9 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
   const gone = useRef(new Set<string>());
   const jumpAsked = useRef(false);
   const boostAsked = useRef(false);
-  const tapper = useRef<Tapper>(noTaps);
-  const gesture = useRef<{ x: number; y: number; at: number; moved: boolean } | null>(null);
+  const gesture = useRef<{ x: number; y: number } | null>(null);
+  /** Where the two bonus icons were last drawn, or null while none are showing. */
+  const icons = useRef<IconSpots | null>(null);
   /** How far sideways the phone is turned, 0 upright to 1 on its side, for the camera. */
   const sideways = useRef(0);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -280,10 +276,6 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
         });
       const leader = Math.max(pod.current.s, ...rivals.map((r) => r.s));
 
-      // A lone tap is a boost only once the wait for a second one is over.
-      const waited = onWait(tapper.current, performance.now(), boostReady(pod.current, ms));
-      tapper.current = waited.state;
-      if (waited.action === 'boost') boostAsked.current = true;
       if (ms >= 0) {
         const r = step(tn, pod.current, { control: controlRef.current, down: down.current, drag: dragged.current, aim: aim.current, jump: jumpAsked.current, boost: boostAsked.current, rivals, leader }, dt, ms);
         pod.current = r.pod;
@@ -327,7 +319,7 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
         tint: rgb(colorFor(myAvatar) ?? ACCENT),
         wobble: ms < p.wobbleUntil,
       };
-      renderer.draw({
+      icons.current = renderer.draw({
         width: w,
         height: h,
         ms,
@@ -382,10 +374,19 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
     setBest(prev);
   }, [state?.phase, state?.roundId]);
 
-  /* Input: drag to orbit (Drag), the pointer's angle (Mouse); a tap or click is the boost, a double one the jump. */
+  /* Input: a tap on a bonus icon is that bonus; otherwise drag to orbit (Drag), or the pointer's angle (Mouse). */
   const onDown = (e: PointerEvent): void => {
+    const el = canvas.current;
+    if (el) {
+      const box = el.getBoundingClientRect();
+      const ms = now() - (stateRef.current?.startsAt ?? Infinity);
+      const hit = iconAt(icons.current, e.clientX - box.left, e.clientY - box.top, box.width, box.height, boostReady(pod.current, ms), jumpReady(pod.current));
+      if (hit === 'boost') boostAsked.current = true;
+      if (hit === 'jump') jumpAsked.current = true;
+      if (hit) return;
+    }
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    gesture.current = { x: e.clientX, y: e.clientY, at: performance.now(), moved: false };
+    gesture.current = { x: e.clientX, y: e.clientY };
   };
   const onMove = (e: PointerEvent): void => {
     const el = canvas.current;
@@ -397,7 +398,6 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
     }
     const g = gesture.current;
     if (!g) return;
-    if (Math.hypot(e.clientX - g.x, e.clientY - g.y) > TAP_PX) g.moved = true;
     if (controlRef.current === 'drag') {
       dragged.current += ((e.clientX - g.x) / el.clientWidth) * Math.PI;
       g.x = e.clientX;
@@ -405,15 +405,7 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
     }
   };
   const onUp = (): void => {
-    const g = gesture.current;
     gesture.current = null;
-    if (!g || g.moved || performance.now() - g.at > TAP_MS) return;
-    const ms = now() - (stateRef.current?.startsAt ?? Infinity);
-    const r = onTap(tapper.current, performance.now(), jumpReady(pod.current), boostReady(pod.current, ms));
-    tapper.current = r.state;
-    const act: Tap = r.action;
-    if (act === 'jump') jumpAsked.current = true;
-    if (act === 'boost') boostAsked.current = true;
   };
 
   const nameOf = (id: string): string => players.find((p) => p.id === id)?.name ?? text({ en: 'Someone', fr: 'Quelqu’un' });

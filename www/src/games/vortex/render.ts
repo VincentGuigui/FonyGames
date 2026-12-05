@@ -23,8 +23,8 @@ const AHEAD = RINGS * SPACING - BEHIND - SPACING;
 export type Sprite = 'ring' | 'fin' | 'wall' | 'pod' | 'core' | 'gauge' | 'burst' | 'icon';
 const KIND: Record<Sprite, number> = { ring: 0, fin: 1, wall: 2, pod: 4, core: 5, gauge: 6, burst: 7, icon: 8 };
 
-/** The two bonus icons, drawn once into a texture: boost, then the jump to the safe zone. */
-const ICONS = ['⚡', '🛡️'];
+/** The two bonus icons, drawn once into a texture: boost, then the jump (to the safe zone). */
+const ICONS = ['⚡', '🦘'];
 
 /** How long a touched ring takes to blow apart, ms. */
 export const BURST_MS = 550;
@@ -72,7 +72,11 @@ export type Frame = {
   reduced: boolean;
 };
 
-export type Renderer = { draw: (f: Frame) => void; dispose: () => void };
+/** Where the two bonus icons are on screen, as fractions of the canvas (0..1, y down). */
+export type IconSpots = { boost: { x: number; y: number }; jump: { x: number; y: number } };
+
+/** `draw` says where the icons ended up, or null when there are none: that is what a tap is tested against. */
+export type Renderer = { draw: (f: Frame) => IconSpots | null; dispose: () => void };
 
 const TUBE_VS = `#version 300 es
 precision highp float;
@@ -237,6 +241,14 @@ function multiply(a: Float32Array, b: Float32Array): Float32Array {
   return out;
 }
 
+/** A world point on the canvas, as fractions of it (0..1, y down). */
+function project(vp: Float32Array, p: V3): { x: number; y: number } {
+  const x = (vp[0] as number) * p[0] + (vp[4] as number) * p[1] + (vp[8] as number) * p[2] + (vp[12] as number);
+  const y = (vp[1] as number) * p[0] + (vp[5] as number) * p[1] + (vp[9] as number) * p[2] + (vp[13] as number);
+  const w = (vp[3] as number) * p[0] + (vp[7] as number) * p[1] + (vp[11] as number) * p[2] + (vp[15] as number);
+  return { x: (x / w + 1) / 2, y: (1 - y / w) / 2 };
+}
+
 function compile(gl: WebGL2RenderingContext, vs: string, fs: string): WebGLProgram {
   const shader = (type: number, src: string): WebGLShader => {
     const s = gl.createShader(type) as WebGLShader;
@@ -366,8 +378,8 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
   canvas.addEventListener('webglcontextlost', onLost);
   canvas.addEventListener('webglcontextrestored', onRestored);
 
-  const draw = (f: Frame): void => {
-    if (lost) return;
+  const draw = (f: Frame): IconSpots | null => {
+    if (lost) return null;
     gl.viewport(0, 0, f.width, f.height);
     gl.clearColor(0.04, 0, 0.09, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -441,6 +453,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
     const uFog = gl.getUniformLocation(sprite, 'uFog');
     type Quad = { depth: number; kind: Sprite; centre: V3; u: V3; v: V3; color: [number, number, number, number]; param?: [number, number, number, number] };
     const quads: Quad[] = [];
+    let icons: IconSpots | null = null;
 
     if (f.tunnel.length - me.s < AHEAD) {
       quads.push({ depth: f.tunnel.length - me.s, kind: 'core', centre: worldAt(f.tunnel.length, 0, 0, me.s, f.seed), u: [R * 1.6, 0, 0], v: [0, R * 1.6, 0], color: [1, 0.95, 0.85, 1] });
@@ -474,10 +487,13 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
       if (p === me && f.ready) {
         // Charged: the boost on one side of the ship, the safe-zone jump on the other.
         const size = 0.42 * (f.reduced ? 1 : 1 + 0.08 * Math.sin(f.ms / 160));
-        ICONS.forEach((_, i) => {
+        const spots = ICONS.map((_, i) => {
           const side = i === 0 ? -1 : 1;
-          quads.push({ depth: d - 0.015, kind: 'icon', centre: add(at, add(scale(tangentOf(inward), side * 1.3), scale(inward, 0.15))), u: scale(tangentOf(inward), size), v: scale(inward, size), color: [1, 1, 1, 1], param: [0, i, 0, 0] });
+          const centre = add(at, add(scale(tangentOf(inward), side * 1.3), scale(inward, 0.15)));
+          quads.push({ depth: d - 0.015, kind: 'icon', centre, u: scale(tangentOf(inward), size), v: scale(inward, size), color: [1, 1, 1, 1], param: [0, i, 0, 0] });
+          return project(vp, centre);
         });
+        icons = { boost: spots[0] as { x: number; y: number }, jump: spots[1] as { x: number; y: number } };
       }
       if (p === me) {
         // The speed gauge, a small bar standing above the pod.
@@ -497,6 +513,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
     }
     gl.depthMask(true);
     gl.bindVertexArray(null);
+    return icons;
   };
 
   return {

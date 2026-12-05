@@ -1,7 +1,6 @@
 import { VORTEX_V0, VORTEX_VMAX } from '../../../../shared/protocol';
 import { wrapAngle, type Obstacle, type Tunnel } from '../../../../shared/vortex';
-import { BOOST_MS, CHARGE_RINGS, FOLLOW_MAX, JUMP_MS, ORBIT_MAX, RING_BONUS, boostReady, depthOf, fresh, jumpReady, rushOf, startAngle, step, type Input, type Pod } from './game';
-import { DOUBLE_TAP_MS, noTaps, onTap, onWait } from './taps';
+import { BOOST_MS, CHARGE_RINGS, FOLLOW_MAX, JUMP_MS, ORBIT_MAX, RING_BONUS, boostReady, depthOf, fresh, iconAt, jumpReady, rushOf, startAngle, step, type Input, type Pod } from './game';
 
 /** One phone's pod. Module: vortex/game.ts · spec §2 */
 
@@ -129,23 +128,15 @@ const spent = fly(empty, full({ charge: CHARGE_RINGS }), BOOST_MS + 3500, (at) =
 check('after 3 s it is over, and the pod is back to normal', Math.abs(spent.p.v - VORTEX_V0) < 1.5, spent.p.v);
 check('a boost cannot be re-fired while it runs', fly(empty, full({ charge: CHARGE_RINGS }), 500, () => ({ boost: true })).seen.boosted === 1);
 
-console.log('\ntaps: double is the jump, single is the boost');
-let st = noTaps;
-let r = onTap(st, 1000, true, true);
-check('both ready: the first tap waits', r.action === null && r.state.at === 1000);
-r = onTap(r.state, 1000 + DOUBLE_TAP_MS - 10, true, true);
-check('a second tap in time is the jump', r.action === 'jump' && r.state.at === null);
-r = onTap(noTaps, 1000, true, true);
-const w = onWait(r.state, 1000 + DOUBLE_TAP_MS + 1, true);
-check('no second tap: it was a boost', w.action === 'boost' && w.state.at === null);
-check('not before the wait is over', onWait(r.state, 1000 + DOUBLE_TAP_MS - 1, true).action === null);
-check('only the boost ready: a tap boosts at once', onTap(noTaps, 0, false, true).action === 'boost');
-r = onTap(noTaps, 0, true, false);
-check('only the jump ready: a tap waits, and alone does nothing', r.action === null && onWait(r.state, DOUBLE_TAP_MS + 1, false).action === null);
-check('only the jump ready: a double tap flies', onTap(r.state, 100, true, false).action === 'jump');
-check('nothing ready: nothing happens', onTap(noTaps, 0, false, false).action === null);
-r = onTap(onTap(noTaps, 0, true, true).state, DOUBLE_TAP_MS + 50, true, true);
-check('a second tap too late starts a new wait', r.action === null && r.state.at === DOUBLE_TAP_MS + 50);
+console.log('\nthe bonus icons are the buttons');
+const spots = { boost: { x: 0.3, y: 0.8 }, jump: { x: 0.7, y: 0.8 } };
+const hit = (x: number, y: number, boostOk = true, jumpOk = true) => iconAt(spots, x, y, 400, 800, boostOk, jumpOk);
+check('a touch on the boost icon is the boost, on the jump icon the jump', hit(120, 640) === 'boost' && hit(280, 640) === 'jump');
+check('the target is big: a good thumb-width away still counts', hit(120 + 60, 640 - 20) === 'boost' && hit(280 - 45, 640 + 40) === 'jump');
+check('but not far away', hit(200, 640) === null && hit(120, 300) === null);
+check('a bonus that is not ready ignores its icon', hit(120, 640, false, true) === null && hit(280, 640, true, false) === null);
+check('no icons showing, no touch counts', iconAt(null, 120, 640, 400, 800, true, true) === null);
+check('on a wide screen the target grows with it', iconAt(spots, 0.3 * 1200 + 150, 640, 1200, 800, true, true) === 'boost');
 
 console.log('\nthe rush: pull-back and shake near top speed');
 check('none up to 1.5× normal speed', rushOf(0) === 0 && rushOf(VORTEX_V0) === 0 && rushOf(VORTEX_V0 * 1.5) === 0);
