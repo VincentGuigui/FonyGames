@@ -37,7 +37,7 @@ export const CARD: GameCard = {
   tags: ['party', 'arcade'],
   modes: [
     { id: 'race', name: 'Race', blurb: 'First to the core wins' },
-    { id: 'collapse', name: 'Collapse', blurb: 'The tunnel caves in behind you. Last pod flying wins' },
+    { id: 'collapse', name: 'Collapse', blurb: 'The tunnel caves in behind you. Beat the wall to the line' },
   ],
   /** Steering turns the phone in the plane the OS rotates the page in: it must not (spec §2.1). */
   screen: { orientation: 'portrait', fullscreen: true },

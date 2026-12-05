@@ -136,7 +136,7 @@ export async function onPos(ctx: Ctx, playerId: PlayerId, roundId: number, rawS:
 
 export async function onFinish(ctx: Ctx, playerId: PlayerId, roundId: number): Promise<void> {
   const s = await ctx.load();
-  if (!s || s.roundId !== roundId || s.phase !== 'running' || s.mode !== 'race') return;
+  if (!s || s.roundId !== roundId || s.phase !== 'running') return;
   const pod = s.pods[playerId];
   if (!pod || pod.finishedMs !== null || pod.left) return;
   const now = ctx.now();
@@ -145,7 +145,8 @@ export async function onFinish(ctx: Ctx, playerId: PlayerId, roundId: number): P
   pod.finishedMs = now - s.startsAt;
   s.order.push(playerId);
   if (s.winner === null && !s.solo) s.winner = playerId;
-  if (racing(s).length === 0) {
+  // A collapse ends on the first pod through the line; a race when everyone is home.
+  if (s.mode === 'collapse' || racing(s).length === 0) {
     await finish(ctx, s);
     return;
   }

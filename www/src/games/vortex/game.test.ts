@@ -68,8 +68,10 @@ const before = fly(fin, fresh(), 4000).p;
 const after = fly(fin, before, 2000, {}, 4000);
 check('a fin on its line is hit', after.seen.hits === 1);
 check('the hit costs speed', after.p.v < before.v && after.p.s > before.s);
-const bonused = fly(tunnel([...rings(5).obstacles, ob('fin', 300)]), fresh(), 9000).p;
-check('and takes the ring bonus with it', bonused.streak === 0);
+const slowed = fly(fin, fresh(), 5000, {}).p;
+check('and the speed comes back after it, to what it was', Math.abs(fly(fin, fresh(), 12_000, {}).p.v - slowed.v) < 1.5 && Math.abs(fly(fin, fresh(), 12_000, {}).p.v - VORTEX_V0) < 1.5, fly(fin, fresh(), 12_000, {}).p.v);
+const keeps = fly(tunnel([...rings(5).obstacles, ob('fin', 300)]), fresh(), 20_000).p;
+check('ring bonus survives a hit: ten seconds on it is back to the speed the rings earned', keeps.streak === 5 && Math.abs(keeps.v / VORTEX_V0 - 1.25) < 0.04, [keeps.streak, keeps.v / VORTEX_V0]);
 check('a fin elsewhere is not hit', fly(fin, fresh(1.5), 6000).seen.hits === 0);
 
 console.log('\norbit (§2.1)');

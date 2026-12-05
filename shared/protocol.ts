@@ -4195,9 +4195,9 @@ export const VORTEX_MAX_PLAYERS = PLAYERS.vortex[1];
 export const VORTEX_MODES = ['race', 'collapse'] as const;
 export type VortexMode = (typeof VORTEX_MODES)[number];
 export const VORTEX_COUNTDOWN_MS = 3000;
-/** A race's tunnel, in metres; a collapse tunnel is longer than anyone can fly. */
+/** The tunnel, in metres: both modes end in the same finish line (`VORTEX_COLLAPSE_LENGTH` is kept apart so they can differ). */
 export const VORTEX_RACE_LENGTH = 3000;
-export const VORTEX_COLLAPSE_LENGTH = 9000;
+export const VORTEX_COLLAPSE_LENGTH = 3000;
 export const VORTEX_CAP_MS = 120_000;
 export const VORTEX_REPORT_MS = 250;
 /** The referee rebroadcasts the field at most this often. */

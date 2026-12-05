@@ -50,7 +50,7 @@ const normaliseOptions = (raw: unknown): Options => ({ mode: normaliseVortexMode
 
 const MODE_TEXT: Record<VortexMode, { name: { en: string; fr: string }; blurb: { en: string; fr: string } }> = {
   race: { name: { en: 'Race', fr: 'Course' }, blurb: { en: 'First to the core wins', fr: 'Le premier au cœur gagne' } },
-  collapse: { name: { en: 'Collapse', fr: 'Effondrement' }, blurb: { en: 'The tunnel caves in behind you. Last pod flying wins', fr: 'Le tunnel s’effondre derrière vous. Le dernier en vol gagne' } },
+  collapse: { name: { en: 'Collapse', fr: 'Effondrement' }, blurb: { en: 'The tunnel caves in behind you. Beat the wall to the line', fr: 'Le tunnel s’effondre derrière vous. Battez le mur jusqu’à la ligne' } },
 };
 
 const CONTROL_KEY = 'vortex.control';
@@ -122,7 +122,7 @@ function Controls({
       ? text({ en: 'This phone has no tilt sensor: pick Drag.', fr: 'Ce téléphone n’a pas de capteur d’inclinaison : choisissez Glisser.' })
       : asked && !on
         ? text({ en: 'Tilt was turned down: pick Drag, or tap Ready to be asked again.', fr: 'L’inclinaison a été refusée : choisissez Glisser, ou touchez Prêt pour qu’on vous redemande.' })
-        : text({ en: 'Turn the phone gently, sitting or standing still. No need to swing your arms.', fr: 'Tournez le téléphone doucement, assis ou immobile. Inutile de bouger les bras.' });
+        : null;
   return (
     <fieldset class="vortex-options">
       <legend class="vortex-options__legend">{text({ en: 'Your controls', fr: 'Vos commandes' })}</legend>
@@ -134,7 +134,7 @@ function Controls({
         onClick={() => onChange('steer')}
       >
         <b>{text({ en: 'Steer 📱', fr: 'Volant 📱' })}</b>
-        <span>{text({ en: 'Turn your phone: the pod rides the wall that is down', fr: 'Tournez le téléphone : le pod roule sur la paroi du bas' })}</span>
+        <span>{text({ en: 'Tilt the phone to slide the pod along the wall', fr: 'Inclinez le téléphone pour faire glisser le pod sur la paroi' })}</span>
       </button>
       <button
         type="button"
@@ -144,7 +144,7 @@ function Controls({
         onClick={() => onChange('drag')}
       >
         <b>{text({ en: 'Drag 👆', fr: 'Glisser 👆' })}</b>
-        <span>{text({ en: 'Slide a finger left or right to ride round the wall', fr: 'Glissez le doigt à gauche ou à droite pour tourner sur la paroi' })}</span>
+        <span>{text({ en: 'Slide a finger left or right to slide along the wall', fr: 'Glissez le doigt à gauche ou à droite pour glisser sur la paroi' })}</span>
       </button>
       {mouse && (
         <button
@@ -158,8 +158,14 @@ function Controls({
           <span>{text({ en: 'The pod follows your pointer round the tunnel; click to tap', fr: 'Le pod suit le pointeur autour du tunnel ; cliquez pour taper' })}</span>
         </button>
       )}
-      {value === 'steer' && <p class="howto__aside">{steerNote}</p>}
-      <p class="howto__aside">{text({ en: 'In every mode: double tap (or double click) to jump (15 rings), tap (or click) to boost (20 rings).', fr: 'Dans tous les cas : double tap (ou double clic) pour sauter (15 anneaux), tap (ou clic) pour le boost (20 anneaux).' })}</p>
+      {value === 'steer' && steerNote !== null && <p class="howto__aside">{steerNote}</p>}
+      <div class="howto__aside">
+        <p>{text({ en: 'Follow the rings to gain speed and unlock bonuses.', fr: 'Suivez les anneaux pour gagner de la vitesse et débloquer des bonus.' })}</p>
+        <ul class="vortex-options__tips">
+          <li>{text({ en: 'Tap for a speed boost.', fr: 'Tap pour un boost de vitesse.' })}</li>
+          <li>{text({ en: 'Double tap to fly through the safe zone.', fr: 'Double tap pour voler en zone sécurisée.' })}</li>
+        </ul>
+      </div>
     </fieldset>
   );
 }
@@ -334,7 +340,7 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
         lastReport = at;
         clientRef.current?.send({ t: 'vortex-pos', d: { roundId: st.roundId, s: p.s, theta: p.theta, v: caught ? 0 : p.v, flip: p.jump !== null } });
       }
-      if (p.finished && !finished && st.mode === 'race') {
+      if (p.finished && !finished) {
         finished = true;
         clientRef.current?.send({ t: 'vortex-pos', d: { roundId: st.roundId, s: p.s, theta: p.theta, v: p.v, flip: false } });
         clientRef.current?.send({ t: 'vortex-finish', d: { roundId: st.roundId } });
@@ -372,6 +378,7 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
         roll: controlRef.current === 'drag' && !reduced,
         speed: p.v / (2 * VORTEX_V0),
         rush: rushOf(p.v),
+        far: st.mode === 'collapse',
         bursts: liveBursts,
         gone: gone.current,
         reduced,
@@ -508,7 +515,7 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
     return (
       <div class="vortex" style={{ '--game-accent': card.accent } as JSX.CSSProperties}>
         <StatusBar
-          score={{ value: String(Math.round(hud.s)), label: state.mode === 'race' ? `/ ${state.length} m` : 'm' }}
+          score={{ value: String(Math.round(hud.s)), label: `/ ${state.length} m` }}
           status={state.solo ? text(MODE_TEXT[state.mode].name) : text({ en: `${hud.place} of ${hud.total}`, fr: `${hud.place} sur ${hud.total}` })}
           title={card.title}
           concept={card.concept}

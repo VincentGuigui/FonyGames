@@ -111,15 +111,22 @@ where it hung: a flash, a shock ring racing out and a burst of sparks, over 0.55
 (`BURST_MS`), drawn as one more sprite. With reduced motion the ring simply
 disappears.
 
+### 2.2.2 What the lobby says
+
+Under the two steering cards (*Steer*: "Tilt the phone to slide the pod along the
+wall", *Drag*: "Slide a finger left or right to slide along the wall"): "Follow the
+rings to gain speed and unlock bonuses. — Tap for a speed boost. — Double tap to fly
+through the safe zone." (French in the game.)
+
 ### 2.3 Speed
 
 - Normal speed `V0` = 40 m/s, reached in ~2 s; the most the referee will believe
   is `VMAX` = 100 m/s (a boost at 2× with slipstream and catch-up on top).
 - **Rings** — hoops standing on the wall, flown through: each is **+5 % speed,
-  up to +50 %** (ten rings). Hits take the whole bonus away.
+  up to +50 %** (ten rings). A hit never takes it away: it only slows the pod for a moment, and the pod then **gets back to the speed it had**.
 - **Fins / blocks / irises** (wall obstacles): a hit drops speed by 40 %, wobbles
-  the pod for 0.8 s (no steering) and empties the ring bonus; the two bonus counts
-  are kept, they are earned. The pod never stops.
+  the pod for 0.8 s (no steering); the ring bonus and the two bonus counts are
+  kept, they are earned, and the speed climbs back to where it was. The pod never stops.
 - **The speed gauge**, a small bar standing above the pod, is filled in
   proportion to speed, from nothing to twice the normal speed, and coloured along
   its length: **red** when slow, **green** at normal speed (a tick marks it),
@@ -170,7 +177,7 @@ and twists visually, but the curve is cosmetic: gameplay is `s` and `θ` only.
 | Mode | Blurb (one line, shown in the lobby) | Difference from core |
 | --- | --- | --- |
 | `race` | *First to the core wins* | baseline |
-| `collapse` | *The tunnel caves in behind you. Last pod flying wins* | No core: a wall of collapse chases from the mouth, starting at 30 m/s and +1 m/s every 5 s. Caught = out (you watch the rest). Last pod flying wins; at the 120 s cap, furthest wins |
+| `collapse` | *The tunnel caves in behind you. Beat the wall to the line* | Same tunnel and **same finish line** as a race, with a wall of collapse chasing from the mouth, starting at 30 m/s and gaining 0.2 m/s every second. Caught = out (you watch the rest). **The first pod through the line wins, ending the round**; the last pod flying also wins; at the 120 s cap, furthest wins. The camera sits **twice as far back**, so the wall can be seen coming |
 | solo | — | Not a mode: a room of one plays `race` against its own best time, kept on the phone (`localStorage`), never sent |
 
 ## 4. Screens
@@ -290,8 +297,7 @@ accepted limit, as in Asteroid Race.
 
 ## 9. Safety
 
-Steering is a gentle turn of the wrists. Copy in the lobby: *"Turn the phone
-gently, sitting or standing still. No need to swing your arms."* The rolling camera can make some people queasy — the lobby says:
+Steering is a gentle tilt of the wrists, and the lobby says nothing more about it. The rolling camera can make some people queasy — the lobby says:
 *"Feeling dizzy? Switch to Calm view."*
 
 ## 10. Data & privacy

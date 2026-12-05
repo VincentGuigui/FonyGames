@@ -62,6 +62,8 @@ export type Frame = {
   /** Rings just touched, drawn exploding; and every ring touched this round, which stay gone. */
   bursts: Burst[];
   gone: ReadonlySet<string>;
+  /** Collapse: the camera sits twice as far back, to see the wall coming. */
+  far: boolean;
   /** 0..1, how close to top speed: the camera pulls back and shakes as it rises. */
   rush: number;
   reduced: boolean;
@@ -352,7 +354,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
     // Locked to the screen, a pod on a side wall can fall outside a narrow view (a phone held
     // sideways): the camera backs off, in step with how far sideways, until it fits.
     const sideways = (R - 0.55) / (Math.tan(fov / 2) * aspect * 0.8);
-    const back = (roll ? 8 : 8 + Math.max(0, sideways - 8) * Math.max(0, Math.min(1, f.pull))) + 3.5 * rush;
+    const back = ((roll ? 8 : 8 + Math.max(0, sideways - 8) * Math.max(0, Math.min(1, f.pull))) + 3.5 * rush) * (f.far ? 2 : 1);
     const eye0: V3 = roll ? worldAt(me.s - back, th, R * 0.42, me.s, f.seed) : worldAt(me.s - back, 0, 0, me.s, f.seed);
     const shake = 0.07 * rush * rush;
     const t = f.ms / 1000;

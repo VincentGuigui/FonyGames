@@ -169,7 +169,6 @@ export function step(t: Tunnel, p: Pod, input: Input, dt: number, ms: number): {
       events.touched.push(o);
     } else if (ms >= pod.wobbleUntil) {
       pod.v *= HIT_KEEP;
-      pod.streak = 0;
       pod.wobbleUntil = ms + WOBBLE_MS;
       events.hit = true;
     }

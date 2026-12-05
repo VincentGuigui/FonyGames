@@ -53,7 +53,7 @@ check('the gap between two angles is the short way round', Math.abs(angleGap(0.1
 console.log('\nmodes (§3)');
 check('nothing chosen is a race', normaliseVortexMode(undefined) === 'race' && normaliseVortexMode({ mode: 'x' }) === 'race');
 check('collapse is kept', normaliseVortexMode({ mode: 'collapse' }) === 'collapse');
-check('a race is 3 km, a collapse longer than anyone flies', lengthFor('race') === 3000 && lengthFor('collapse') === VORTEX_COLLAPSE_LENGTH);
+check('both modes end in a finish line at 3 km', lengthFor('race') === 3000 && lengthFor('collapse') === VORTEX_COLLAPSE_LENGTH && VORTEX_COLLAPSE_LENGTH === 3000);
 check('the collapse starts behind the start and speeds up', collapseAt(0) < 0 && collapseAt(20_000) - collapseAt(10_000) > collapseAt(10_000) - collapseAt(0));
 check('it cannot outrun a pod at cruise for the first minute', collapseAt(60_000) < 40 * 60);
 

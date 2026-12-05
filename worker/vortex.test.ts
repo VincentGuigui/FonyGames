@@ -129,6 +129,17 @@ async function collapsing(): Promise<void> {
   await tick(h.ctx);
   check('a pod gone quiet stays where it was, and the wall takes it there', h.state().pods[C]?.out === true, h.state().pods[C]);
   check('the last pod flying wins', h.state().phase === 'done' && h.state().winner === A);
+
+  // The collapse has a finish line too: the first pod through it wins.
+  const f = await running([A, B], { mode: 'collapse' });
+  check('a collapse tunnel is as long as a race', f.state().length === VORTEX_RACE_LENGTH);
+  for (let t = 0; t < 52_000; t += 1000) {
+    f.advance(1000);
+    await onPos(f.ctx, A, 1, ((t + 1000) / 52_000) * (VORTEX_RACE_LENGTH - 1), 0, 70, false);
+    await onPos(f.ctx, B, 1, ((t + 1000) / 52_000) * (VORTEX_RACE_LENGTH - 400), 0, 60, false);
+  }
+  await onFinish(f.ctx, A, 1);
+  check('the first through the line wins and ends it', f.state().phase === 'done' && f.state().winner === A && f.state().pods[A]?.finishedMs !== null);
 }
 
 await starting();

@@ -131,6 +131,13 @@
   font-weight: 700;
 }
 
+.vortex-options__tips {
+  display: inline-block;
+  margin: var(--space-1) 0 0;
+  padding-left: 1.2rem;
+  text-align: left;
+}
+
 .vortex-options__pick {
   display: grid;
   gap: 0.15rem;
