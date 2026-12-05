@@ -23,7 +23,7 @@ import { useGameText } from '../../core/i18n/gameText';
 import { colorFor, loadAvatarColors } from '../../core/avatarColor';
 import { downVector } from '../../core/sensors/gravity';
 import { orientationSupport, requestOrientation, type OrientationSupport } from '../../core/sensors/orientation';
-import { boostReady, charged, depthOf, fresh, iconAt, jumpProgress, jumpReady, rushOf, startAngle, step, type Control, type Pod } from './game';
+import { DRAG_GAIN, boostReady, takeDrag, charged, depthOf, fresh, iconAt, jumpProgress, jumpReady, rushOf, startAngle, step, type Control, type Pod } from './game';
 import { BURST_MS, createRenderer, downAngle, rgb, ringKey, type Burst, type IconSpots, type PodView, type Renderer } from './render';
 import './vortex.css';
 
@@ -276,8 +276,10 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
         });
       const leader = Math.max(pod.current.s, ...rivals.map((r) => r.s));
 
+      const turn = ms >= 0 ? takeDrag(dragged.current, dt) : { use: 0, rest: 0 };
+      dragged.current = turn.rest;
       if (ms >= 0) {
-        const r = step(tn, pod.current, { control: controlRef.current, down: down.current, drag: dragged.current, aim: aim.current, jump: jumpAsked.current, boost: boostAsked.current, rivals, leader }, dt, ms);
+        const r = step(tn, pod.current, { control: controlRef.current, down: down.current, drag: turn.use, aim: aim.current, jump: jumpAsked.current, boost: boostAsked.current, rivals, leader }, dt, ms);
         pod.current = r.pod;
         for (const o of r.events.touched) {
           bursts.current.push({ s: o.s, theta: o.theta, at: ms });
@@ -285,7 +287,6 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
         }
         if (r.events.hit && 'vibrate' in navigator) navigator.vibrate?.(60);
       }
-      dragged.current = 0;
       jumpAsked.current = false;
       boostAsked.current = false;
       const p = pod.current;
@@ -399,7 +400,7 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
     const g = gesture.current;
     if (!g) return;
     if (controlRef.current === 'drag') {
-      dragged.current += ((e.clientX - g.x) / el.clientWidth) * Math.PI;
+      dragged.current += ((e.clientX - g.x) / el.clientWidth) * DRAG_GAIN;
       g.x = e.clientX;
       g.y = e.clientY;
     }

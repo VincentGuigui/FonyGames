@@ -47,7 +47,18 @@ export type Input = {
 
 export type Events = { ring: number; touched: Obstacle[]; hit: boolean; jumped: boolean; landed: boolean; boosted: boolean };
 
-export const ORBIT_MAX = (240 * Math.PI) / 180;
+/** Drag: a finger across the whole screen turns the pod this much, and it follows at up to `ORBIT_MAX` a second. */
+export const DRAG_GAIN = 4 * Math.PI;
+export const ORBIT_MAX = (720 * Math.PI) / 180;
+/** Finger movement not yet turned into pod movement is kept, up to this much, so a flick is not lost to the speed limit. */
+export const DRAG_BACKLOG = Math.PI;
+
+/** This frame's share of the finger's pending movement, and what is left for the next. */
+export function takeDrag(pending: number, dt: number): { use: number; rest: number } {
+  const cap = ORBIT_MAX * dt;
+  const use = Math.max(-cap, Math.min(cap, pending));
+  return { use, rest: Math.max(-DRAG_BACKLOG, Math.min(DRAG_BACKLOG, pending - use)) };
+}
 /** Mouse: the fastest the pod chases the pointer round its circle, per second. */
 export const FOLLOW_MAX = (270 * Math.PI) / 180;
 /** Steer: how hard the pod is pulled towards the wall that is down, per second. */

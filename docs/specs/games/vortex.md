@@ -67,7 +67,7 @@ lobby, for their own phone (remembered on it):
   has moved, the pod holds its line; after a jump it comes down at the pointer.
 - **Drag**: the camera rolls with the pod, so it sits at the bottom of the
   screen and the tunnel turns around it; a horizontal drag orbits, at most
-  `ORBIT_MAX` = 240°/s. Calm view (§11) keeps the tunnel still instead.
+  `ORBIT_MAX` = 720°/s. Calm view (§11) keeps the tunnel still instead.
 
 Either way the page asks for **fullscreen and a portrait lock** from the Ready /
 Start tap (`screen` on the card, [device-capabilities.md](../../device-capabilities.md)),
@@ -103,6 +103,9 @@ steer. The target is big, so a thumb need not be exact: within `ICON_HIT_PX` = 6
 of the icon's centre, or 16 % of the screen width if that is more (`iconAt`); the
 nearer icon wins, and an icon whose bonus is not ready ignores touches. With the
 mouse, a click is the tap. A touch elsewhere is not a bonus.
+
+While the ship flies through the safe zone it is drawn with the **middle pose**
+of the sheet (row 2, column 2) instead of the top-middle one.
 
 ### 2.2.2 What the lobby says
 
@@ -208,8 +211,10 @@ Tentacules). Results: placings and finish times.
   `deviceorientation` (`core/sensors/gravity.ts`, the same reading Tilt Race
   steers with), sets the angle the pod eases to. Below 15° off flat the reading
   means nothing and the pod holds its line (Tilt Race's `ROLL_MIN_GRAVITY`).
-- **Drag**: horizontal finger movement maps to `θ` (one screen width ≈ 180°),
-  clamped to `ORBIT_MAX`.
+- **Drag**: horizontal finger movement maps to `θ` — **one screen width is two
+  full turns** (`DRAG_GAIN` = 720°), so a short flick is a big move — clamped to
+  `ORBIT_MAX`; movement the limit holds back is kept (up to half a turn) and fed
+  to the pod over the next frames, so a flick is never lost.
 - **Mouse**: the pointer's angle round the centre of the view, no click needed.
 - **Jump / Boost**: a tap — or click — on the icon showing beside the ship, in every mode (§2.2).
 

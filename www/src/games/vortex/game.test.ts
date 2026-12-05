@@ -1,6 +1,6 @@
 import { VORTEX_V0, VORTEX_VMAX } from '../../../../shared/protocol';
 import { wrapAngle, type Obstacle, type Tunnel } from '../../../../shared/vortex';
-import { BOOST_MS, CHARGE_RINGS, FOLLOW_MAX, JUMP_MS, ORBIT_MAX, RING_BONUS, boostReady, depthOf, fresh, iconAt, jumpReady, rushOf, startAngle, step, type Input, type Pod } from './game';
+import { BOOST_MS, CHARGE_RINGS, DRAG_BACKLOG, DRAG_GAIN, FOLLOW_MAX, JUMP_MS, ORBIT_MAX, RING_BONUS, boostReady, depthOf, fresh, iconAt, jumpReady, takeDrag, rushOf, startAngle, step, type Input, type Pod } from './game';
 
 /** One phone's pod. Module: vortex/game.ts · spec §2 */
 
@@ -75,7 +75,17 @@ check('a fin elsewhere is not hit', fly(fin, fresh(1.5), 6000).seen.hits === 0);
 
 console.log('\norbit (§2.1)');
 const dragged = fly(empty, fresh(), 1000, { drag: 1 });
-check('drag orbits, no faster than its limit', Math.abs(wrapAngle(dragged.p.theta - ORBIT_MAX)) < 0.1, dragged.p.theta);
+check('drag orbits, no faster than its limit', Math.abs(wrapAngle(dragged.p.theta - ORBIT_MAX)) < ORBIT_MAX / 60, dragged.p.theta);
+// A flick of a third of the screen, in a tenth of a second: the backlog feeds the pod over the next frames.
+let pending = 0.3 * DRAG_GAIN;
+let flickPod: Pod = fresh();
+for (let i = 0; i < 24; i++) {
+  const t = takeDrag(pending, 1 / 60);
+  pending = t.rest;
+  flickPod = step(empty, flickPod, input({ drag: t.use }), 1 / 60, (i + 1) * (1000 / 60)).pod;
+}
+check('drag is sensitive: a flick of a third of the screen turns the pod over a quarter turn within half a second', Math.abs(wrapAngle(flickPod.theta)) > Math.PI / 2, flickPod.theta);
+check('and what the speed limit holds back is kept for the next frames, not lost', takeDrag(3, 1 / 60).rest > 0 && takeDrag(100, 1 / 60).rest <= DRAG_BACKLOG);
 const steered = fly(empty, fresh(), 1000, { control: 'steer', down: 1.2 });
 check('steer: the pod slides round to the wall that is down', Math.abs(steered.p.theta - 1.2) < 0.02, steered.p.theta);
 check('steer, phone flat: it holds its line', Math.abs(fly(empty, fresh(0.4), 1000, { control: 'steer', down: null }).p.theta - 0.4) < 1e-9);

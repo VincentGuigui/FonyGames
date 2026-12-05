@@ -12,8 +12,9 @@ import { bend, irisSpan, twistAt, type Obstacle, type Tunnel } from '../../../..
  * metres, the pod's own `s` is z = 0 and the tunnel runs towards −z.
  */
 
-/** The pod is the asteroid game's ship: the top-middle pose of its 5×5 sheet (row 0, column 2). */
+/** The pod is the asteroid game's ship, from its 5×5 sheet: the top-middle pose (row 0, column 2), and the middle one (row 2, column 2) while it flies through the safe zone. */
 const POD_CELL = { col: 2, row: 0, of: 5 };
+const POD_CELL_SAFE = { col: 2, row: 2, of: 5 };
 
 export const R = 4;
 const SPACING = 5;
@@ -184,7 +185,10 @@ void main() {
     // A bonus icon, from its cell of the icon strip.
     vec2 uv = vec2((uParam.y + p.x * 0.5 + 0.5) / 2.0, 0.5 - p.y * 0.5);
     vec4 t = texture(uIcons, uv);
-    c = vec4(t.rgb, smoothstep(0.04, 0.4, max(t.r, max(t.g, t.b))) * c.a);
+    // The badge is solid; the glow round it is as bright as it is opaque, and everything fades before the quad's edge, so nothing is cut off.
+    float badge = 1.0 - smoothstep(0.8, 0.86, r);
+    float glow = smoothstep(0.04, 0.4, max(t.r, max(t.g, t.b)));
+    c = vec4(t.rgb, max(badge, glow) * (1.0 - smoothstep(0.86, 1.0, r)) * c.a);
   } else if (uKind == 7) {
     // A ring blowing apart: a shock ring racing out, and sparks flying from where it was.
     float k = uParam.x;
@@ -489,7 +493,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
       const wob = p.wobble && !f.reduced ? Math.sin(f.ms / 40) * 0.25 : 0;
       const tu = norm(add(tangent, scale(inward, wob)));
       // Rivals take their avatar's colour over the ship's own; mine keeps the ship as drawn.
-      quads.push({ depth: d - (p === me ? 0.01 : 0), kind: 'pod', centre: at, u: scale(tu, 0.95), v: scale(inward, 0.95), color: [...p.tint, p === me ? 1 : 0.92], param: [p === me ? 0 : 0.45, POD_CELL.col, POD_CELL.row, 1 / POD_CELL.of] });
+      quads.push({ depth: d - (p === me ? 0.01 : 0), kind: 'pod', centre: at, u: scale(tu, 0.95), v: scale(inward, 0.95), color: [...p.tint, p === me ? 1 : 0.92], param: [p === me ? 0 : 0.45, (p.depth > 0 ? POD_CELL_SAFE : POD_CELL).col, (p.depth > 0 ? POD_CELL_SAFE : POD_CELL).row, 1 / POD_CELL.of] });
       if (p === me && f.ready) {
         // Charged: the boost on one side of the ship, the safe-zone jump on the other.
         const size = 0.62 * (f.reduced ? 1 : 1 + 0.08 * Math.sin(f.ms / 160));
@@ -508,6 +512,9 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
     }
     quads.sort((a, b) => b.depth - a.depth);
     for (const q of quads) {
+      // The bonus icons are buttons: they stand in front of everything, and no part of the tunnel wall may cut them off.
+      if (q.kind === 'icon') gl.disable(gl.DEPTH_TEST);
+      else gl.enable(gl.DEPTH_TEST);
       gl.uniform3fv(uCentre, q.centre);
       gl.uniform3fv(uU, q.u);
       gl.uniform3fv(uV, q.v);
