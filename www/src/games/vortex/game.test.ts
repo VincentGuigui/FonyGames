@@ -1,6 +1,6 @@
 import { VORTEX_V0, VORTEX_VMAX } from '../../../../shared/protocol';
 import { wrapAngle, type Obstacle, type Tunnel } from '../../../../shared/vortex';
-import { BOOST_MS, BOOST_RINGS, FOLLOW_MAX, JUMP_MS, JUMP_RINGS, ORBIT_MAX, RING_BONUS, boostReady, depthOf, fresh, jumpReady, rushOf, startAngle, step, type Input, type Pod } from './game';
+import { BOOST_MS, CHARGE_RINGS, FOLLOW_MAX, JUMP_MS, ORBIT_MAX, RING_BONUS, boostReady, depthOf, fresh, jumpReady, rushOf, startAngle, step, type Input, type Pod } from './game';
 import { DOUBLE_TAP_MS, noTaps, onTap, onWait } from './taps';
 
 /** One phone's pod. Module: vortex/game.ts · spec §2 */
@@ -92,41 +92,42 @@ check('and gets there', Math.abs(caught.p.theta - 2) < 1e-6);
 const back = fly(empty, fresh(3), 2000, { control: 'mouse', aim: -3 });
 check('the short way round, across the top', Math.abs(Math.abs(wrapAngle(back.p.theta - -3)) ) < 1e-6 && back.p.theta !== 3);
 check('before the pointer has moved, it holds its line', Math.abs(fly(empty, fresh(0.4), 500, { control: 'mouse', aim: null }).p.theta - 0.4) < 1e-9);
-const mouseHop = fly(empty, { ...fresh(0.3), jumpCharge: JUMP_RINGS }, JUMP_MS + 200, (at) => ({ control: 'mouse', aim: 1.0, jump: at < 20 }));
+const mouseHop = fly(empty, { ...fresh(0.3), charge: CHARGE_RINGS }, JUMP_MS + 200, (at) => ({ control: 'mouse', aim: 1.0, jump: at < 20 }));
 check('after a jump it comes down where the pointer is', Math.abs(mouseHop.p.theta - 1.0) < 1e-6, mouseHop.p.theta);
 
 console.log('\nthe two bonuses (§2.2)');
 const full = (over: Partial<Pod>): Pod => ({ ...fresh(0.3), ...over });
-check(`not ready before ${JUMP_RINGS} rings for the jump, nor ${BOOST_RINGS} for the boost`, !jumpReady(full({ jumpCharge: JUMP_RINGS - 1 })) && !boostReady(full({ boostCharge: BOOST_RINGS - 1 }), 0));
-check('ready once the rings are in', jumpReady(full({ jumpCharge: JUMP_RINGS })) && boostReady(full({ boostCharge: BOOST_RINGS }), 0));
-const early = fly(empty, full({ jumpCharge: JUMP_RINGS - 1, boostCharge: BOOST_RINGS - 1 }), 500, { jump: true, boost: true });
+check(`not ready before ${CHARGE_RINGS} rings`, !jumpReady(full({ charge: CHARGE_RINGS - 1 })) && !boostReady(full({ charge: CHARGE_RINGS - 1 }), 0));
+check('both ready once the rings are in', jumpReady(full({ charge: CHARGE_RINGS })) && boostReady(full({ charge: CHARGE_RINGS }), 0));
+const early = fly(empty, full({ charge: CHARGE_RINGS - 1 }), 500, { jump: true, boost: true });
 check('asked for too early, nothing happens', early.seen.jumped === 0 && early.seen.boosted === 0);
-const charged = fly(rings(JUMP_RINGS + 5, 12), fresh(), 12_000).p;
-check(`${JUMP_RINGS} rings charge the jump; ${BOOST_RINGS} the boost`, charged.jumpCharge === JUMP_RINGS && charged.boostCharge === Math.min(BOOST_RINGS, JUMP_RINGS + 5));
-
-const jumped = fly(empty, full({ jumpCharge: JUMP_RINGS }), JUMP_MS + 200, (at) => ({ jump: at < 20 }));
-check('a jump spends its charge and lands after 3 s', jumped.seen.jumped === 1 && jumped.p.jumpCharge === 0 && jumped.seen.landed === 1 && jumped.p.jump === null, jumped.p);
+const filled = fly(rings(CHARGE_RINGS + 5, 12), fresh(), 12_000).p;
+check(`${CHARGE_RINGS} rings charge both, and no more`, filled.charge === CHARGE_RINGS);
+const spentBoth = fly(empty, full({ charge: CHARGE_RINGS }), 400, (at) => ({ boost: at < 20, jump: at > 200 && at < 240 }));
+check('spending one empties both: a boost leaves no jump', spentBoth.seen.boosted === 1 && spentBoth.seen.jumped === 0 && spentBoth.p.charge === 0);
+const jumped = fly(empty, full({ charge: CHARGE_RINGS }), JUMP_MS + 200, (at) => ({ jump: at < 20 }));
+check('a jump spends its charge and lands after 3 s', jumped.seen.jumped === 1 && jumped.p.charge === 0 && jumped.seen.landed === 1 && jumped.p.jump === null, jumped.p);
 check('with nothing to turn it, it lands where it left', Math.abs(jumped.p.theta - 0.3) < 1e-9, jumped.p.theta);
-const turning = fly(empty, full({ jumpCharge: JUMP_RINGS }), JUMP_MS / 2, (at) => ({ control: 'steer', down: 1.0, jump: at < 20 }));
+const turning = fly(empty, full({ charge: CHARGE_RINGS }), JUMP_MS / 2, (at) => ({ control: 'steer', down: 1.0, jump: at < 20 }));
 check('in the eye it keeps turning with the controls, so the ship still rotates', turning.p.jump !== null && Math.abs(turning.p.theta - 1.0) < 0.05, turning.p.theta);
-const dragTurn = fly(empty, full({ jumpCharge: JUMP_RINGS }), 1000, (at) => ({ jump: at < 20, drag: at > 100 ? 0.02 : 0 }));
+const dragTurn = fly(empty, full({ charge: CHARGE_RINGS }), 1000, (at) => ({ jump: at < 20, drag: at > 100 ? 0.02 : 0 }));
 check('and in Drag too', dragTurn.p.jump !== null && Math.abs(wrapAngle(dragTurn.p.theta - 0.3)) > 0.2, dragTurn.p.theta);
-check('and with the mouse', Math.abs(fly(empty, full({ jumpCharge: JUMP_RINGS }), JUMP_MS / 2, (at) => ({ control: 'mouse', aim: 2, jump: at < 20 })).p.theta - 2) < 1e-6);
-const hop = fly(empty, full({ jumpCharge: JUMP_RINGS }), JUMP_MS + 200, (at) => ({ control: 'steer', down: 1.0, jump: at < 20 }));
+check('and with the mouse', Math.abs(fly(empty, full({ charge: CHARGE_RINGS }), JUMP_MS / 2, (at) => ({ control: 'mouse', aim: 2, jump: at < 20 })).p.theta - 2) < 1e-6);
+const hop = fly(empty, full({ charge: CHARGE_RINGS }), JUMP_MS + 200, (at) => ({ control: 'steer', down: 1.0, jump: at < 20 }));
 check('steer: it comes down on the wall that is down', Math.abs(hop.p.theta - 1.0) < 0.05, hop.p.theta);
 const block = tunnel([ob('block', 40, 0, Math.PI / 2), ob('block', 90, 0.2, Math.PI / 2)]);
-const over = fly(block, { ...full({ jumpCharge: JUMP_RINGS }), theta: 0, s: 20, v: 40 }, 3000, (at) => ({ jump: at < 20 }));
+const over = fly(block, { ...full({ charge: CHARGE_RINGS }), theta: 0, s: 20, v: 40 }, 3000, (at) => ({ jump: at < 20 }));
 check('in the eye, the walls are cleared', over.seen.hits === 0);
 check('on the wall, they are hit', fly(block, { ...fresh(), s: 20, v: 40 }, 3000).seen.hits >= 1);
-const ringsInAir = fly(rings(6, 20), full({ jumpCharge: JUMP_RINGS, s: 50 }), 2500, (at) => ({ jump: at < 20 }));
+const ringsInAir = fly(rings(6, 20), full({ charge: CHARGE_RINGS, s: 50 }), 2500, (at) => ({ jump: at < 20 }));
 check('rings are not touched in the air', ringsInAir.seen.ring === 0);
 check('depth: out to the eye, a long hold, and back', depthOf(0) === 0 && depthOf(0.5) === 1 && depthOf(1) === 0 && depthOf(0.075) === 0.5);
 
-const boosted = fly(empty, full({ boostCharge: BOOST_RINGS }), BOOST_MS - 300, (at) => ({ boost: at < 20 }));
-check('a boost spends its charge and doubles the speed', boosted.seen.boosted === 1 && boosted.p.boostCharge === 0 && boosted.p.v > VORTEX_V0 * 1.85 && boosted.p.v <= VORTEX_V0 * 2.05, boosted.p.v);
-const spent = fly(empty, full({ boostCharge: BOOST_RINGS }), BOOST_MS + 3500, (at) => ({ boost: at < 20 }));
+const boosted = fly(empty, full({ charge: CHARGE_RINGS }), BOOST_MS - 300, (at) => ({ boost: at < 20 }));
+check('a boost spends its charge and doubles the speed', boosted.seen.boosted === 1 && boosted.p.charge === 0 && boosted.p.v > VORTEX_V0 * 1.85 && boosted.p.v <= VORTEX_V0 * 2.05, boosted.p.v);
+const spent = fly(empty, full({ charge: CHARGE_RINGS }), BOOST_MS + 3500, (at) => ({ boost: at < 20 }));
 check('after 3 s it is over, and the pod is back to normal', Math.abs(spent.p.v - VORTEX_V0) < 1.5, spent.p.v);
-check('a boost cannot be re-fired while it runs', fly(empty, full({ boostCharge: BOOST_RINGS }), 500, () => ({ boost: true })).seen.boosted === 1);
+check('a boost cannot be re-fired while it runs', fly(empty, full({ charge: CHARGE_RINGS }), 500, () => ({ boost: true })).seen.boosted === 1);
 
 console.log('\ntaps: double is the jump, single is the boost');
 let st = noTaps;
@@ -150,13 +151,13 @@ console.log('\nthe rush: pull-back and shake near top speed');
 check('none up to 1.5× normal speed', rushOf(0) === 0 && rushOf(VORTEX_V0) === 0 && rushOf(VORTEX_V0 * 1.5) === 0);
 check('full at 2×, and no more beyond it', rushOf(VORTEX_V0 * 2) === 1 && rushOf(VORTEX_V0 * 3) === 1);
 check('rising in between', Math.abs(rushOf(VORTEX_V0 * 1.75) - 0.5) < 1e-9);
-check('a boost brings it on, the ring bonus alone does not', fly(empty, { ...fresh(), boostCharge: BOOST_RINGS }, 2500, (at) => ({ boost: at < 20 })).p.v / VORTEX_V0 > 1.9 && rushOf(many.v) === 0);
+check('a boost brings it on, the ring bonus alone does not', fly(empty, { ...fresh(), charge: CHARGE_RINGS }, 2500, (at) => ({ boost: at < 20 })).p.v / VORTEX_V0 > 1.9 && rushOf(many.v) === 0);
 
 console.log('\nthe core');
 const short = tunnel([], [], 100);
 const home = fly(short, fresh(), 6000).p;
 check('through the core, it is finished and stays there', home.finished && home.s === 100);
-check('never faster than top speed', fly(rings(30, 12), { ...fresh(), boostCharge: BOOST_RINGS }, 12_000, () => ({ leader: 2000, boost: true })).p.v <= VORTEX_VMAX);
+check('never faster than top speed', fly(rings(30, 12), { ...fresh(), charge: CHARGE_RINGS }, 12_000, () => ({ leader: 2000, boost: true })).p.v <= VORTEX_VMAX);
 check('pods start spread round the wall', new Set([0, 1, 2, 3].map((i) => startAngle(i, 4).toFixed(2))).size === 4 && startAngle(0, 1) === 0);
 
 if (failures > 0) throw new Error(`${failures} of ${checks} check(s) failed`);

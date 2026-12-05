@@ -16,9 +16,8 @@ export type Pod = {
   v: number;
   /** Rings touched since the last hit, counting towards the speed bonus (capped by `BONUS_RINGS`). */
   streak: number;
-  /** Rings touched towards each bonus; a bonus is ready when its count is full, and spending it empties it. */
-  jumpCharge: number;
-  boostCharge: number;
+  /** Rings touched towards the bonuses: both are ready once it is full, and spending either empties it. */
+  charge: number;
   /** Until when (ms since the start) a boost lasts. */
   boostUntil: number;
   /** No steering until then: the wobble after a hit. */
@@ -57,8 +56,8 @@ export const STEER_GRIP = 7;
 export const JUMP_MS = 3000;
 /** How much of it is spent getting to the centre and getting back to the wall. */
 export const JUMP_EASE = 0.15;
-export const JUMP_RINGS = 15;
-export const BOOST_RINGS = 20;
+/** Rings that charge the two bonuses — they share one charge (§2.2). */
+export const CHARGE_RINGS = 10;
 export const BOOST_MS = 3000;
 export const BOOST_MULT = 2;
 /** Each ring touched is +5 % speed, up to +50 %. */
@@ -75,7 +74,7 @@ export const PULL_FULL_GAP = 200;
 const ACCEL = 1.5;
 
 export function fresh(theta = 0): Pod {
-  return { s: 0, theta, v: 0, streak: 0, jumpCharge: 0, boostCharge: 0, boostUntil: 0, wobbleUntil: 0, jump: null, finished: false };
+  return { s: 0, theta, v: 0, streak: 0, charge: 0, boostUntil: 0, wobbleUntil: 0, jump: null, finished: false };
 }
 
 /** Spread round the wall at the start, by place in the room. */
@@ -83,8 +82,9 @@ export function startAngle(index: number, count: number): number {
   return count <= 1 ? 0 : wrapAngle((index / count) * TAU);
 }
 
-export const jumpReady = (p: Pod): boolean => p.jumpCharge >= JUMP_RINGS && !p.jump;
-export const boostReady = (p: Pod, ms: number): boolean => p.boostCharge >= BOOST_RINGS && ms >= p.boostUntil;
+export const charged = (p: Pod): boolean => p.charge >= CHARGE_RINGS;
+export const jumpReady = (p: Pod): boolean => charged(p) && !p.jump;
+export const boostReady = (p: Pod, ms: number): boolean => charged(p) && ms >= p.boostUntil;
 
 /** How far through a jump the pod is, 0..1, or null on the wall. */
 export function jumpProgress(p: Pod, ms: number): number | null {
@@ -127,12 +127,12 @@ export function step(t: Tunnel, p: Pod, input: Input, dt: number, ms: number): {
 
   if (input.jump && jumpReady(pod)) {
     pod.jump = { at: ms };
-    pod.jumpCharge = 0;
+    pod.charge = 0;
     events.jumped = true;
   }
   if (input.boost && boostReady(pod, ms)) {
     pod.boostUntil = ms + BOOST_MS;
-    pod.boostCharge = 0;
+    pod.charge = 0;
     events.boosted = true;
   }
 
@@ -163,8 +163,7 @@ export function step(t: Tunnel, p: Pod, input: Input, dt: number, ms: number): {
     if (pod.jump || !hits(o, pod.theta, ms)) continue;
     if (o.kind === 'ring') {
       pod.streak++;
-      pod.jumpCharge = Math.min(JUMP_RINGS, pod.jumpCharge + 1);
-      pod.boostCharge = Math.min(BOOST_RINGS, pod.boostCharge + 1);
+      pod.charge = Math.min(CHARGE_RINGS, pod.charge + 1);
       events.ring++;
       events.touched.push(o);
     } else if (ms >= pod.wobbleUntil) {

@@ -4,28 +4,24 @@ import {
   VORTEX_CLAIM_SLACK_M,
   VORTEX_CLAIM_SPEED,
   VORTEX_COUNTDOWN_MS,
+  VORTEX_LENGTH,
   VORTEX_MAX_PLAYERS,
   VORTEX_MIN_PLAYERS,
-  collapseAt,
   type PlayerId,
   type ServerMessage,
-  type VortexMode,
   type VortexPod,
   type VortexState,
 } from '../shared/protocol';
 import { enoughToStart } from '../shared/players';
-import { lengthFor, normaliseVortexMode, wrapAngle } from '../shared/vortex';
+import { wrapAngle } from '../shared/vortex';
 
 /**
  * Vortex's referee. Spec: docs/specs/games/vortex.md §6, §8
  *
  * Every phone flies its own pod and says where it is; this bounds each claim
  * (nobody covers more than top speed with every bonus allows), owns the clock
- * and the collapse, and decides the placings and the winner.
+ * and decides the placings and the winner.
  */
-
-/** Silent this long, a pod is taken to be where it last said. */
-export const QUIET_MS = 2000;
 
 export type Vortex = VortexState & {
   /** When each pod's last report arrived. */
@@ -43,11 +39,10 @@ export type Ctx = {
   random(): number;
 };
 
-/** The collapse is checked every second while it runs; otherwise the next phase change. */
-export function nextDeadline(s: Vortex, now = 0): number {
+/** The next phase change: the lights, then the cap. */
+export function nextDeadline(s: Vortex): number {
   if (s.phase === 'done') return Infinity;
-  if (s.phase === 'countdown') return s.startsAt;
-  return s.mode === 'collapse' ? Math.min(s.endsAt, Math.max(now, s.startsAt) + 1000) : s.endsAt;
+  return s.phase === 'countdown' ? s.startsAt : s.endsAt;
 }
 
 export function toState(s: Vortex): VortexState {
@@ -55,7 +50,6 @@ export function toState(s: Vortex): VortexState {
     roundId: s.roundId,
     phase: s.phase,
     seed: s.seed,
-    mode: s.mode,
     length: s.length,
     startsAt: s.startsAt,
     endsAt: s.endsAt,
@@ -71,22 +65,20 @@ function broadcast(ctx: Ctx, s: Vortex): void {
   ctx.broadcast({ t: 'vortex', s: ctx.nextSeq(), d: toState(s) });
 }
 
-export async function startVortex(ctx: Ctx, roundId: number, connected: PlayerId[], rawOptions: unknown, solo = false): Promise<boolean> {
+export async function startVortex(ctx: Ctx, roundId: number, connected: PlayerId[], solo = false): Promise<boolean> {
   if (!enoughToStart(connected.length, [VORTEX_MIN_PLAYERS, VORTEX_MAX_PLAYERS], solo)) return false;
-  const mode: VortexMode = normaliseVortexMode(rawOptions);
   const now = ctx.now();
   const pods: Record<PlayerId, VortexPod> = {};
   const reportedAt: Record<PlayerId, number> = {};
   connected.forEach((id, i) => {
-    pods[id] = { s: 0, theta: connected.length <= 1 ? 0 : wrapAngle((i / connected.length) * Math.PI * 2), v: 0, flip: false, finishedMs: null, out: false, left: false };
+    pods[id] = { s: 0, theta: connected.length <= 1 ? 0 : wrapAngle((i / connected.length) * Math.PI * 2), v: 0, flip: false, finishedMs: null, left: false };
     reportedAt[id] = now + VORTEX_COUNTDOWN_MS;
   });
   const s: Vortex = {
     roundId,
     phase: 'countdown',
     seed: Math.floor(ctx.random() * 0xffffffff) >>> 0,
-    mode,
-    length: lengthFor(mode),
+    length: VORTEX_LENGTH,
     startsAt: now + VORTEX_COUNTDOWN_MS,
     endsAt: now + VORTEX_COUNTDOWN_MS + VORTEX_CAP_MS,
     pods,
@@ -98,7 +90,7 @@ export async function startVortex(ctx: Ctx, roundId: number, connected: PlayerId
   };
   await ctx.save(s);
   broadcast(ctx, s);
-  await ctx.setAlarm(nextDeadline(s, now));
+  await ctx.setAlarm(nextDeadline(s));
   return true;
 }
 
@@ -108,14 +100,14 @@ export function reach(from: number, sinceMs: number): number {
 }
 
 function racing(s: Vortex): [PlayerId, VortexPod][] {
-  return Object.entries(s.pods).filter(([, p]) => p.finishedMs === null && !p.out && !p.left);
+  return Object.entries(s.pods).filter(([, p]) => p.finishedMs === null && !p.left);
 }
 
 export async function onPos(ctx: Ctx, playerId: PlayerId, roundId: number, rawS: unknown, rawTheta: unknown, rawV: unknown, rawFlip: unknown): Promise<void> {
   const s = await ctx.load();
   if (!s || s.roundId !== roundId || s.phase !== 'running') return;
   const pod = s.pods[playerId];
-  if (!pod || pod.finishedMs !== null || pod.out || pod.left) return;
+  if (!pod || pod.finishedMs !== null || pod.left) return;
   if (typeof rawS !== 'number' || !Number.isFinite(rawS)) return;
   const now = ctx.now();
   const since = now - Math.max(s.startsAt, s.reportedAt[playerId] ?? s.startsAt);
@@ -126,10 +118,6 @@ export async function onPos(ctx: Ctx, playerId: PlayerId, roundId: number, rawS:
   if (typeof rawV === 'number' && Number.isFinite(rawV)) pod.v = Math.max(0, Math.min(VORTEX_CLAIM_SPEED, rawV));
   pod.flip = rawFlip === true;
   s.reportedAt[playerId] = now;
-  if (s.mode === 'collapse' && pod.s < collapseAt(now - s.startsAt - 500)) {
-    await knockOut(ctx, s, playerId);
-    return;
-  }
   if (now - s.lastBroadcastAt >= VORTEX_BROADCAST_MS) broadcast(ctx, s);
   await ctx.save(s);
 }
@@ -145,22 +133,7 @@ export async function onFinish(ctx: Ctx, playerId: PlayerId, roundId: number): P
   pod.finishedMs = now - s.startsAt;
   s.order.push(playerId);
   if (s.winner === null && !s.solo) s.winner = playerId;
-  // A collapse ends on the first pod through the line; a race when everyone is home.
-  if (s.mode === 'collapse' || racing(s).length === 0) {
-    await finish(ctx, s);
-    return;
-  }
-  broadcast(ctx, s);
-  await ctx.save(s);
-}
-
-async function knockOut(ctx: Ctx, s: Vortex, playerId: PlayerId): Promise<void> {
-  const pod = s.pods[playerId];
-  if (!pod || pod.out) return;
-  pod.out = true;
-  const alive = racing(s);
-  if (alive.length === 0 || (!s.solo && alive.length === 1)) {
-    if (!s.solo && alive.length === 1) s.winner = (alive[0] as [PlayerId, VortexPod])[0];
+  if (racing(s).length === 0) {
     await finish(ctx, s);
     return;
   }
@@ -177,26 +150,12 @@ export async function tick(ctx: Ctx): Promise<boolean> {
     s.phase = 'running';
     broadcast(ctx, s);
     await ctx.save(s);
-    await ctx.setAlarm(nextDeadline(s, now));
+    await ctx.setAlarm(nextDeadline(s));
     return false;
   }
-  if (now >= s.endsAt) {
-    await finish(ctx, s);
-    return true;
-  }
-  if (s.mode === 'collapse') {
-    // A pod that has gone quiet is not flying: it stays where it last said, and the wall takes it there.
-    const wall = collapseAt(now - s.startsAt - 500);
-    for (const [id, pod] of racing(s)) {
-      if (now - (s.reportedAt[id] ?? s.startsAt) > QUIET_MS && pod.s < wall) {
-        await knockOut(ctx, s, id);
-        if ((s.phase as VortexState['phase']) === 'done') return true;
-      }
-    }
-    await ctx.save(s);
-    await ctx.setAlarm(nextDeadline(s, now));
-  }
-  return false;
+  if (now < s.endsAt) return false;
+  await finish(ctx, s);
+  return true;
 }
 
 export async function onPlayerGone(ctx: Ctx, playerId: PlayerId): Promise<void> {
@@ -206,8 +165,7 @@ export async function onPlayerGone(ctx: Ctx, playerId: PlayerId): Promise<void> 
   if (!pod || pod.left) return;
   pod.left = true;
   const alive = racing(s);
-  if (s.phase === 'running' && (alive.length === 0 || (s.mode === 'collapse' && !s.solo && alive.length === 1))) {
-    if (s.mode === 'collapse' && alive.length === 1) s.winner = (alive[0] as [PlayerId, VortexPod])[0];
+  if (s.phase === 'running' && alive.length === 0) {
     await finish(ctx, s);
     return;
   }

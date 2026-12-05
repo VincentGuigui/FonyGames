@@ -20,8 +20,11 @@ const SEGMENTS = 48;
 const BEHIND = 12;
 const AHEAD = RINGS * SPACING - BEHIND - SPACING;
 
-export type Sprite = 'ring' | 'fin' | 'wall' | 'pod' | 'core' | 'gauge' | 'burst';
-const KIND: Record<Sprite, number> = { ring: 0, fin: 1, wall: 2, pod: 4, core: 5, gauge: 6, burst: 7 };
+export type Sprite = 'ring' | 'fin' | 'wall' | 'pod' | 'core' | 'gauge' | 'burst' | 'icon';
+const KIND: Record<Sprite, number> = { ring: 0, fin: 1, wall: 2, pod: 4, core: 5, gauge: 6, burst: 7, icon: 8 };
+
+/** The two bonus icons, drawn once into a texture: boost, then the jump to the safe zone. */
+const ICONS = ['⚡', '🛡️'];
 
 /** How long a touched ring takes to blow apart, ms. */
 export const BURST_MS = 550;
@@ -62,8 +65,8 @@ export type Frame = {
   /** Rings just touched, drawn exploding; and every ring touched this round, which stay gone. */
   bursts: Burst[];
   gone: ReadonlySet<string>;
-  /** Collapse: the camera sits twice as far back, to see the wall coming. */
-  far: boolean;
+  /** The bonuses are charged: an icon for each shows either side of the ship. */
+  ready: boolean;
   /** 0..1, how close to top speed: the camera pulls back and shakes as it rises. */
   rush: number;
   reduced: boolean;
@@ -139,6 +142,7 @@ uniform vec4 uColor;
 uniform vec4 uParam;
 uniform float uFog;
 uniform sampler2D uTex;
+uniform sampler2D uIcons;
 out vec4 outColor;
 float gap(float a, float b) { return abs(mod(a - b + 3.14159265, 6.2831853) - 3.14159265); }
 void main() {
@@ -170,6 +174,11 @@ void main() {
     c = vec4(tinted, t.a * c.a);
   } else if (uKind == 5) {
     c.a *= pow(clamp(1.0 - r, 0.0, 1.0), 1.5);
+  } else if (uKind == 8) {
+    // A bonus icon, from its cell of the icon strip.
+    vec2 uv = vec2((uParam.y + p.x * 0.5 + 0.5) / 2.0, 0.5 - p.y * 0.5);
+    vec4 t = texture(uIcons, uv);
+    c = vec4(t.rgb, t.a * c.a);
   } else if (uKind == 7) {
     // A ring blowing apart: a shock ring racing out, and sparks flying from where it was.
     float k = uParam.x;
@@ -268,6 +277,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
   let indexCount = 0;
   let lost = false;
   let podTex: WebGLTexture | null = null;
+  let iconTex: WebGLTexture | null = null;
   let podUploaded = false;
   const podImage = new Image();
   podImage.src = shipSheet;
@@ -309,6 +319,27 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
   };
   build();
 
+  /** The icon strip: drawn with the system's emoji font into a canvas, uploaded once per context. */
+  const uploadIcons = (): void => {
+    if (iconTex) return;
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 128;
+    const x = c.getContext('2d');
+    if (!x) return;
+    x.font = '96px system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    ICONS.forEach((icon, i) => x.fillText(icon, 64 + i * 128, 70));
+    iconTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, iconTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  };
+
   /** The ship's sheet goes up as a texture once it has decoded, and again if the context is rebuilt. */
   const uploadPod = (): void => {
     if (podUploaded || !podImage.complete || podImage.naturalWidth === 0) return;
@@ -328,6 +359,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
   };
   const onRestored = (): void => {
     podUploaded = false;
+    iconTex = null;
     build();
     lost = false;
   };
@@ -354,7 +386,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
     // Locked to the screen, a pod on a side wall can fall outside a narrow view (a phone held
     // sideways): the camera backs off, in step with how far sideways, until it fits.
     const sideways = (R - 0.55) / (Math.tan(fov / 2) * aspect * 0.8);
-    const back = ((roll ? 8 : 8 + Math.max(0, sideways - 8) * Math.max(0, Math.min(1, f.pull))) + 3.5 * rush) * (f.far ? 2 : 1);
+    const back = (roll ? 8 : 8 + Math.max(0, sideways - 8) * Math.max(0, Math.min(1, f.pull))) + 3.5 * rush;
     const eye0: V3 = roll ? worldAt(me.s - back, th, R * 0.42, me.s, f.seed) : worldAt(me.s - back, 0, 0, me.s, f.seed);
     const shake = 0.07 * rush * rush;
     const t = f.ms / 1000;
@@ -387,7 +419,11 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
 
     // Everything else, far to near, blended, tested against the tube but not written.
     uploadPod();
+    uploadIcons();
     gl.useProgram(sprite);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, iconTex);
+    gl.uniform1i(gl.getUniformLocation(sprite, 'uIcons'), 1);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, podTex);
     gl.uniform1i(gl.getUniformLocation(sprite, 'uTex'), 0);
@@ -435,6 +471,14 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
       const tu = norm(add(tangent, scale(inward, wob)));
       // Rivals take their avatar's colour over the ship's own; mine keeps the ship as drawn.
       quads.push({ depth: d - (p === me ? 0.01 : 0), kind: 'pod', centre: at, u: scale(tu, 0.95), v: scale(inward, 0.95), color: [...p.tint, p === me ? 1 : 0.92], param: [p === me ? 0 : 0.45, POD_CELL.col, POD_CELL.row, 1 / POD_CELL.of] });
+      if (p === me && f.ready) {
+        // Charged: the boost on one side of the ship, the safe-zone jump on the other.
+        const size = 0.42 * (f.reduced ? 1 : 1 + 0.08 * Math.sin(f.ms / 160));
+        ICONS.forEach((_, i) => {
+          const side = i === 0 ? -1 : 1;
+          quads.push({ depth: d - 0.015, kind: 'icon', centre: add(at, add(scale(tangentOf(inward), side * 1.3), scale(inward, 0.15))), u: scale(tangentOf(inward), size), v: scale(inward, size), color: [1, 1, 1, 1], param: [0, i, 0, 0] });
+        });
+      }
       if (p === me) {
         // The speed gauge, a small bar standing above the pod.
         quads.push({ depth: d - 0.02, kind: 'gauge', centre: add(at, scale(inward, 1.1)), u: scale(tangentOf(inward), 0.7), v: scale(inward, 0.07), color: [1, 1, 1, 1], param: [f.gauge, 0, 0, 0] });

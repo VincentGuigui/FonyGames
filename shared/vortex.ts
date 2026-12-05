@@ -1,4 +1,4 @@
-import { VORTEX_COLLAPSE_LENGTH, VORTEX_MODES, VORTEX_RACE_LENGTH, type VortexMode } from './protocol';
+import { VORTEX_LENGTH } from './protocol';
 
 /**
  * Vortex's tunnel. Spec: docs/specs/games/vortex.md §2.5
@@ -58,15 +58,6 @@ export function rng(seed: number): () => number {
   };
 }
 
-export function normaliseVortexMode(raw: unknown): VortexMode {
-  const mode = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>)['mode'] : undefined;
-  return (VORTEX_MODES as readonly unknown[]).includes(mode) ? (mode as VortexMode) : 'race';
-}
-
-export function lengthFor(mode: VortexMode): number {
-  return mode === 'collapse' ? VORTEX_COLLAPSE_LENGTH : VORTEX_RACE_LENGTH;
-}
-
 const SECTIONS = ['rings', 'slalom', 'iris', 'twister', 'half', 'eye'] as const;
 
 /** The tunnel for a seed: sections one after another, harder further in (`d` 0..1). */
@@ -80,7 +71,7 @@ export function buildTunnel(seed: number, length: number): Tunnel {
   let s = LAUNCH_CLEAR;
   let last = '';
   while (s < length - 120) {
-    const d = Math.min(1, s / VORTEX_RACE_LENGTH);
+    const d = Math.min(1, s / VORTEX_LENGTH);
     let kind: (typeof SECTIONS)[number] = SECTIONS[Math.floor(r() * SECTIONS.length)] as (typeof SECTIONS)[number];
     if (kind === last) kind = SECTIONS[(SECTIONS.indexOf(kind) + 1) % SECTIONS.length] as (typeof SECTIONS)[number];
     // The first section is always a ring chain: learn the controls before anything bites.

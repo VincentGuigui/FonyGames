@@ -6,10 +6,10 @@
 | **Catchy sentence** | *Ride the vortex walls. First to the core wins* (FR: *Surfez les parois du vortex. Le premier au cœur gagne*) |
 | **Illustration** | `www/src/games/vortex/art/card.svg` — the ship — the Asteroid Race sprite, top-middle pose, embedded as a PNG — seen from behind, diving into a swirling fuchsia-and-cyan tunnel lit by speed rings, two rival ships ahead on the far walls, a bright core at the vanishing point |
 | **Players** | 1–8 |
-| **Round length** | ~60–90 s (race), capped at 120 s |
+| **Round length** | ~2 min at the normal speed, capped at 4 min |
 | **Inputs** | orientation (default: steer) · touch (drag) · mouse (on a computer, the default there), picked by each player in the lobby |
 | **Accent colour** | `#D946EF` |
-| **Status** | 🚧 building — approved; hand-written WebGL2 (§12), `race` and `collapse` first |
+| **Status** | 🚧 building — approved; hand-written WebGL2 (§12), one mode: the race |
 
 ## 1. Pitch
 
@@ -85,24 +85,26 @@ nothing changes; Drag mode, whose camera rolls with the pod, needs none.
 
 ### 2.2 The two bonuses
 
-Rings pay for both. **Touching a ring means the pod collides with it** — flying
-through it on the wall, not in the air. Every ring touched adds 1 to each bonus's
-count; a bonus is **ready** when its count is full, **spending it empties its
-count**, and it stays unavailable until enough rings have been touched again.
+Rings pay for both, from **one shared charge**. **Touching a ring means the pod
+collides with it** — flying through it on the wall, not in the air. Every ring
+touched adds 1 to the charge; at **10** (`CHARGE_RINGS`) **both bonuses are
+ready**. **Spending either empties the charge**, so both are off again until ten
+more rings have been touched.
 
 | Bonus | Needs | How | What |
 | --- | --- | --- | --- |
-| **Jump** | 15 rings | **Double tap** | The pod flies through the **eye** at the tunnel's centre for 3 s (`JUMP_MS`), immune to every wall, and touches no ring. It spends 0.45 s going in and 0.45 s coming back. **It keeps turning with the controls the whole time** (Steer, Mouse, Drag), so the ship still rotates in the middle of the screen, and it lands wherever they have taken it |
-| **Boost** | 20 rings | **Single tap** | Speed is **2×** the normal one for 3 s (`BOOST_MS`) |
+| **Jump** | the charge | **Double tap** | The pod flies through the **eye** at the tunnel's centre for 3 s (`JUMP_MS`), immune to every wall, and touches no ring. It spends 0.45 s going in and 0.45 s coming back. **It keeps turning with the controls the whole time** (Steer, Mouse, Drag), so the ship still rotates in the middle of the screen, and it lands wherever they have taken it |
+| **Boost** | the charge | **Single tap** | Speed is **2×** the normal one for 3 s (`BOOST_MS`) |
 
 A single tap and a double tap can only be told apart by waiting for a second tap
 (`DOUBLE_TAP_MS` = 280 ms), so the wait is paid only when it decides something:
-with just one bonus ready a tap does not wait (the boost fires at once; the jump
-still needs its second tap), and with neither ready a tap does nothing. The tap
+once charged a lone tap waits that long before it boosts, and uncharged a tap does
+nothing. The tap
 is a touch that hardly moves (≤ 14 px) and lifts within 300 ms, so in Drag mode
-a drag is never a tap. Both bonuses work in every control mode. They are shown as
-two bars at the foot of the screen, each filling to its count, glowing and
-naming its gesture ("double tap", "tap") once ready.
+a drag is never a tap. Both bonuses work in every control mode. **No gauge
+shows the charge.** Once it is full, **an icon for each bonus appears either side
+of the ship** — ⚡ the boost, 🛡️ the jump to the safe zone — gently pulsing, and
+they go the moment either is spent.
 
 ### 2.2.1 A ring explodes when touched
 
@@ -169,7 +171,8 @@ set, harder further in:
 | Half-wall | A block covering 180° of wall: orbit round it or jump through the eye |
 | Eye run | A wide wall to jump through, with rings on the far side to pay for the next jump |
 
-`L` = 3,000 m, so a clean run is ~60 s and a messy one ~90 s. The tunnel curves
+`L` = 4,800 m (`VORTEX_LENGTH`): **two minutes at the normal speed**, less with the
+rings' speed and the boosts, more with the hits. The tunnel curves
 and twists visually, but the curve is cosmetic: gameplay is `s` and `θ` only.
 
 ## 3. Modes / variations
@@ -177,20 +180,19 @@ and twists visually, but the curve is cosmetic: gameplay is `s` and `θ` only.
 | Mode | Blurb (one line, shown in the lobby) | Difference from core |
 | --- | --- | --- |
 | `race` | *First to the core wins* | baseline |
-| `collapse` | *The tunnel caves in behind you. Beat the wall to the line* | Same tunnel and **same finish line** as a race, with a wall of collapse chasing from the mouth, starting at 30 m/s and gaining 0.2 m/s every second. Caught = out (you watch the rest). **The first pod through the line wins, ending the round**; the last pod flying also wins; at the 120 s cap, furthest wins. The camera sits **twice as far back**, so the wall can be seen coming |
 | solo | — | Not a mode: a room of one plays `race` against its own best time, kept on the phone (`localStorage`), never sent |
 
 ## 4. Screens
 
 Standard flow ([../../multiplayer.md](../../multiplayer.md)): lobby → countdown
-→ round → results. The lobby shows the mode, the steering choice (drag / tilt,
+→ round → results. The lobby shows the steering choice (drag / tilt,
 §5) and the view (rolling / calm, §11).
 
 **Round screen** (portrait, full screen):
 
 ```
  ┌──────────────────────────┐
- │ 2nd · 1,840 m / 3,000    │  placing + distance, top
+ │ 2nd · 1,840 m / 4,800    │  placing + distance, top
  │                          │
  │        ·  core  ·        │  the tunnel, vanishing to the core
  │     ○ rival   rings      │
@@ -199,8 +201,7 @@ Standard flow ([../../multiplayer.md](../../multiplayer.md)): lobby → countdow
  │                          │
  │        [▓▓▓▓░░░]         │  speed gauge, above the pod
  │          ▲ you           │  pod, bottom-centre
- │ Jump  [■■■■■□□□] 9/15    │  the two bonuses
- │ Boost [■■■□□□□□] 7/20    │
+ │       ⚡  ▲  🛡️          │  ready: an icon each side
  │  ◀ ─ drag zone ─ ▶       │  whole lower half is the drag zone
  └──────────────────────────┘
 ```
@@ -244,8 +245,8 @@ collide.
 
 // server -> everyone, 4 Hz, one frame for the whole room
 { t: 'vortex', d: {
-  roundId, seed, mode, startsAt, endsAt, collapseAt?,
-  pods: Record<PlayerId, { s, theta, v, flip, finishedMs: number | null, out: boolean }>,
+  roundId, seed, startsAt, endsAt,
+  pods: Record<PlayerId, { s, theta, v, flip, finishedMs: number | null }>,
   winner: PlayerId | null,
   phase: 'countdown' | 'running' | 'done',
 } }
@@ -269,12 +270,10 @@ of lag does not reorder a photo finish.
   at the end. Everyone gone ends the round.
 - **Host leaves:** the room's usual host hand-over; the round carries on.
 - **Network drop:** the phone keeps flying locally and sends its position when
-  back. In `collapse`, a pod silent for 2 s is taken to be where it last said,
-  and is out once the wall passes that point.
+  back.
 - **Backgrounded tab / screen lock:** the pod stops (no frames, no progress); on
   return it resumes where it was. The referee does not advance it.
 - **Ties:** same finish time to the millisecond → shared place.
-- **Collapse, everyone caught at once:** furthest pod wins; equal → shared.
 - **One player:** a race alone, against the best time kept on the phone; positions are still reported, so the referee bounds a solo run like any other.
 - **WebGL2 unavailable:** the game says it cannot run on this phone. **Context lost:** the
   renderer rebuilds and the race continues.
@@ -325,8 +324,9 @@ Decided at approval:
    shader, everything else flat shapes on quads drawn in a fragment shader. A
    phone without WebGL2 is told the game cannot run there.
 2. **Positions at 4 Hz**, and the referee rebroadcasts at most every 200 ms.
-3. **`race` and `collapse`** both ship; the solo ghost pod is left for later.
+3. **The race is the only mode**; the solo
+   ghost pod is left for later.
 4. **One pod**, tinted with each player's avatar colour.
 
 Open, for playtest: `V0`/`VMAX`, the ring counts (15 / 20), slipstream window,
-vortex pull, `L`, `STEER_GRIP`, section difficulty curve, collapse speed.
+vortex pull, `L`, `STEER_GRIP`, the charge (10 rings), section difficulty curve.

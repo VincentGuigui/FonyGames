@@ -142,8 +142,6 @@ export type ClientMessage =
         merge?: { mode?: string; target?: number; aggressive?: boolean; baby?: boolean; series?: string };
         /** Tentacules' mode (tentacules.md §3), sanitised by `normaliseTentMode`. */
         tentacules?: { mode?: string };
-        /** Vortex's mode (vortex.md §3), sanitised by `normaliseVortexMode`. */
-        vortex?: { mode?: string };
         /**
          * Solo test mode — start with one player, for looking at a game rather than
          * playing it. Set by a browser that has signed into the admin centre; the
@@ -4187,18 +4185,16 @@ export type TentaculesState = {
  *
  * Each phone flies its own pod down the same seeded tunnel and reports where it
  * is four times a second; the referee bounds every claim and owns the clock,
- * the collapse, the placings and the winner.
+ * the placings and the winner.
  */
 
 export const VORTEX_MIN_PLAYERS = PLAYERS.vortex[0];
 export const VORTEX_MAX_PLAYERS = PLAYERS.vortex[1];
-export const VORTEX_MODES = ['race', 'collapse'] as const;
-export type VortexMode = (typeof VORTEX_MODES)[number];
 export const VORTEX_COUNTDOWN_MS = 3000;
-/** The tunnel, in metres: both modes end in the same finish line (`VORTEX_COLLAPSE_LENGTH` is kept apart so they can differ). */
-export const VORTEX_RACE_LENGTH = 3000;
-export const VORTEX_COLLAPSE_LENGTH = 3000;
-export const VORTEX_CAP_MS = 120_000;
+/** The tunnel, in metres: two minutes at the normal speed (`VORTEX_V0`). */
+export const VORTEX_LENGTH = 4800;
+/** A race that has not finished by then ends, placed by distance. */
+export const VORTEX_CAP_MS = 240_000;
 export const VORTEX_REPORT_MS = 250;
 /** The referee rebroadcasts the field at most this often. */
 export const VORTEX_BROADCAST_MS = 200;
@@ -4208,16 +4204,6 @@ export const VORTEX_VMAX = 100;
 /** The most a phone may claim to have covered: a boost at 2×, with slipstream and the catch-up on top, plus slack. */
 export const VORTEX_CLAIM_SPEED = VORTEX_VMAX * 1.25;
 export const VORTEX_CLAIM_SLACK_M = 5;
-/** Collapse: the wall starts this far behind the start and speeds up (vortex.md §3). */
-export const VORTEX_COLLAPSE_START_M = -60;
-export const VORTEX_COLLAPSE_V0 = 30;
-export const VORTEX_COLLAPSE_ACCEL = 0.2;
-
-/** Where the collapse has reached, in metres, `ms` after the start. */
-export function collapseAt(ms: number): number {
-  const t = Math.max(0, ms) / 1000;
-  return VORTEX_COLLAPSE_START_M + VORTEX_COLLAPSE_V0 * t + (VORTEX_COLLAPSE_ACCEL * t * t) / 2;
-}
 
 export type VortexPod = {
   s: number;
@@ -4226,8 +4212,6 @@ export type VortexPod = {
   flip: boolean;
   /** ms from the start to the core; null until then. */
   finishedMs: number | null;
-  /** Collapse: caught by the wall. */
-  out: boolean;
   left: boolean;
 };
 
@@ -4235,7 +4219,6 @@ export type VortexState = {
   roundId: number;
   phase: 'countdown' | 'running' | 'done';
   seed: number;
-  mode: VortexMode;
   length: number;
   startsAt: number;
   endsAt: number;

@@ -4,18 +4,14 @@ import type { GameCard } from '../../core/types';
 import {
   VORTEX_MAX_PLAYERS,
   VORTEX_MIN_PLAYERS,
-  VORTEX_MODES,
   VORTEX_REPORT_MS,
   VORTEX_V0,
-  collapseAt,
   type ServerMessage,
-  type VortexMode,
   type VortexState,
 } from '../../../../shared/protocol';
 import { enoughToStart } from '../../../../shared/players';
-import { buildTunnel, normaliseVortexMode } from '../../../../shared/vortex';
+import { buildTunnel } from '../../../../shared/vortex';
 import { useGameRoom } from '../../core/room/useRoom';
-import { useLobbyOptions } from '../../core/room/useLobbyOptions';
 import { useSoloTesting } from '../../core/useSolo';
 import { RoomGate } from '../../lobby/RoomGate';
 import { GameLobby } from '../../lobby/GameLobby';
@@ -27,7 +23,7 @@ import { useGameText } from '../../core/i18n/gameText';
 import { colorFor, loadAvatarColors } from '../../core/avatarColor';
 import { downVector } from '../../core/sensors/gravity';
 import { orientationSupport, requestOrientation, type OrientationSupport } from '../../core/sensors/orientation';
-import { BOOST_RINGS, JUMP_RINGS, boostReady, depthOf, fresh, jumpProgress, jumpReady, rushOf, startAngle, step, type Control, type Pod } from './game';
+import { boostReady, charged, depthOf, fresh, jumpProgress, jumpReady, rushOf, startAngle, step, type Control, type Pod } from './game';
 import { noTaps, onTap, onWait, type Tap, type Tapper } from './taps';
 import { BURST_MS, createRenderer, downAngle, rgb, ringKey, type Burst, type PodView, type Renderer } from './render';
 import './vortex.css';
@@ -44,14 +40,7 @@ export function VortexRoom(props: { game: GameCard }): JSX.Element {
 
 loadAvatarColors();
 
-type Options = { mode: VortexMode };
-const DEFAULT_OPTIONS: Options = { mode: 'race' };
-const normaliseOptions = (raw: unknown): Options => ({ mode: normaliseVortexMode(raw) });
-
-const MODE_TEXT: Record<VortexMode, { name: { en: string; fr: string }; blurb: { en: string; fr: string } }> = {
-  race: { name: { en: 'Race', fr: 'Course' }, blurb: { en: 'First to the core wins', fr: 'Le premier au cœur gagne' } },
-  collapse: { name: { en: 'Collapse', fr: 'Effondrement' }, blurb: { en: 'The tunnel caves in behind you. Beat the wall to the line', fr: 'Le tunnel s’effondre derrière vous. Battez le mur jusqu’à la ligne' } },
-};
+const RACE = { en: 'Race', fr: 'Course' };
 
 const CONTROL_KEY = 'vortex.control';
 const BEST_KEY = 'vortex.best';
@@ -75,30 +64,6 @@ function readControl(): Control {
   if (saved === 'mouse' && hasMouse()) return 'mouse';
   if (saved === 'drag' || saved === 'steer') return saved;
   return hasMouse() ? 'mouse' : 'steer';
-}
-
-function Options({ value, onChange, editable }: { value: Options; onChange: (o: Options) => void; editable: boolean }): JSX.Element {
-  const text = useGameText();
-  return (
-    <fieldset class="vortex-options" disabled={!editable}>
-      <legend class="vortex-options__legend">{text({ en: 'Mode', fr: 'Mode' })}</legend>
-      {VORTEX_MODES.map((mode) => (
-        <button
-          key={mode}
-          type="button"
-          role="radio"
-          aria-checked={value.mode === mode}
-          class={`vortex-options__pick${value.mode === mode ? ' vortex-options__pick--on' : ''}`}
-          disabled={!editable}
-          onClick={() => onChange({ mode })}
-        >
-          <b>{text(MODE_TEXT[mode].name)}</b>
-          <span>{text(MODE_TEXT[mode].blurb)}</span>
-        </button>
-      ))}
-      {!editable && <p class="howto__aside">{text({ en: 'The host picks the mode.', fr: 'L’hôte choisit le mode.' })}</p>}
-    </fieldset>
-  );
 }
 
 /** Each player's own way to steer, on their own phone (spec §2.1). */
@@ -170,7 +135,7 @@ function Controls({
   );
 }
 
-type Hud = { place: number; total: number; s: number; jump: number; boost: number; boosting: boolean; wall: number | null; caught: boolean };
+type Hud = { place: number; total: number; s: number };
 
 function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Element {
   const t = useT();
@@ -193,7 +158,6 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
   const myId = room.me?.id;
   const myIdRef = useRef(myId);
   myIdRef.current = myId;
-  const [options, setOptions] = useLobbyOptions<Options>(room, normaliseOptions, DEFAULT_OPTIONS);
   const players = room.room?.players ?? [];
   const playersRef = useRef(players);
   playersRef.current = players;
@@ -247,7 +211,7 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
   const sideways = useRef(0);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [noGl, setNoGl] = useState(false);
-  const [hud, setHud] = useState<Hud>({ place: 1, total: 1, s: 0, jump: 0, boost: 0, boosting: false, wall: null, caught: false });
+  const [hud, setHud] = useState<Hud>({ place: 1, total: 1, s: 0 });
   const [countdown, setCountdown] = useState(0);
   const [best, setBest] = useState<number | null>(null);
 
@@ -293,7 +257,6 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
     let lastReport = 0;
     let lastHud = 0;
     let finished = false;
-    let caught = false;
     const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const frame = (): void => {
       raf = requestAnimationFrame(frame);
@@ -313,7 +276,7 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
         .filter(([id, p]) => id !== me && !p.left)
         .map(([id, p]) => {
           const avatar = playersRef.current.find((q) => q.id === id)?.avatar ?? '';
-          return { id, s: p.finishedMs !== null ? st.length : p.s + (p.out ? 0 : p.v * ahead), theta: p.theta, flip: p.flip, tint: colorFor(avatar) ?? '#8892A6' };
+          return { id, s: p.finishedMs !== null ? st.length : p.s + p.v * ahead, theta: p.theta, flip: p.flip, tint: colorFor(avatar) ?? '#8892A6' };
         });
       const leader = Math.max(pod.current.s, ...rivals.map((r) => r.s));
 
@@ -321,7 +284,7 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
       const waited = onWait(tapper.current, performance.now(), boostReady(pod.current, ms));
       tapper.current = waited.state;
       if (waited.action === 'boost') boostAsked.current = true;
-      if (ms >= 0 && !caught) {
+      if (ms >= 0) {
         const r = step(tn, pod.current, { control: controlRef.current, down: down.current, drag: dragged.current, aim: aim.current, jump: jumpAsked.current, boost: boostAsked.current, rivals, leader }, dt, ms);
         pod.current = r.pod;
         for (const o of r.events.touched) {
@@ -335,10 +298,9 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
       boostAsked.current = false;
       const p = pod.current;
 
-      if (st.mode === 'collapse' && ms > 0 && !caught && p.s < collapseAt(ms)) caught = true;
       if (ms >= 0 && st.phase === 'running' && at - lastReport >= VORTEX_REPORT_MS) {
         lastReport = at;
-        clientRef.current?.send({ t: 'vortex-pos', d: { roundId: st.roundId, s: p.s, theta: p.theta, v: caught ? 0 : p.v, flip: p.jump !== null } });
+        clientRef.current?.send({ t: 'vortex-pos', d: { roundId: st.roundId, s: p.s, theta: p.theta, v: p.v, flip: p.jump !== null } });
       }
       if (p.finished && !finished) {
         finished = true;
@@ -378,7 +340,7 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
         roll: controlRef.current === 'drag' && !reduced,
         speed: p.v / (2 * VORTEX_V0),
         rush: rushOf(p.v),
-        far: st.mode === 'collapse',
+        ready: charged(p),
         bursts: liveBursts,
         gone: gone.current,
         reduced,
@@ -388,7 +350,7 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
         lastHud = at;
         const others = Object.entries(st.pods).filter(([id]) => id !== me);
         const place = 1 + others.filter(([, q]) => (q.finishedMs !== null ? st.length : q.s) > p.s).length;
-        setHud({ place, total: others.length + 1, s: p.s, jump: p.jumpCharge, boost: p.boostCharge, boosting: ms < p.boostUntil, wall: st.mode === 'collapse' ? Math.max(0, p.s - collapseAt(ms)) : null, caught });
+        setHud((h) => (h.place === place && h.total === others.length + 1 && Math.round(h.s) === Math.round(p.s) ? h : { place, total: others.length + 1, s: p.s }));
         setCountdown(ms < 0 ? Math.ceil(-ms / 1000) : 0);
       }
     };
@@ -458,8 +420,8 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
   const avatarOf = (id: string): string => players.find((p) => p.id === id)?.avatar ?? '🛸';
 
   const start = useCallback(() => {
-    clientRef.current?.send({ t: 'start', d: { mode: 'vortex', solo, vortex: { ...options } } });
-  }, [solo, options]);
+    clientRef.current?.send({ t: 'start', d: { mode: 'vortex', solo } });
+  }, [solo]);
   const canStart = room.isHost && enoughToStart(room.connected, [VORTEX_MIN_PLAYERS, VORTEX_MAX_PLAYERS], solo);
 
   if (state && state.phase === 'done') {
@@ -471,7 +433,6 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
         avatar: avatarOf(id),
         name: nameOf(id),
         value: done ? `${((p?.finishedMs ?? 0) / 1000).toFixed(2)} s` : `${Math.round(p?.s ?? 0)} m`,
-        ...(p?.out ? { detail: text({ en: 'Caught by the collapse', fr: 'Rattrapé par l’effondrement' }) } : {}),
         out: p?.left ?? false,
       };
     });
@@ -489,7 +450,7 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
         title={card.title}
         concept={card.concept}
         rules={card.rules}
-        status={text(MODE_TEXT[state.mode].name)}
+        status={text(RACE)}
         headline={state.solo ? (record ? text({ en: 'New best run!', fr: 'Nouveau record !' }) : text({ en: 'Run over', fr: 'Course terminée' })) : undefined}
         note={state.solo && best !== null ? text({ en: `Best on this phone: ${(best / 1000).toFixed(2)} s`, fr: `Record sur ce téléphone : ${(best / 1000).toFixed(2)} s` }) : undefined}
         rows={rows}
@@ -516,7 +477,7 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
       <div class="vortex" style={{ '--game-accent': card.accent } as JSX.CSSProperties}>
         <StatusBar
           score={{ value: String(Math.round(hud.s)), label: `/ ${state.length} m` }}
-          status={state.solo ? text(MODE_TEXT[state.mode].name) : text({ en: `${hud.place} of ${hud.total}`, fr: `${hud.place} sur ${hud.total}` })}
+          status={state.solo ? text(RACE) : text({ en: `${hud.place} of ${hud.total}`, fr: `${hud.place} sur ${hud.total}` })}
           title={card.title}
           concept={card.concept}
           rules={card.rules}
@@ -531,24 +492,6 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
           onPointerCancel={onUp}
           aria-label={text({ en: 'The tunnel', fr: 'Le tunnel' })}
         />
-        <div class="vortex__bonuses">
-          <p class={`vortex__bonus${hud.jump >= JUMP_RINGS ? ' vortex__bonus--ready' : ''}`}>
-            <b>{text({ en: 'Jump', fr: 'Saut' })}</b>
-            <span class="vortex__bonus-bar"><i style={{ width: `${(hud.jump / JUMP_RINGS) * 100}%` }} /></span>
-            <small>{hud.jump >= JUMP_RINGS ? text({ en: 'double tap', fr: 'double tap' }) : `${hud.jump}/${JUMP_RINGS}`}</small>
-          </p>
-          <p class={`vortex__bonus${hud.boost >= BOOST_RINGS ? ' vortex__bonus--ready' : ''}${hud.boosting ? ' vortex__bonus--on' : ''}`}>
-            <b>{text({ en: 'Boost', fr: 'Boost' })}</b>
-            <span class="vortex__bonus-bar"><i style={{ width: `${(hud.boost / BOOST_RINGS) * 100}%` }} /></span>
-            <small>{hud.boost >= BOOST_RINGS ? text({ en: 'tap', fr: 'tap' }) : `${hud.boost}/${BOOST_RINGS}`}</small>
-          </p>
-        </div>
-        {hud.wall !== null && !hud.caught && (
-          <p class={`vortex__wall${hud.wall < 80 ? ' vortex__wall--near' : ''}`}>
-            {text({ en: `Collapse ${Math.round(hud.wall)} m behind`, fr: `Effondrement à ${Math.round(hud.wall)} m` })}
-          </p>
-        )}
-        {hud.caught && <p class="vortex__overlay vortex__overlay--small">{text({ en: 'Caught!', fr: 'Rattrapé !' })}</p>}
         {countdown > 0 && <p class="vortex__overlay" aria-live="assertive">{countdown}</p>}
         <p class="visually-hidden" aria-live="polite">
           {text({ en: `${hud.place} of ${hud.total}, ${Math.round(hud.s)} metres`, fr: `${hud.place} sur ${hud.total}, ${Math.round(hud.s)} mètres` })}
@@ -572,12 +515,7 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
       onStart={start}
       readyBlocked={readyBlocked}
       onBeforeReady={ensureTilt}
-      extras={
-        <>
-          <Options value={options} onChange={setOptions} editable={room.isHost} />
-          <Controls value={control} onChange={setControl} support={support} on={tiltOn} asked={tiltAsked} />
-        </>
-      }
+      extras={<Controls value={control} onChange={setControl} support={support} on={tiltOn} asked={tiltAsked} />}
     />
   );
 }

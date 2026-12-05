@@ -555,7 +555,7 @@ export class Room extends DurableObject<Env> {
         });
         return;
       case 'start':
-        await this.#onStart(ws, msg.d.mode, msg.d.drag, msg.d.roles, msg.d.symbols, msg.d.math, msg.d.blink, msg.d.merge, msg.d.tentacules, msg.d.solo === true, msg.d.vortex);
+        await this.#onStart(ws, msg.d.mode, msg.d.drag, msg.d.roles, msg.d.symbols, msg.d.math, msg.d.blink, msg.d.merge, msg.d.tentacules, msg.d.solo === true);
         return;
       case 'tap':
         await this.#onTap(ws, msg.d);
@@ -1003,7 +1003,7 @@ export class Room extends DurableObject<Env> {
       return;
     }
     const swirling = await this.#vortex();
-    if (swirling && swirling.phase !== 'done' && Date.now() >= vortexDeadline(swirling, Date.now())) {
+    if (swirling && swirling.phase !== 'done' && Date.now() >= vortexDeadline(swirling)) {
       await vortexTick(this.#vortexCtx());
       await this.#rearm();
       return;
@@ -1161,8 +1161,6 @@ export class Room extends DurableObject<Env> {
      * both and says why it is not a permission.
      */
     solo = false,
-    /** Vortex's mode, sanitised by `normaliseVortexMode`. */
-    vortex?: unknown,
   ): Promise<void> {
     const id = this.#idOf(ws);
     const hostId = (await this.ctx.storage.get<PlayerId>('hostId')) ?? null;
@@ -1323,7 +1321,7 @@ export class Room extends DurableObject<Env> {
       else if (mode === 'blink') started = await startBlinkTapper(this.#blinkCtx(), roundId, ids, blink, solo);
       else if (mode === 'merge') started = await startMergeRush(this.#mergeCtx(), roundId, ids, merge, solo);
       else if (mode === 'tentacules') started = await startTentacules(this.#tentCtx(), roundId, ids, tentacules, solo);
-      else if (mode === 'vortex') started = await startVortex(this.#vortexCtx(), roundId, ids, vortex, solo);
+      else if (mode === 'vortex') started = await startVortex(this.#vortexCtx(), roundId, ids, solo);
       else if (mode === 'pong') started = await startBrickPong(this.#pongCtx(), roundId, ids, solo);
       // `direct` is the default because it needs no explanation: grab your icon
       // and it follows your finger. `capped` is the deliberate choice.
@@ -2672,7 +2670,7 @@ export class Room extends DurableObject<Env> {
     if (tilting && tilting.phase !== 'done') return tiltDeadline(tilting);
 
     const swirling = await this.#vortex();
-    if (swirling && swirling.phase !== 'done') return vortexDeadline(swirling, Date.now());
+    if (swirling && swirling.phase !== 'done') return vortexDeadline(swirling);
 
     const ponging = await this.#pong();
     if (ponging && ponging.phase !== 'done') return pongDeadline(ponging);
