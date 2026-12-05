@@ -125,8 +125,8 @@ orange icon to fly through the safe zone." (French in the game.)
   kept, they are earned, and the speed climbs back to where it was. The pod never stops.
 - **The speed gauge**, a small bar standing above the pod, is filled in
   proportion to speed, from nothing to twice the normal speed, and coloured along
-  its length: **red** when slow, **green** at normal speed (a tick marks it),
-  **yellow** at 1.5×, **purple** at 2×.
+  its length: **red** when slow, **lime** at normal speed (a tick marks it),
+  **cyan** at 1.5×, **violet** at 2×, blending through orange.
 
 ### 2.3.1 The pod, and the rush
 

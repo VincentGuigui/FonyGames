@@ -199,13 +199,14 @@ void main() {
     c.rgb = mix(c.rgb, vec3(1.0, 0.97, 0.8), flash + 0.3 * spark);
     c.a *= clamp(shock + spark + flash, 0.0, 1.0);
   } else {
-    // The gauge: a track, filled left to right with red → green (normal) → yellow (1.5×) → purple (2×).
+    // The gauge: a track, filled left to right from red (slow) through orange, lime (normal) and cyan (1.5×) to violet (2×).
     float x = p.x * 0.5 + 0.5;
-    vec3 red = vec3(0.94, 0.27, 0.27);
-    vec3 green = vec3(0.29, 0.87, 0.5);
-    vec3 yellow = vec3(0.98, 0.8, 0.08);
-    vec3 purple = vec3(0.75, 0.3, 1.0);
-    vec3 g = x < 0.5 ? mix(red, green, x / 0.5) : x < 0.75 ? mix(green, yellow, (x - 0.5) / 0.25) : mix(yellow, purple, (x - 0.75) / 0.25);
+    vec3 c0 = vec3(1.0, 0.23, 0.31);
+    vec3 c1 = vec3(1.0, 0.54, 0.24);
+    vec3 c2 = vec3(0.78, 0.95, 0.23);
+    vec3 c3 = vec3(0.18, 0.9, 0.84);
+    vec3 c4 = vec3(0.69, 0.36, 1.0);
+    vec3 g = x < 0.25 ? mix(c0, c1, x / 0.25) : x < 0.5 ? mix(c1, c2, (x - 0.25) / 0.25) : x < 0.75 ? mix(c2, c3, (x - 0.5) / 0.25) : mix(c3, c4, (x - 0.75) / 0.25);
     float fill = step(x, uParam.x);
     float tick = 1.0 - smoothstep(0.0, 0.012, abs(x - 0.5));
     c.rgb = mix(vec3(0.1, 0.05, 0.15), g, fill);
