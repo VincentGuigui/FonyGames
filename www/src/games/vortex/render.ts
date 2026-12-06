@@ -1,4 +1,4 @@
-import shipSheet from '../asteroid-race/art/ship.png?url&no-inline';
+import podSheet from './art/pod.png?url&no-inline';
 import boostIcon from './art/icon-boost.png?url&no-inline';
 import jumpIcon from './art/icon-jump.png?url&no-inline';
 import { bend, irisSpan, twistAt, type Obstacle, type Tunnel } from '../../../../shared/vortex';
@@ -12,9 +12,8 @@ import { bend, irisSpan, twistAt, type Obstacle, type Tunnel } from '../../../..
  * metres, the pod's own `s` is z = 0 and the tunnel runs towards −z.
  */
 
-/** The pod is the asteroid game's ship, from its 5×5 sheet: column 2, top pose on the wall, bottom pose in the safe zone, and the rows between as it lifts off or comes back. */
-const POD_COL = 2;
-const POD_ROWS = 5;
+/** The pod's sheet (`art/pod.png`, cut from the asteroid game's ship): four poses top to bottom — the first on the wall, the last in the safe zone, the ones between as it lifts off or comes back. */
+const POD_ROWS = 4;
 const podRow = (depth: number): number => Math.round(depth * (POD_ROWS - 1));
 
 export const R = 4;
@@ -173,11 +172,10 @@ void main() {
     c.rgb = mix(c.rgb * (0.7 + 0.3 * r), vec3(1.0, 0.9, 0.9), rim);
     c.a *= max(inside, rim);
   } else if (uKind == 4) {
-    // The ship, from its sheet: the quad is the cell, nose towards the middle of the tunnel.
-    vec2 cell = vec2(uParam.y, uParam.z);
+    // The ship, from its sheet of poses stacked top to bottom: the quad is one pose, nose towards the middle of the tunnel.
     vec2 uv = vec2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5);
     uv = clamp(uv, 0.004, 0.996);
-    vec4 t = texture(uTex, (cell + uv) * uParam.w);
+    vec4 t = texture(uTex, vec2(uv.x, (uParam.z + uv.y) * uParam.w));
     vec3 tinted = t.rgb * mix(vec3(1.0), c.rgb * 1.6, uParam.x);
     c = vec4(tinted, t.a * c.a);
   } else if (uKind == 5) {
@@ -300,7 +298,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
   let iconTex: WebGLTexture | null = null;
   let podUploaded = false;
   const podImage = new Image();
-  podImage.src = shipSheet;
+  podImage.src = podSheet;
 
   const build = (): void => {
     tube = compile(gl, TUBE_VS, TUBE_FS);
@@ -495,7 +493,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
       const wob = p.wobble && !f.reduced ? Math.sin(f.ms / 40) * 0.25 : 0;
       const tu = norm(add(tangent, scale(inward, wob)));
       // Rivals take their avatar's colour over the ship's own; mine keeps the ship as drawn.
-      quads.push({ depth: d - (p === me ? 0.01 : 0), kind: 'pod', centre: at, u: scale(tu, 0.95), v: scale(inward, 0.95), color: [...p.tint, p === me ? 1 : 0.92], param: [p === me ? 0 : 0.45, POD_COL, podRow(p.depth), 1 / POD_ROWS] });
+      quads.push({ depth: d - (p === me ? 0.01 : 0), kind: 'pod', centre: at, u: scale(tu, 0.95), v: scale(inward, 0.95), color: [...p.tint, p === me ? 1 : 0.92], param: [p === me ? 0 : 0.45, 0, podRow(p.depth), 1 / POD_ROWS] });
       if (p === me && f.ready) {
         // Charged: the boost on one side of the ship, the safe-zone jump on the other.
         const size = 0.62 * (f.reduced ? 1 : 1 + 0.08 * Math.sin(f.ms / 160));

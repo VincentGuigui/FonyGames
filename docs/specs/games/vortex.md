@@ -104,9 +104,8 @@ of the icon's centre, or 16 % of the screen width if that is more (`iconAt`); th
 nearer icon wins, and an icon whose bonus is not ready ignores touches. With the
 mouse, a click is the tap. A touch elsewhere is not a bonus.
 
-Lifting off, the ship plays the middle column of the sheet from top to bottom;
-in the safe zone it holds the bottom pose; coming back it plays the column
-upwards again.
+Lifting off, the ship plays the four poses of its sheet from top to bottom;
+in the safe zone it holds the last; coming back it plays them upwards again.
 
 ### 2.2.2 What the lobby says
 
@@ -131,9 +130,10 @@ orange icon to fly through the safe zone." (French in the game.)
 
 ### 2.3.1 The pod, and the rush
 
-The pod is **the Asteroid Race ship**: the top-middle pose of its 5×5 sheet
-(`asteroid-race/art/ship.png`, row 0, column 2), drawn from behind, nose towards
-the middle of the tunnel. Mine is drawn as the sheet has it; a rival's is tinted
+The pod is **the Asteroid Race ship**, cut into its own sheet
+(`art/pod.png`: the first four poses of the middle column of
+`asteroid-race/art/ship.png`, stacked), drawn from behind, nose towards the
+middle of the tunnel. Mine is drawn as the sheet has it; a rival's is tinted
 towards its avatar's colour, so the two read apart.
 
 Near top speed the camera does what a car game's does: from 1.5× the normal speed
