@@ -12,9 +12,10 @@ import { bend, irisSpan, twistAt, type Obstacle, type Tunnel } from '../../../..
  * metres, the pod's own `s` is z = 0 and the tunnel runs towards −z.
  */
 
-/** The pod is the asteroid game's ship, from its 5×5 sheet: the top-middle pose (row 0, column 2), and the middle one (row 2, column 2) while it flies through the safe zone. */
-const POD_CELL = { col: 2, row: 0, of: 5 };
-const POD_CELL_SAFE = { col: 2, row: 2, of: 5 };
+/** The pod is the asteroid game's ship, from its 5×5 sheet: column 2, top pose on the wall, bottom pose in the safe zone, and the rows between as it lifts off or comes back. */
+const POD_COL = 2;
+const POD_ROWS = 5;
+const podRow = (depth: number): number => Math.round(depth * (POD_ROWS - 1));
 
 export const R = 4;
 const SPACING = 5;
@@ -494,7 +495,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
       const wob = p.wobble && !f.reduced ? Math.sin(f.ms / 40) * 0.25 : 0;
       const tu = norm(add(tangent, scale(inward, wob)));
       // Rivals take their avatar's colour over the ship's own; mine keeps the ship as drawn.
-      quads.push({ depth: d - (p === me ? 0.01 : 0), kind: 'pod', centre: at, u: scale(tu, 0.95), v: scale(inward, 0.95), color: [...p.tint, p === me ? 1 : 0.92], param: [p === me ? 0 : 0.45, (p.depth > 0 ? POD_CELL_SAFE : POD_CELL).col, (p.depth > 0 ? POD_CELL_SAFE : POD_CELL).row, 1 / POD_CELL.of] });
+      quads.push({ depth: d - (p === me ? 0.01 : 0), kind: 'pod', centre: at, u: scale(tu, 0.95), v: scale(inward, 0.95), color: [...p.tint, p === me ? 1 : 0.92], param: [p === me ? 0 : 0.45, POD_COL, podRow(p.depth), 1 / POD_ROWS] });
       if (p === me && f.ready) {
         // Charged: the boost on one side of the ship, the safe-zone jump on the other.
         const size = 0.62 * (f.reduced ? 1 : 1 + 0.08 * Math.sin(f.ms / 160));

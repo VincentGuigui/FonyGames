@@ -104,8 +104,9 @@ of the icon's centre, or 16 % of the screen width if that is more (`iconAt`); th
 nearer icon wins, and an icon whose bonus is not ready ignores touches. With the
 mouse, a click is the tap. A touch elsewhere is not a bonus.
 
-While the ship flies through the safe zone it is drawn with the **middle pose**
-of the sheet (row 2, column 2) instead of the top-middle one.
+Lifting off, the ship plays the middle column of the sheet from top to bottom;
+in the safe zone it holds the bottom pose; coming back it plays the column
+upwards again.
 
 ### 2.2.2 What the lobby says
 
