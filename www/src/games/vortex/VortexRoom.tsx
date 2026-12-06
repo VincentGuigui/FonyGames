@@ -23,7 +23,7 @@ import { useGameText } from '../../core/i18n/gameText';
 import { colorFor, loadAvatarColors } from '../../core/avatarColor';
 import { downVector } from '../../core/sensors/gravity';
 import { orientationSupport, requestOrientation, type OrientationSupport } from '../../core/sensors/orientation';
-import { DRAG_GAIN, boostReady, takeDrag, charged, depthOf, fresh, iconAt, jumpProgress, jumpReady, rushOf, startAngle, step, type Control, type Pod } from './game';
+import { DRAG_GAIN, boostReady, shownKmh, takeDrag, charged, depthOf, fresh, iconAt, jumpProgress, jumpReady, rushOf, startAngle, step, type Control, type Pod } from './game';
 import { BURST_MS, createRenderer, downAngle, rgb, ringKey, type Burst, type IconSpots, type PodView, type Renderer } from './render';
 import './vortex.css';
 
@@ -328,7 +328,7 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
         tunnel: tn,
         me: meView,
         gauge: Math.max(0, Math.min(1, p.v / (2 * VORTEX_V0))),
-        times: p.v / VORTEX_V0,
+        kmh: shownKmh(p.v),
         pull: controlRef.current === 'steer' ? sideways.current : 0,
         rivals: rivals.map((r) => ({ s: r.s, theta: r.theta, depth: r.flip ? 1 : 0, tint: rgb(r.tint), wobble: false })),
         roll: controlRef.current === 'drag' && !reduced,

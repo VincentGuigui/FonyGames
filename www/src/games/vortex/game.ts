@@ -143,6 +143,9 @@ export function targetMultiple(p: Pod, ms: number, input: Input): number {
   return m;
 }
 
+/** The speed the game shows, in km/h: twice the real figure, so normal speed reads 288. */
+export const shownKmh = (v: number): number => Math.round(v * 3.6 * 2);
+
 /** How far above normal speed the pod is, 0 at 1× and below, 1 at 2×: what the camera's pull-back and shake follow. */
 export function rushOf(v: number): number {
   return Math.max(0, Math.min(1, v / VORTEX_V0 - 1));

@@ -58,8 +58,8 @@ export type Frame = {
   me: PodView;
   /** The speed gauge above my pod, 0..1: 0.5 is the normal speed, 1 is twice that. */
   gauge: number;
-  /** My speed as a multiple of the normal one, written above the gauge. */
-  times: number;
+  /** The speed written above the gauge, in km/h as the game shows them. */
+  kmh: number;
   /** How far sideways the pod is pulled, 0..1: the camera backs off so a pod on a side wall stays in view. */
   pull: number;
   rivals: PodView[];
@@ -169,6 +169,12 @@ vec2 seg(vec2 q, vec2 a, vec2 b) {
   float d = length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0));
   return vec2(1.0 - smoothstep(0.045, 0.07, d), 1.0 - smoothstep(0.0, 0.2, d));
 }
+// A thinner stroke, for the unit.
+vec2 segw(vec2 q, vec2 a, vec2 b) {
+  vec2 pa = q - a, ba = b - a;
+  float d = length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0));
+  return vec2(1.0 - smoothstep(0.025, 0.045, d), 1.0 - smoothstep(0.0, 0.14, d));
+}
 // A seven-segment digit in a 0..1 cell (y up): x = lit, y = glow, z = the unlit ghost of every segment.
 vec3 digit(vec2 q, int n) {
   int m = n == 0 ? 0x3F : n == 1 ? 0x06 : n == 2 ? 0x5B : n == 3 ? 0x4F : n == 4 ? 0x66 : n == 5 ? 0x6D : n == 6 ? 0x7D : n == 7 ? 0x07 : n == 8 ? 0x7F : 0x6F;
@@ -228,22 +234,31 @@ void main() {
     c.rgb = mix(c.rgb, vec3(1.0, 0.97, 0.8), flash + 0.3 * spark);
     c.a *= clamp(shock + spark + flash, 0.0, 1.0);
   } else if (uKind == 9) {
-    // My speed above the gauge, LCD style: "1.4x", in the gauge's colour at that speed.
-    float u = (p.x * 0.5 + 0.5) * 3.0;
-    vec2 q = vec2(fract(u), p.y * 0.5 + 0.5);
-    int cell = int(floor(u));
+    // My speed above the gauge, LCD style: three digits and "km/h", in the gauge's colour at that speed.
+    float u = (p.x * 0.5 + 0.5) * 4.6;
+    vec2 q = vec2(u, p.y * 0.5 + 0.5);
     int n = int(uParam.y + 0.5);
     vec3 o;
-    if (cell == 0) {
-      o = digit(q, n / 10);
-      vec2 dp = vec2(1.0 - smoothstep(0.05, 0.08, length(q - vec2(0.96, 0.1))), 1.0 - smoothstep(0.0, 0.2, length(q - vec2(0.96, 0.1))));
-      o = max(o, vec3(dp, dp.x));
-    } else if (cell == 1) {
-      o = digit(q, n - (n / 10) * 10);
+    if (u < 3.0) {
+      int cell = int(floor(u));
+      int d = cell == 0 ? n / 100 : cell == 1 ? (n / 10) - (n / 100) * 10 : n - (n / 10) * 10;
+      o = digit(vec2(fract(u), q.y), d);
+      // A leading zero stays unlit.
+      if ((cell == 0 && n < 100) || (cell == 1 && n < 10)) o.xy = vec2(0.0);
     } else {
-      vec2 a = seg(q, vec2(0.22, 0.12), vec2(0.62, 0.55));
-      vec2 b = seg(q, vec2(0.22, 0.55), vec2(0.62, 0.12));
-      o = vec3(max(a, b), 0.0);
+      vec2 k = q - vec2(3.0, 0.0);
+      vec2 g = segw(k, vec2(0.05, 0.1), vec2(0.05, 0.72));
+      g = max(g, segw(k, vec2(0.05, 0.3), vec2(0.28, 0.52)));
+      g = max(g, segw(k, vec2(0.12, 0.36), vec2(0.28, 0.1)));
+      g = max(g, segw(k, vec2(0.4, 0.1), vec2(0.4, 0.52)));
+      g = max(g, segw(k, vec2(0.4, 0.52), vec2(0.72, 0.52)));
+      g = max(g, segw(k, vec2(0.56, 0.1), vec2(0.56, 0.52)));
+      g = max(g, segw(k, vec2(0.72, 0.1), vec2(0.72, 0.52)));
+      g = max(g, segw(k, vec2(0.84, 0.1), vec2(1.02, 0.72)));
+      g = max(g, segw(k, vec2(1.14, 0.1), vec2(1.14, 0.72)));
+      g = max(g, segw(k, vec2(1.14, 0.48), vec2(1.38, 0.48)));
+      g = max(g, segw(k, vec2(1.38, 0.48), vec2(1.38, 0.1)));
+      o = vec3(g, 0.0);
     }
     vec3 col = gaugeColor(clamp(uParam.x, 0.0, 1.0));
     c.rgb = mix(col * 0.6, mix(col, vec3(1.0), 0.35), o.x);
@@ -553,7 +568,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
       }
       if (p === me) {
         // The speed gauge, a small bar standing above the pod.
-        quads.push({ depth: d - 0.021, kind: 'speed', centre: add(at, scale(inward, 1.36)), u: scale(tangentOf(inward), 0.3), v: scale(inward, 0.17), color: [1, 1, 1, 1], param: [f.gauge, Math.max(0, Math.min(99, Math.round(f.times * 10))), 0, 0] });
+        quads.push({ depth: d - 0.021, kind: 'speed', centre: add(at, scale(inward, 1.36)), u: scale(tangentOf(inward), 0.46), v: scale(inward, 0.17), color: [1, 1, 1, 1], param: [f.gauge, Math.max(0, Math.min(999, Math.round(f.kmh))), 0, 0] });
         quads.push({ depth: d - 0.02, kind: 'gauge', centre: add(at, scale(inward, 1.1)), u: scale(tangentOf(inward), 0.7), v: scale(inward, 0.07), color: [1, 1, 1, 1], param: [f.gauge, 0, 0, 0] });
       }
     }

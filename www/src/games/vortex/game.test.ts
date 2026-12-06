@@ -1,6 +1,6 @@
 import { VORTEX_V0, VORTEX_VMAX } from '../../../../shared/protocol';
 import { wrapAngle, type Obstacle, type Tunnel } from '../../../../shared/vortex';
-import { BOOST_MS, CHARGE_RINGS, EFFECT_MS, HIT_KEEP, targetMultiple, DRAG_BACKLOG, DRAG_GAIN, FOLLOW_MAX, JUMP_MS, ORBIT_MAX, RING_BONUS, boostReady, depthOf, fresh, iconAt, jumpReady, takeDrag, rushOf, startAngle, step, type Input, type Pod } from './game';
+import { shownKmh, BOOST_MS, CHARGE_RINGS, EFFECT_MS, HIT_KEEP, targetMultiple, DRAG_BACKLOG, DRAG_GAIN, FOLLOW_MAX, JUMP_MS, ORBIT_MAX, RING_BONUS, boostReady, depthOf, fresh, iconAt, jumpReady, takeDrag, rushOf, startAngle, step, type Input, type Pod } from './game';
 
 /** One phone's pod. Module: vortex/game.ts · spec §2 */
 
@@ -158,6 +158,9 @@ check('but not far away', hit(200, 640) === null && hit(120, 300) === null);
 check('a bonus that is not ready ignores its icon', hit(120, 640, false, true) === null && hit(280, 640, true, false) === null);
 check('no icons showing, no touch counts', iconAt(null, 120, 640, 400, 800, true, true) === null);
 check('on a wide screen the target grows with it', iconAt(spots, 0.3 * 1200 + 150, 640, 1200, 800, true, true) === 'boost');
+
+console.log('\nthe speed shown');
+check('normal speed reads 288 km/h, a boost 576', shownKmh(VORTEX_V0) === 288 && shownKmh(2 * VORTEX_V0) === 576);
 
 console.log('\nthe rush: pull-back and shake above normal speed');
 check('none at normal speed or below', rushOf(0) === 0 && rushOf(VORTEX_V0) === 0);

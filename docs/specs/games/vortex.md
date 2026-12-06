@@ -131,8 +131,10 @@ orange icon to fly through the safe zone." (French in the game.)
   proportion to speed, from nothing to twice the normal speed, and coloured along
   its length in **neon**: **red** when slow, **lime** at normal speed (a tick
   marks it), **cyan** at 1.5×, **violet** at 2×, blending through orange. Above
-  it the speed is written as a multiple (`1.4x`) in **seven-segment LCD digits**,
-  in the gauge's colour at that speed.
+  it the speed is written in **km/h** (`288 km/h` at normal speed) in
+  **seven-segment LCD digits**, in the gauge's colour at that speed. The figure
+  is twice the real one (`shownKmh`: m/s × 3.6 × 2), for the thrill; the game
+  never says so.
 
 ### 2.3.1 The pod, and the rush
 
