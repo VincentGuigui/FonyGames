@@ -120,7 +120,7 @@ export function draw(ctx: CanvasRenderingContext2D, f: Frame): void {
     ctx.fillRect(0, WALL_Y * k, FIELD_W * k, k * 0.008);
   }
 
-  ctx.fillStyle = f.accent;
+  ctx.fillStyle = '#FFFFFF';
   ctx.beginPath();
   ctx.roundRect((f.paddleX - f.paddleW / 2) * k, PADDLE_Y * k, f.paddleW * k, PADDLE_H * k, k * 0.006);
   ctx.fill();

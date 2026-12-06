@@ -92,13 +92,10 @@ export function serve(f: Field, paddleX: number, me: PlayerId, ms: number): Fiel
   return { ...f, balls: [...f.balls, ball], serial: f.serial + 1 };
 }
 
-/** Where a ball from the other phone appears: just past this screen's wall of bricks, in the open field. */
-export const ENTRY_Y = brickRect({ row: ROWS - 1, col: 0 }).y1 + BALL_R + 0.002;
-
-/** A ball from the other phone, come through its bricks and into my field. */
+/** A ball from the other phone, entering at the top: behind my bricks, the far side of the one wall the two screens share. */
 export function receive(f: Field, b: PongBall): Field {
   if (f.balls.some((x) => x.id === b.id)) return f;
-  return { ...f, balls: [...f.balls, { id: b.id, x: b.x, y: ENTRY_Y, vx: b.vx, vy: Math.abs(b.vy), owner: b.owner, silver: b.silver, rocket: b.rocket, loop: null }] };
+  return { ...f, balls: [...f.balls, { id: b.id, x: b.x, y: BALL_R, vx: b.vx, vy: Math.abs(b.vy), owner: b.owner, silver: b.silver, rocket: b.rocket, loop: null }] };
 }
 
 /** Silver: every ball `owner` has here breaks through bricks until a paddle sends it back. */
@@ -201,10 +198,9 @@ export function step(f0: Field, s: Step, dt: number, ms: number): { field: Field
             out.specials.push(b.owner);
             k.restUntil = ms + SPECIAL_REST_MS;
           }
-        } else {
-          k.alive = false;
-          if (b.silver) continue;
-        }
+        } else k.alive = false;
+        // Silver goes through every brick, gift bricks included.
+        if (b.silver) continue;
         // Bounce off the side it came through: the axis it overlaps least on.
         const ox = Math.min(r.x1 - (b.x - BALL_R), b.x + BALL_R - r.x0);
         const oy = Math.min(r.y1 - (b.y - BALL_R), b.y + BALL_R - r.y0);

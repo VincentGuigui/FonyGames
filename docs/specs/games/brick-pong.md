@@ -22,18 +22,20 @@ paddle and you lose a life; ten lives each.
 
 ## 2. Core loop
 
-In the lobby: *"Hold your phone sideways, its top against your opponent's. Move
-your paddle with a finger, or by turning the phone. Hit a 🎁 brick for a bonus.
-Lose your last ball and you lose a life — 10 each."*
+How to play (`card.ts`): *"Your two phones make one table, with one wall of
+bricks between you."* — break through the bricks to reach your opponent's side;
+hit a 🎁 brick for a bonus; lose your last ball and you lose a life. The control
+picker and the "hold your phone sideways, top against your opponent's" line are
+the lobby's own.
 
 1. Both phones go fullscreen and sideways (Ready / Start, §4). 3·2·1, and each
    player's phone serves one ball from their paddle, at the same time.
 2. A ball bounces off the side edges, the bricks and the paddles. A paddle sends
    it back at an angle that depends on where it hit (the classic Pong rule).
-3. A ball that leaves the **top** of a screen has passed that screen's wall of
-   bricks: it passes to the other phone and appears there just below its bricks,
-   in the open field, mirrored (the phones face each other: my left is their
-   right). It never meets the bricks it has come past.
+3. The two walls of bricks are **one wall** across both screens: a ball that
+   leaves the **top** of a screen passes to the other phone, entering at its top,
+   mirrored (the phones face each other: my left is their right), and meets that
+   screen's bricks from behind.
 4. A brick a ball touches breaks and the ball bounces. A ball's **owner** is the
    player whose paddle last sent it; it is who a gift brick pays.
 5. A ball past a paddle is lost. If it was the last ball on that screen (a serve
@@ -52,7 +54,7 @@ letterboxed into its screen: so a ball crosses from one phone to the other at th
 same place and speed whatever the two screens are.
 
 - Bricks: 4 rows × 10 columns at the top, two of them **gift bricks** (§2.3).
-- Paddle near the bottom, 0.2 wide; ball radius 0.012.
+- Paddle near the bottom, white, 0.2 wide; ball radius 0.012.
 - Ball speed starts at 0.55 field-widths a second and creeps up by 0.01 a second,
   to 0.9.
 
@@ -66,7 +68,7 @@ A gift brick (§2.3) makes the referee draw one of six, at random:
 | **Extended bar** | the earner | Their paddle 1.5× wider for 5 s |
 | **Reduced bar** | **the other player** (the one malus) | Their paddle 0.6× as wide for 5 s |
 | **Wall** | the earner | A wall behind their paddle for 5 s, or until their next bonus: nothing gets past |
-| **Silver ball** | the earner | Every ball they own goes silver: it breaks every brick on its way without bouncing, until a paddle sends it back |
+| **Silver ball** | the earner | Every ball they own goes silver, on both screens: it goes through every brick on its way (gift bricks too, still paying) and bounces only off the sides, until a paddle sends it back or it is lost |
 | **Rocket 🚀** | the earner | The next ball their paddle hits is a rocket: when it reaches the middle of the other screen it flies a full loop, then carries on |
 
 Who it touches is decided by the draw, not by a choice: the reduced bar is the one

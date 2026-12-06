@@ -73,7 +73,7 @@ function Controls({ value, onChange, support }: { value: Control; onChange: (c: 
       </button>
       <button type="button" role="radio" aria-checked={value === 'turn'} class={`pong-options__pick${value === 'turn' ? ' pong-options__pick--on' : ''}`} onClick={() => onChange('turn')}>
         <b>{text({ en: 'Turn 🔄', fr: 'Tourner 🔄' })}</b>
-        <span>{text({ en: 'Turn the phone like a wheel to move the paddle', fr: 'Tournez le téléphone comme un volant pour déplacer la raquette' })}</span>
+        <span>{text({ en: 'Turn the phone like a wheel', fr: 'Tournez le téléphone comme un volant' })}</span>
       </button>
       {value === 'turn' && support === 'unsupported' && (
         <p class="howto__aside">{text({ en: 'This phone has no tilt sensor: pick Drag.', fr: 'Ce téléphone n’a pas de capteur d’inclinaison : choisissez Glisser.' })}</p>

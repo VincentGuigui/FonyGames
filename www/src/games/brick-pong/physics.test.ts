@@ -6,7 +6,6 @@ import {
   PADDLE_Y,
   REFILL_MS,
   ROWS,
-  ENTRY_Y,
   SPECIAL_REST_MS,
   brickRect,
   freshBricks,
@@ -84,10 +83,12 @@ check('a ball leaving the top crosses, mirrored and going down their screen', cr
 const alone = run(withBall(noBricks(), { x: 0.3, y: 0.1, vy: -0.5 }), 500, { solo: true });
 check('alone, the top is a wall', alone.seen.passed.length === 0 && (alone.f.balls[0]?.vy ?? -1) > 0);
 const back = receive(noBricks(), { id: 'x', x: 0.7, vx: -0.2, vy: 0.5, owner: THEM, silver: false, rocket: false });
-check('a ball from the other phone comes in past the wall of bricks, in the open field', back.balls.length === 1 && (back.balls[0]?.y ?? 0) === ENTRY_Y && ENTRY_Y > brickRect({ row: ROWS - 1, col: 0 }).y1 && receive(back, { id: 'x', x: 0.7, vx: -0.2, vy: 0.5, owner: THEM, silver: false, rocket: false }).balls.length === 1);
-const full = receive(freshField(), { id: 'y', x: 0.5, vx: 0, vy: 0.5, owner: THEM, silver: false, rocket: false });
-const ranIn = run(full, 400);
-check('it breaks none of this screen’s bricks on the way in, and keeps going down', ranIn.f.bricks.every((k) => k.alive) && (ranIn.f.balls[0]?.vy ?? -1) > 0 && (ranIn.f.balls[0]?.y ?? 0) > ENTRY_Y);
+check('a ball from the other phone comes in at the top', back.balls.length === 1 && (back.balls[0]?.y ?? 1) < 0.05 && receive(back, { id: 'x', x: 0.7, vx: -0.2, vy: 0.5, owner: THEM, silver: false, rocket: false }).balls.length === 1);
+const full = receive(freshField(), { id: 'y', x: 0.55, vx: 0, vy: 0.5, owner: THEM, silver: false, rocket: false });
+const ranIn = run(full, 300);
+check('it hits this screen’s bricks from behind: one wall across both screens', ranIn.f.bricks.filter((k) => !k.alive).length === 1 && ranIn.seen.passed.length === 1);
+const silverIn = run(receive(freshField(), { id: 'z', x: 0.55, vx: 0, vy: 0.5, owner: THEM, silver: true, rocket: false }), 500);
+check('a silver ball from the other phone goes through this screen’s bricks too', silverIn.f.bricks.filter((k) => !k.alive).length === ROWS && (silverIn.f.balls[0]?.y ?? 0) > brickRect({ row: ROWS - 1, col: 0 }).y1);
 check('a ball lost with others left on the screen costs no life', !costsALife(1, 2) && !costsALife(1, 1) && !costsALife(0, 0));
 check('the last ball lost costs one life', costsALife(1, 0) && costsALife(2, 0));
 
@@ -105,6 +106,8 @@ const sp = { ...freshField(), bricks: freshBricks().map((k) => ({ ...k, alive: k
 const spr = brickRect({ row: 1, col: 2 });
 const gift = run(withBall(sp, { x: (spr.x0 + spr.x1) / 2, y: 0.2, vy: -0.55, owner: THEM }), 400);
 check('a bonus brick does not break, bounces the ball and pays its owner', gift.seen.specials.join() === THEM && gift.f.bricks.some((k) => k.special && k.alive) && (gift.f.balls[0]?.vy ?? -1) > 0);
+const silverGift = run(silverFor(withBall(sp, { x: (spr.x0 + spr.x1) / 2, y: 0.2, vy: -0.55, owner: THEM }), THEM), 400);
+check('a silver ball goes through a bonus brick, still paid, without bouncing', silverGift.seen.specials.join() === THEM && silverGift.seen.passed.length === 1);
 check(`then rests for ${SPECIAL_REST_MS / 1000} s`, (gift.f.bricks.find((k) => k.special && k.alive)?.restUntil ?? 0) > 0);
 const empty = { ...freshField(), bricks: freshBricks().map((k) => ({ ...k, alive: k.special })) };
 const waiting = run(empty, REFILL_MS - 200);
