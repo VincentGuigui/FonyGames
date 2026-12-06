@@ -34,8 +34,8 @@ wins."*
 2. The pod moves forward on its own, accelerating up to a cruise speed.
 3. The player **orbits** (§2.1) to line up rings and avoid obstacles, and
    **jumps** (§2.2) through the eye when a wall is closing.
-4. Each ring touched is +10 % speed, and charges both bonuses (§2.2, §2.3); hits
-   cost speed and the ring bonus.
+4. Rings strung together are a speed combo, and each charges both bonuses
+   (§2.2, §2.3); a hit slows the pod and breaks the combo.
 5. Rivals are drawn as pods on the walls ahead or behind; riding close behind
    one gives a **slipstream** (§2.4).
 6. The first pod through the **core** at the end of the tunnel wins. The others
@@ -93,7 +93,7 @@ more rings have been touched.
 | Bonus | Needs | How | What |
 | --- | --- | --- | --- |
 | **Jump** (orange icon) | the charge | **Tap its icon** | The pod flies through the **eye** at the tunnel's centre for 3 s (`JUMP_MS`), immune to every wall, and touches no ring. It spends 0.45 s going in and 0.45 s coming back. **It keeps turning with the controls the whole time** (Steer, Mouse, Drag), so the ship still rotates in the middle of the screen, and it lands wherever they have taken it |
-| **Boost** (blue icon) | the charge | **Tap its icon** | Speed is **2×** the normal one for 3 s (`BOOST_MS`) |
+| **Boost** (blue icon) | the charge | **Tap its icon** | Speed is **2×** the normal one for 2 s (`BOOST_MS`) |
 
 **No gauge shows the charge.** Once it is full, **an icon for each bonus appears
 either side of the ship** — a blue chevron badge for the boost (`art/icon-boost.png`), an orange one with a centre dot for the jump to the safe zone (`art/icon-jump.png`) — gently
@@ -118,15 +118,21 @@ orange icon to fly through the safe zone." (French in the game.)
 
 - Normal speed `V0` = 40 m/s, reached in ~2 s; the most the referee will believe
   is `VMAX` = 100 m/s (a boost at 2× with slipstream and catch-up on top).
-- **Rings** — hoops standing on the wall, flown through: each is **+10 % speed,
-  up to +50 %** (five rings). A hit never takes it away: it only slows the pod for a moment, and the pod then **gets back to the speed it had**.
-- **Fins / blocks / irises** (wall obstacles): a hit drops speed by 40 %, wobbles
-  the pod for 0.8 s (no steering); the ring bonus and the two bonus counts are
-  kept, they are earned, and the speed climbs back to where it was. The pod never stops.
+- **Every speed change is temporary — 2 s (`EFFECT_MS`)** — and the pod then
+  eases back to the normal speed by itself.
+- **Rings** — hoops standing on the wall, flown through — make a **combo**: each
+  is **+10 % speed, up to +50 %** (five rings), held for 2 s after the last
+  ring. A ring touched before the combo lapses adds to it and holds it 2 s more;
+  once it lapses, the next ring starts a new one.
+- **Fins / blocks / irises** (wall obstacles): a hit drops speed by 40 % for 2 s,
+  wobbles the pod for 0.8 s (no steering) and **breaks the combo**; the charge is
+  kept. The pod never stops.
 - **The speed gauge**, a small bar standing above the pod, is filled in
   proportion to speed, from nothing to twice the normal speed, and coloured along
-  its length: **red** when slow, **lime** at normal speed (a tick marks it),
-  **cyan** at 1.5×, **violet** at 2×, blending through orange.
+  its length in **neon**: **red** when slow, **lime** at normal speed (a tick
+  marks it), **cyan** at 1.5×, **violet** at 2×, blending through orange. Above
+  it the speed is written as a multiple (`1.4x`) in **seven-segment LCD digits**,
+  in the gauge's colour at that speed.
 
 ### 2.3.1 The pod, and the rush
 
@@ -136,8 +142,8 @@ The pod is **the Asteroid Race ship**, cut into its own sheet
 middle of the tunnel. Mine is drawn as the sheet has it; a rival's is tinted
 towards its avatar's colour, so the two read apart.
 
-Near top speed the camera does what a car game's does: from 1.5× the normal speed
-to 2× (`rushOf`, 0 to 1) it **pulls back** (up to 3.5 m further), the field of
+Above normal speed the camera does what a car game's does: in proportion from 1×
+to 2× the normal speed (`rushOf`, 0 to 1) it **pulls back** (up to 3.5 m further), the field of
 view **widens** (up to 10°) and it **shakes**, a few centimetres of fast jitter
 that grows with the square of the rush. With reduced motion none of it happens.
 
@@ -325,5 +331,5 @@ Decided at approval:
    ghost pod is left for later.
 4. **One pod**, tinted with each player's avatar colour.
 
-Open, for playtest: `V0`/`VMAX`, the ring counts (15 / 20), slipstream window,
+Open, for playtest: `V0`/`VMAX`, the 2 s effects, the combo cap, slipstream window,
 vortex pull, `L`, `STEER_GRIP`, the charge (10 rings), section difficulty curve.

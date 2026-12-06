@@ -14,8 +14,11 @@ export type Pod = {
   s: number;
   theta: number;
   v: number;
-  /** Rings touched since the last hit, counting towards the speed bonus (capped by `BONUS_RINGS`). */
+  /** Rings in the current combo: each ring touched before `comboUntil` adds to it, and it lapses then. */
   streak: number;
+  comboUntil: number;
+  /** A hit slows the pod until then. */
+  slowUntil: number;
   /** Rings touched towards the bonuses: both are ready once it is full, and spending either empties it. */
   charge: number;
   /** Until when (ms since the start) a boost lasts. */
@@ -69,9 +72,11 @@ export const JUMP_MS = 3000;
 export const JUMP_EASE = 0.15;
 /** Rings that charge the two bonuses — they share one charge (§2.2). */
 export const CHARGE_RINGS = 10;
-export const BOOST_MS = 3000;
+/** Every speed change is temporary: a boost, a ring combo since its last ring, a hit's slowdown. */
+export const EFFECT_MS = 2000;
+export const BOOST_MS = EFFECT_MS;
 export const BOOST_MULT = 2;
-/** Each ring touched is +10 % speed, up to +50 %. */
+/** Each ring in a combo is +10 % speed, up to +50 %. */
 export const RING_BONUS = 0.1;
 export const BONUS_RINGS = 5;
 export const HIT_KEEP = 0.6;
@@ -82,10 +87,10 @@ export const SLIP_BONUS = 0.08;
 export const PULL_MAX = 0.1;
 export const PULL_FULL_GAP = 200;
 /** How fast speed closes on what it should be, per second. */
-const ACCEL = 1.5;
+const ACCEL = 2.5;
 
 export function fresh(theta = 0): Pod {
-  return { s: 0, theta, v: 0, streak: 0, charge: 0, boostUntil: 0, wobbleUntil: 0, jump: null, finished: false };
+  return { s: 0, theta, v: 0, streak: 0, comboUntil: 0, slowUntil: 0, charge: 0, boostUntil: 0, wobbleUntil: 0, jump: null, finished: false };
 }
 
 /** Spread round the wall at the start, by place in the room. */
@@ -131,15 +136,16 @@ export function depthOf(progress: number): number {
 
 /** The speed the pod is heading for, as a multiple of the normal one. */
 export function targetMultiple(p: Pod, ms: number, input: Input): number {
-  let m = ms < p.boostUntil ? BOOST_MULT : 1 + RING_BONUS * Math.min(BONUS_RINGS, p.streak);
+  const combo = ms < p.comboUntil ? Math.min(BONUS_RINGS, p.streak) : 0;
+  let m = ms < p.boostUntil ? BOOST_MULT : ms < p.slowUntil ? HIT_KEEP : 1 + RING_BONUS * combo;
   if (inSlipstream(p, input.rivals)) m *= 1 + SLIP_BONUS;
   m *= 1 + PULL_MAX * Math.min(1, Math.max(0, input.leader - p.s) / PULL_FULL_GAP);
   return m;
 }
 
-/** How close to top speed the pod is, 0 at 1.5× normal and below, 1 at 2×: what the camera's pull-back and shake follow. */
+/** How far above normal speed the pod is, 0 at 1× and below, 1 at 2×: what the camera's pull-back and shake follow. */
 export function rushOf(v: number): number {
-  return Math.max(0, Math.min(1, (v / VORTEX_V0 - 1.5) / 0.5));
+  return Math.max(0, Math.min(1, v / VORTEX_V0 - 1));
 }
 
 export function targetSpeed(p: Pod, ms: number, input: Input): number {
@@ -193,13 +199,18 @@ export function step(t: Tunnel, p: Pod, input: Input, dt: number, ms: number): {
   for (const o of crossed(t, pod.s, s1)) {
     if (pod.jump || !hits(o, pod.theta, ms)) continue;
     if (o.kind === 'ring') {
-      pod.streak++;
+      // A ring before the combo lapses adds to it and holds it longer; after, it starts a new one.
+      pod.streak = ms < pod.comboUntil ? pod.streak + 1 : 1;
+      pod.comboUntil = ms + EFFECT_MS;
       pod.charge = Math.min(CHARGE_RINGS, pod.charge + 1);
       events.ring++;
       events.touched.push(o);
     } else if (ms >= pod.wobbleUntil) {
       pod.v *= HIT_KEEP;
       pod.wobbleUntil = ms + WOBBLE_MS;
+      pod.slowUntil = ms + EFFECT_MS;
+      pod.streak = 0;
+      pod.comboUntil = 0;
       events.hit = true;
     }
   }

@@ -23,8 +23,8 @@ const SEGMENTS = 48;
 const BEHIND = 12;
 const AHEAD = RINGS * SPACING - BEHIND - SPACING;
 
-export type Sprite = 'ring' | 'fin' | 'wall' | 'pod' | 'core' | 'gauge' | 'burst' | 'icon';
-const KIND: Record<Sprite, number> = { ring: 0, fin: 1, wall: 2, pod: 4, core: 5, gauge: 6, burst: 7, icon: 8 };
+export type Sprite = 'ring' | 'fin' | 'wall' | 'pod' | 'core' | 'gauge' | 'burst' | 'icon' | 'speed';
+const KIND: Record<Sprite, number> = { ring: 0, fin: 1, wall: 2, pod: 4, core: 5, gauge: 6, burst: 7, icon: 8, speed: 9 };
 
 /** The two bonus icons (`art/icon-*.png`): boost, then the jump to the safe zone. They are glows on black, so black is see-through. */
 const ICONS = [boostIcon, jumpIcon];
@@ -58,6 +58,8 @@ export type Frame = {
   me: PodView;
   /** The speed gauge above my pod, 0..1: 0.5 is the normal speed, 1 is twice that. */
   gauge: number;
+  /** My speed as a multiple of the normal one, written above the gauge. */
+  times: number;
   /** How far sideways the pod is pulled, 0..1: the camera backs off so a pod on a side wall stays in view. */
   pull: number;
   rivals: PodView[];
@@ -152,6 +154,34 @@ uniform sampler2D uTex;
 uniform sampler2D uIcons;
 out vec4 outColor;
 float gap(float a, float b) { return abs(mod(a - b + 3.14159265, 6.2831853) - 3.14159265); }
+// Neon, along the gauge: red (slow), orange, lime (normal), cyan (1.5×), violet (2×).
+vec3 gaugeColor(float x) {
+  vec3 c0 = vec3(1.0, 0.08, 0.32);
+  vec3 c1 = vec3(1.0, 0.45, 0.0);
+  vec3 c2 = vec3(0.62, 1.0, 0.0);
+  vec3 c3 = vec3(0.0, 1.0, 0.92);
+  vec3 c4 = vec3(0.78, 0.15, 1.0);
+  return x < 0.25 ? mix(c0, c1, x / 0.25) : x < 0.5 ? mix(c1, c2, (x - 0.25) / 0.25) : x < 0.75 ? mix(c2, c3, (x - 0.5) / 0.25) : mix(c3, c4, (x - 0.75) / 0.25);
+}
+// One LCD segment from a to b: its sharp body and its glow.
+vec2 seg(vec2 q, vec2 a, vec2 b) {
+  vec2 pa = q - a, ba = b - a;
+  float d = length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0));
+  return vec2(1.0 - smoothstep(0.045, 0.07, d), 1.0 - smoothstep(0.0, 0.2, d));
+}
+// A seven-segment digit in a 0..1 cell (y up): x = lit, y = glow, z = the unlit ghost of every segment.
+vec3 digit(vec2 q, int n) {
+  int m = n == 0 ? 0x3F : n == 1 ? 0x06 : n == 2 ? 0x5B : n == 3 ? 0x4F : n == 4 ? 0x66 : n == 5 ? 0x6D : n == 6 ? 0x7D : n == 7 ? 0x07 : n == 8 ? 0x7F : 0x6F;
+  q.x -= (q.y - 0.5) * 0.18;
+  vec2 s[7] = vec2[7](seg(q, vec2(0.28, 0.9), vec2(0.72, 0.9)), seg(q, vec2(0.8, 0.83), vec2(0.8, 0.57)), seg(q, vec2(0.8, 0.43), vec2(0.8, 0.17)),
+    seg(q, vec2(0.28, 0.1), vec2(0.72, 0.1)), seg(q, vec2(0.2, 0.43), vec2(0.2, 0.17)), seg(q, vec2(0.2, 0.83), vec2(0.2, 0.57)), seg(q, vec2(0.28, 0.5), vec2(0.72, 0.5)));
+  vec3 o = vec3(0.0);
+  for (int i = 0; i < 7; i++) {
+    float on = float((m >> i) & 1);
+    o = max(o, vec3(s[i].x * on, s[i].y * on, s[i].x));
+  }
+  return o;
+}
 void main() {
   vec2 p = vUv;
   float r = length(p);
@@ -197,15 +227,31 @@ void main() {
     float flash = (1.0 - smoothstep(0.0, 0.6, r)) * pow(1.0 - k, 3.0);
     c.rgb = mix(c.rgb, vec3(1.0, 0.97, 0.8), flash + 0.3 * spark);
     c.a *= clamp(shock + spark + flash, 0.0, 1.0);
+  } else if (uKind == 9) {
+    // My speed above the gauge, LCD style: "1.4x", in the gauge's colour at that speed.
+    float u = (p.x * 0.5 + 0.5) * 3.0;
+    vec2 q = vec2(fract(u), p.y * 0.5 + 0.5);
+    int cell = int(floor(u));
+    int n = int(uParam.y + 0.5);
+    vec3 o;
+    if (cell == 0) {
+      o = digit(q, n / 10);
+      vec2 dp = vec2(1.0 - smoothstep(0.05, 0.08, length(q - vec2(0.96, 0.1))), 1.0 - smoothstep(0.0, 0.2, length(q - vec2(0.96, 0.1))));
+      o = max(o, vec3(dp, dp.x));
+    } else if (cell == 1) {
+      o = digit(q, n - (n / 10) * 10);
+    } else {
+      vec2 a = seg(q, vec2(0.22, 0.12), vec2(0.62, 0.55));
+      vec2 b = seg(q, vec2(0.22, 0.55), vec2(0.62, 0.12));
+      o = vec3(max(a, b), 0.0);
+    }
+    vec3 col = gaugeColor(clamp(uParam.x, 0.0, 1.0));
+    c.rgb = mix(col * 0.6, mix(col, vec3(1.0), 0.35), o.x);
+    c.a = max(max(o.x, o.y * 0.45), o.z * 0.12);
   } else {
-    // The gauge: a track, filled left to right from red (slow) through orange, lime (normal) and cyan (1.5×) to violet (2×).
+    // The gauge: a track filled left to right, its fill glowing hottest along the middle.
     float x = p.x * 0.5 + 0.5;
-    vec3 c0 = vec3(1.0, 0.23, 0.31);
-    vec3 c1 = vec3(1.0, 0.54, 0.24);
-    vec3 c2 = vec3(0.78, 0.95, 0.23);
-    vec3 c3 = vec3(0.18, 0.9, 0.84);
-    vec3 c4 = vec3(0.69, 0.36, 1.0);
-    vec3 g = x < 0.25 ? mix(c0, c1, x / 0.25) : x < 0.5 ? mix(c1, c2, (x - 0.25) / 0.25) : x < 0.75 ? mix(c2, c3, (x - 0.5) / 0.25) : mix(c3, c4, (x - 0.75) / 0.25);
+    vec3 g = gaugeColor(x) * (1.0 + 0.5 * (1.0 - abs(p.y)));
     float fill = step(x, uParam.x);
     float tick = 1.0 - smoothstep(0.0, 0.012, abs(x - 0.5));
     c.rgb = mix(vec3(0.1, 0.05, 0.15), g, fill);
@@ -507,6 +553,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
       }
       if (p === me) {
         // The speed gauge, a small bar standing above the pod.
+        quads.push({ depth: d - 0.021, kind: 'speed', centre: add(at, scale(inward, 1.36)), u: scale(tangentOf(inward), 0.3), v: scale(inward, 0.17), color: [1, 1, 1, 1], param: [f.gauge, Math.max(0, Math.min(99, Math.round(f.times * 10))), 0, 0] });
         quads.push({ depth: d - 0.02, kind: 'gauge', centre: add(at, scale(inward, 1.1)), u: scale(tangentOf(inward), 0.7), v: scale(inward, 0.07), color: [1, 1, 1, 1], param: [f.gauge, 0, 0, 0] });
       }
     }

@@ -1,6 +1,6 @@
 import { VORTEX_V0, VORTEX_VMAX } from '../../../../shared/protocol';
 import { wrapAngle, type Obstacle, type Tunnel } from '../../../../shared/vortex';
-import { BOOST_MS, CHARGE_RINGS, DRAG_BACKLOG, DRAG_GAIN, FOLLOW_MAX, JUMP_MS, ORBIT_MAX, RING_BONUS, boostReady, depthOf, fresh, iconAt, jumpReady, takeDrag, rushOf, startAngle, step, type Input, type Pod } from './game';
+import { BOOST_MS, CHARGE_RINGS, EFFECT_MS, HIT_KEEP, targetMultiple, DRAG_BACKLOG, DRAG_GAIN, FOLLOW_MAX, JUMP_MS, ORBIT_MAX, RING_BONUS, boostReady, depthOf, fresh, iconAt, jumpReady, takeDrag, rushOf, startAngle, step, type Input, type Pod } from './game';
 
 /** One phone's pod. Module: vortex/game.ts · spec §2 */
 
@@ -48,10 +48,19 @@ check('off to one side, it does not', Math.abs(wide.v - cruise.v) < 0.5);
 
 console.log('\nrings (§2.3)');
 const rings = (n: number, gap = 15) => tunnel(Array.from({ length: n }, (_, i) => ob('ring', 60 + i * gap)));
-const four = fly(rings(4), fresh(), 6000).p;
-check('each ring touched is +10 % speed', four.streak === 4 && Math.abs(four.v / VORTEX_V0 - (1 + 4 * RING_BONUS)) < 0.03, four.v / VORTEX_V0);
-const many = fly(rings(30, 12), fresh(), 14_000).p;
-check('and no more than +50 %', many.v / VORTEX_V0 < 1.52 && many.v / VORTEX_V0 > 1.45, many.v / VORTEX_V0);
+const cruising = (): Pod => ({ ...fresh(), v: VORTEX_V0 });
+const combo = (streak: number, comboUntil: number): Pod => ({ ...fresh(), streak, comboUntil });
+check('a combo of four rings is +40 % while it holds', Math.abs(targetMultiple(combo(4, 3000), 1000, input()) - (1 + 4 * RING_BONUS)) < 1e-9);
+check('no more than +50 %', Math.abs(targetMultiple(combo(9, 3000), 1000, input()) - 1.5) < 1e-9);
+check('once it lapses, the pod heads back to normal', targetMultiple(combo(4, 3000), 3000, input()) === 1);
+const four = fly(rings(4), cruising(), 2800);
+check(`rings close together build a combo, held ${EFFECT_MS / 1000} s past the last`, four.p.streak === 4 && four.p.comboUntil > 2800, [four.p.streak, four.p.comboUntil]);
+const apart = fly(rings(3, 150), cruising(), 12_000);
+check('rings too far apart each start a new combo', apart.seen.ring === 3 && apart.p.streak === 1, apart.p.streak);
+const settled = fly(rings(4), cruising(), 9000).p;
+check('the speed comes back to normal by itself', Math.abs(settled.v - VORTEX_V0) < 1.5, settled.v);
+const many = fly(rings(30, 12), cruising(), 6000).p;
+check('a long combo tops out at +50 %', many.v / VORTEX_V0 < 1.52 && many.v / VORTEX_V0 > 1.45, many.v / VORTEX_V0);
 check('rings across the tunnel are not touched', fly(rings(14), fresh(Math.PI), 10_000).seen.ring === 0);
 
 console.log('\nrings explode when touched');
@@ -69,8 +78,10 @@ check('a fin on its line is hit', after.seen.hits === 1);
 check('the hit costs speed', after.p.v < before.v && after.p.s > before.s);
 const slowed = fly(fin, fresh(), 5000, {}).p;
 check('and the speed comes back after it, to what it was', Math.abs(fly(fin, fresh(), 12_000, {}).p.v - slowed.v) < 1.5 && Math.abs(fly(fin, fresh(), 12_000, {}).p.v - VORTEX_V0) < 1.5, fly(fin, fresh(), 12_000, {}).p.v);
-const keeps = fly(tunnel([...rings(5).obstacles, ob('fin', 300)]), fresh(), 20_000).p;
-check('ring bonus survives a hit: ten seconds on it is back to the speed the rings earned', keeps.streak === 5 && Math.abs(keeps.v / VORTEX_V0 - (1 + 5 * RING_BONUS)) < 0.04, [keeps.streak, keeps.v / VORTEX_V0]);
+const broken = fly(tunnel([...rings(4).obstacles, ob('fin', 130)]), cruising(), 3600);
+check('a hit breaks the combo', broken.seen.hits === 1 && broken.p.streak === 0 && broken.p.comboUntil === 0, broken.p.streak);
+const jolt = step(tunnel([ob('fin', 5)]), cruising(), input(), 0.2, 1000).pod;
+check(`and slows the pod for ${EFFECT_MS / 1000} s`, jolt.slowUntil === 1000 + EFFECT_MS && targetMultiple(jolt, 2500, input()) === HIT_KEEP && targetMultiple(jolt, 3000, input()) === 1);
 check('a fin elsewhere is not hit', fly(fin, fresh(1.5), 6000).seen.hits === 0);
 
 console.log('\norbit (§2.1)');
@@ -135,7 +146,7 @@ check('depth: out to the eye, a long hold, and back', depthOf(0) === 0 && depthO
 const boosted = fly(empty, full({ charge: CHARGE_RINGS }), BOOST_MS - 300, (at) => ({ boost: at < 20 }));
 check('a boost spends its charge and doubles the speed', boosted.seen.boosted === 1 && boosted.p.charge === 0 && boosted.p.v > VORTEX_V0 * 1.85 && boosted.p.v <= VORTEX_V0 * 2.05, boosted.p.v);
 const spent = fly(empty, full({ charge: CHARGE_RINGS }), BOOST_MS + 3500, (at) => ({ boost: at < 20 }));
-check('after 3 s it is over, and the pod is back to normal', Math.abs(spent.p.v - VORTEX_V0) < 1.5, spent.p.v);
+check('then it is over, and the pod is back to normal', Math.abs(spent.p.v - VORTEX_V0) < 1.5, spent.p.v);
 check('a boost cannot be re-fired while it runs', fly(empty, full({ charge: CHARGE_RINGS }), 500, () => ({ boost: true })).seen.boosted === 1);
 
 console.log('\nthe bonus icons are the buttons');
@@ -148,11 +159,11 @@ check('a bonus that is not ready ignores its icon', hit(120, 640, false, true) =
 check('no icons showing, no touch counts', iconAt(null, 120, 640, 400, 800, true, true) === null);
 check('on a wide screen the target grows with it', iconAt(spots, 0.3 * 1200 + 150, 640, 1200, 800, true, true) === 'boost');
 
-console.log('\nthe rush: pull-back and shake near top speed');
-check('none up to 1.5× normal speed', rushOf(0) === 0 && rushOf(VORTEX_V0) === 0 && rushOf(VORTEX_V0 * 1.5) === 0);
+console.log('\nthe rush: pull-back and shake above normal speed');
+check('none at normal speed or below', rushOf(0) === 0 && rushOf(VORTEX_V0) === 0);
 check('full at 2×, and no more beyond it', rushOf(VORTEX_V0 * 2) === 1 && rushOf(VORTEX_V0 * 3) === 1);
-check('rising in between', Math.abs(rushOf(VORTEX_V0 * 1.75) - 0.5) < 1e-9);
-check('a boost brings it on, the ring bonus alone does not', fly(empty, { ...fresh(), charge: CHARGE_RINGS }, 2500, (at) => ({ boost: at < 20 })).p.v / VORTEX_V0 > 1.9 && rushOf(many.v) === 0);
+check('in proportion in between', Math.abs(rushOf(VORTEX_V0 * 1.5) - 0.5) < 1e-9);
+check('a ring combo brings half of it, a boost all of it', Math.abs(rushOf(many.v) - 0.5) < 0.03 && rushOf(fly(empty, { ...cruising(), charge: CHARGE_RINGS }, 1900, (at) => ({ boost: at < 20 })).p.v) > 0.9);
 
 console.log('\nthe core');
 const short = tunnel([], [], 100);
