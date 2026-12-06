@@ -1,10 +1,8 @@
 import {
-  PONG_BRICKS_PER_BONUS,
   PONG_CAP_MS,
   PONG_COUNTDOWN_MS,
   PONG_EFFECT_MS,
   PONG_LIVES,
-  PONG_MAX_BRICKS_REPORT,
   PONG_MAX_PLAYERS,
   PONG_MIN_PLAYERS,
   PONG_SPECIAL_MIN_GAP_MS,
@@ -19,8 +17,8 @@ import { cleanBall, drawKind, targetOf } from '../shared/brickPong';
 /**
  * Brick Pong's referee. Spec: docs/specs/games/brick-pong.md §6–§8
  *
- * The phones run the balls; this keeps the lives and the brick counts, draws
- * every bonus, relays a ball from one phone to the other, and ends the game.
+ * The phones run the balls; this keeps the lives, draws every bonus, relays a
+ * ball from one phone to the other, and ends the game.
  */
 
 export type BrickPong = PongState;
@@ -47,7 +45,7 @@ function broadcast(ctx: Ctx, s: BrickPong): void {
   ctx.broadcast({ t: 'brick-pong', s: ctx.nextSeq(), d: toState(s) });
 }
 
-const fresh = (): PongPlayer => ({ lives: PONG_LIVES, bricks: 0, wideUntil: 0, narrowUntil: 0, wallUntil: 0, specialAt: 0 });
+const fresh = (): PongPlayer => ({ lives: PONG_LIVES, wideUntil: 0, narrowUntil: 0, wallUntil: 0, specialAt: 0 });
 
 export async function startBrickPong(ctx: Ctx, roundId: number, connected: PlayerId[], solo = false): Promise<boolean> {
   if (!enoughToStart(connected.length, [PONG_MIN_PLAYERS, PONG_MAX_PLAYERS], solo)) return false;
@@ -96,21 +94,6 @@ export async function onPass(ctx: Ctx, playerId: PlayerId, roundId: number, rawB
   const ball = cleanBall(rawBall, s.seats);
   if (!to || !ball) return;
   ctx.broadcast({ t: 'brick-pong-ball', s: ctx.nextSeq(), d: { roundId, to, ball } });
-}
-
-export async function onBricks(ctx: Ctx, playerId: PlayerId, roundId: number, owner: unknown, rawN: unknown): Promise<void> {
-  const s = await ctx.load();
-  if (!live(s, roundId) || !s.seats.includes(playerId)) return;
-  if (typeof owner !== 'string' || !s.players[owner]) return;
-  if (typeof rawN !== 'number' || !Number.isInteger(rawN) || rawN < 1 || rawN > PONG_MAX_BRICKS_REPORT) return;
-  const p = s.players[owner] as PongPlayer;
-  p.bricks += rawN;
-  while (p.bricks >= PONG_BRICKS_PER_BONUS) {
-    p.bricks -= PONG_BRICKS_PER_BONUS;
-    draw(ctx, s, owner);
-  }
-  await ctx.save(s);
-  broadcast(ctx, s);
 }
 
 export async function onSpecial(ctx: Ctx, playerId: PlayerId, roundId: number, owner: unknown): Promise<void> {

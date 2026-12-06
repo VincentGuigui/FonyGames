@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
-import { PONG_BRICKS_PER_BONUS, PONG_LIVES, PONG_MAX_PLAYERS, PONG_MIN_PLAYERS, type PongBonusKind, type PongState, type ServerMessage } from '../../../../shared/protocol';
+import { PONG_LIVES, PONG_MAX_PLAYERS, PONG_MIN_PLAYERS, type PongBonusKind, type PongState, type ServerMessage } from '../../../../shared/protocol';
 import { enoughToStart } from '../../../../shared/players';
 import { useGameRoom } from '../../core/room/useRoom';
 import { useSoloTesting } from '../../core/useSolo';
@@ -14,7 +14,7 @@ import { useGameText } from '../../core/i18n/gameText';
 import { colorFor, loadAvatarColors } from '../../core/avatarColor';
 import { downVector } from '../../core/sensors/gravity';
 import { orientationSupport, requestOrientation, type OrientationSupport } from '../../core/sensors/orientation';
-import { MAX_OWN_BALLS, SERVE_DELAY_MS, freshField, ownBalls, paddleWidth, receive, serve, silverFor, step, type Field } from './physics';
+import { MAX_OWN_BALLS, costsALife, SERVE_DELAY_MS, freshField, ownBalls, paddleWidth, receive, serve, silverFor, step, type Field } from './physics';
 import { draw, fieldX } from './render';
 import './brick-pong.css';
 
@@ -88,7 +88,7 @@ function Controls({ value, onChange, support }: { value: Control; onChange: (c: 
   );
 }
 
-type Hud = { mine: number; theirs: number; bricks: number; countdown: number };
+type Hud = { mine: number; theirs: number; countdown: number };
 
 function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Element {
   const t = useT();
@@ -152,7 +152,7 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
   const seenDraws = useRef(0);
   const serveAt = useRef<number[]>([]);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [hud, setHud] = useState<Hud>({ mine: PONG_LIVES, theirs: PONG_LIVES, bricks: 0, countdown: 0 });
+  const [hud, setHud] = useState<Hud>({ mine: PONG_LIVES, theirs: PONG_LIVES, countdown: 0 });
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const toastSeq = useRef(0);
   const say = useCallback((msg: string) => {
@@ -251,9 +251,9 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
         if (r.out.rocketUsed) rocketArmed.current = false;
         const c = clientRef.current;
         for (const ball of r.out.passed) c?.send({ t: 'pong-pass', d: { roundId: st.roundId, ball } });
-        for (const [owner, n] of r.out.broken) c?.send({ t: 'pong-bricks', d: { roundId: st.roundId, owner, n } });
         for (const owner of r.out.specials) c?.send({ t: 'pong-special', d: { roundId: st.roundId, owner } });
-        for (let i = 0; i < r.out.missed; i++) {
+        // A ball lost costs a life only when it was the last one on this screen (a serve on its way counts).
+        if (costsALife(r.out.missed, r.field.balls.length + serveAt.current.length)) {
           c?.send({ t: 'pong-miss', d: { roundId: st.roundId } });
           serveAt.current.push(at + SERVE_DELAY_MS);
           if ('vibrate' in navigator) navigator.vibrate?.(80);
@@ -286,8 +286,8 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
         reduced,
       });
 
-      const hudNow = { mine: mine?.lives ?? 0, theirs: them ? (st.players[them]?.lives ?? 0) : 0, bricks: mine?.bricks ?? 0, countdown: ms < 0 ? Math.ceil(-ms / 1000) : 0 };
-      setHud((p) => (p.mine === hudNow.mine && p.theirs === hudNow.theirs && p.bricks === hudNow.bricks && p.countdown === hudNow.countdown ? p : hudNow));
+      const hudNow = { mine: mine?.lives ?? 0, theirs: them ? (st.players[them]?.lives ?? 0) : 0, countdown: ms < 0 ? Math.ceil(-ms / 1000) : 0 };
+      setHud((p) => (p.mine === hudNow.mine && p.theirs === hudNow.theirs && p.countdown === hudNow.countdown ? p : hudNow));
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
@@ -344,9 +344,6 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
         />
         <div class="pong__hud">
           <span class="pong__lives">❤️ {hud.mine}</span>
-          <span class="pong__bricks">
-            🧱 {hud.bricks}/{PONG_BRICKS_PER_BONUS}
-          </span>
           {!state.solo && <span class="pong__lives pong__lives--them">{text({ en: `Them ❤️ ${hud.theirs}`, fr: `Eux ❤️ ${hud.theirs}` })}</span>}
         </div>
         {hud.countdown > 0 && <p class="pong__overlay" aria-live="assertive">{hud.countdown}</p>}

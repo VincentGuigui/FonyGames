@@ -6,11 +6,13 @@ import {
   PADDLE_Y,
   REFILL_MS,
   ROWS,
+  ENTRY_Y,
   SPECIAL_REST_MS,
   brickRect,
   freshBricks,
   freshField,
   paddleWidth,
+  costsALife,
   receive,
   serve,
   silverFor,
@@ -43,12 +45,11 @@ const withBall = (f: Field, b: Partial<Ball>): Field => ({ ...f, balls: [...f.ba
 /** Run for `ms` at 60 fps from `start`, collecting what happened. */
 function run(f0: Field, ms: number, s: Partial<Step> = {}, start = 0) {
   let f = f0;
-  const seen = { passed: [] as ReturnType<typeof step>['out']['passed'], broken: new Map<string, number>(), specials: [] as string[], missed: 0, rocketUsed: false };
+  const seen = { passed: [] as ReturnType<typeof step>['out']['passed'], specials: [] as string[], missed: 0, rocketUsed: false };
   for (let t = start; t < start + ms; t += 1000 / 60) {
     const r = step(f, { ...base, ...s }, 1 / 60, t + 1000 / 60);
     f = r.field;
     seen.passed.push(...r.out.passed);
-    for (const [k, v] of r.out.broken) seen.broken.set(k, (seen.broken.get(k) ?? 0) + v);
     seen.specials.push(...r.out.specials);
     seen.missed += r.out.missed;
     seen.rocketUsed ||= r.out.rocketUsed;
@@ -83,17 +84,22 @@ check('a ball leaving the top crosses, mirrored and going down their screen', cr
 const alone = run(withBall(noBricks(), { x: 0.3, y: 0.1, vy: -0.5 }), 500, { solo: true });
 check('alone, the top is a wall', alone.seen.passed.length === 0 && (alone.f.balls[0]?.vy ?? -1) > 0);
 const back = receive(noBricks(), { id: 'x', x: 0.7, vx: -0.2, vy: 0.5, owner: THEM, silver: false, rocket: false });
-check('a ball from the other phone comes in at the top', back.balls.length === 1 && (back.balls[0]?.y ?? 1) < 0.05 && receive(back, { id: 'x', x: 0.7, vx: -0.2, vy: 0.5, owner: THEM, silver: false, rocket: false }).balls.length === 1);
+check('a ball from the other phone comes in past the wall of bricks, in the open field', back.balls.length === 1 && (back.balls[0]?.y ?? 0) === ENTRY_Y && ENTRY_Y > brickRect({ row: ROWS - 1, col: 0 }).y1 && receive(back, { id: 'x', x: 0.7, vx: -0.2, vy: 0.5, owner: THEM, silver: false, rocket: false }).balls.length === 1);
+const full = receive(freshField(), { id: 'y', x: 0.5, vx: 0, vy: 0.5, owner: THEM, silver: false, rocket: false });
+const ranIn = run(full, 400);
+check('it breaks none of this screen’s bricks on the way in, and keeps going down', ranIn.f.bricks.every((k) => k.alive) && (ranIn.f.balls[0]?.vy ?? -1) > 0 && (ranIn.f.balls[0]?.y ?? 0) > ENTRY_Y);
+check('a ball lost with others left on the screen costs no life', !costsALife(1, 2) && !costsALife(1, 1) && !costsALife(0, 0));
+check('the last ball lost costs one life', costsALife(1, 0) && costsALife(2, 0));
 
-console.log('\nbricks (§2, §2.2)');
+console.log('\nbricks (§2, §2.3)');
 const one = { ...freshField(), bricks: freshBricks().map((k) => ({ ...k, alive: k.row === 3 && k.col === 4 })) };
 const r = brickRect({ row: 3, col: 4 });
 const broke = run(withBall(one, { x: (r.x0 + r.x1) / 2, y: 0.25, vy: -0.55, owner: THEM }), 600);
-check('a brick a ball touches breaks, credited to the ball owner', broke.seen.broken.get(THEM) === 1 && !broke.f.bricks.some((k) => k.alive && !k.special));
+check('a brick a ball touches breaks', !broke.f.bricks.some((k) => k.alive && !k.special));
 check('and the ball bounces back', (broke.f.balls[0]?.vy ?? -1) > 0 || broke.seen.missed + broke.f.balls.length >= 1);
 const wallOf = { ...freshField(), bricks: freshBricks().map((k) => ({ ...k, special: false, alive: k.col === 5 })) };
 const silver = run(silverFor(withBall(wallOf, { x: 0.55, y: 0.25, vy: -0.55, owner: THEM }), THEM), 800);
-check('a silver ball breaks every brick on its way and goes through', (silver.seen.broken.get(THEM) ?? 0) === ROWS && silver.seen.passed.length === 1);
+check('a silver ball breaks every brick on its way and goes through', !silver.f.bricks.some((k) => k.alive) && silver.seen.passed.length === 1);
 check('silver is only for the earner', silverFor(withBall(noBricks(), { owner: ME }), THEM).balls[0]?.silver === false);
 const sp = { ...freshField(), bricks: freshBricks().map((k) => ({ ...k, alive: k.special && k.col === 2 })) };
 const spr = brickRect({ row: 1, col: 2 });

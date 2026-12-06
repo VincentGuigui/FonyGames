@@ -6,7 +6,7 @@ import { FIELD_H, FIELD_W, mirror } from '../../../../shared/brickPong';
  *
  * Pure: the room feeds it time, the paddle and the effects in force, and gets
  * back the half-field and what happened on it — balls that crossed the net,
- * bricks broken (by whose ball), bonus bricks hit, balls missed.
+ * bonus bricks hit, balls missed.
  *
  * Field units: 1 wide, 0.5 tall, y down from the net at the top.
  */
@@ -45,10 +45,9 @@ export type Field = { balls: Ball[]; bricks: Brick[]; refillAt: number | null; s
 export type Out = {
   /** Balls that crossed the net, already in the other phone's frame. */
   passed: PongBall[];
-  /** Bricks broken here, by owner. */
-  broken: Map<PlayerId, number>;
   /** Owners whose ball hit a bonus brick here. */
   specials: PlayerId[];
+  /** Balls lost behind the paddle. */
   missed: number;
   /** A ball bounced off something, for a sound. */
   bounced: boolean;
@@ -93,16 +92,22 @@ export function serve(f: Field, paddleX: number, me: PlayerId, ms: number): Fiel
   return { ...f, balls: [...f.balls, ball], serial: f.serial + 1 };
 }
 
-/** A ball from the other phone, entering at the top. */
+/** Where a ball from the other phone appears: just past this screen's wall of bricks, in the open field. */
+export const ENTRY_Y = brickRect({ row: ROWS - 1, col: 0 }).y1 + BALL_R + 0.002;
+
+/** A ball from the other phone, come through its bricks and into my field. */
 export function receive(f: Field, b: PongBall): Field {
   if (f.balls.some((x) => x.id === b.id)) return f;
-  return { ...f, balls: [...f.balls, { id: b.id, x: b.x, y: BALL_R, vx: b.vx, vy: Math.abs(b.vy), owner: b.owner, silver: b.silver, rocket: b.rocket, loop: null }] };
+  return { ...f, balls: [...f.balls, { id: b.id, x: b.x, y: ENTRY_Y, vx: b.vx, vy: Math.abs(b.vy), owner: b.owner, silver: b.silver, rocket: b.rocket, loop: null }] };
 }
 
 /** Silver: every ball `owner` has here breaks through bricks until a paddle sends it back. */
 export function silverFor(f: Field, owner: PlayerId): Field {
   return { ...f, balls: f.balls.map((b) => (b.owner === owner ? { ...b, silver: true } : b)) };
 }
+
+/** A ball lost costs a life only when no other ball is left on this screen (or on its way to it). */
+export const costsALife = (missed: number, ballsLeft: number): boolean => missed > 0 && ballsLeft === 0;
 
 export const ownBalls = (f: Field, me: PlayerId): number => f.balls.filter((b) => b.owner === me).length;
 
@@ -118,7 +123,7 @@ export type Step = {
 
 /** `dt` seconds pass; `ms` is the time since the start, after them. */
 export function step(f0: Field, s: Step, dt: number, ms: number): { field: Field; out: Out } {
-  const out: Out = { passed: [], broken: new Map(), specials: [], missed: 0, bounced: false, rocketUsed: false };
+  const out: Out = { passed: [], specials: [], missed: 0, bounced: false, rocketUsed: false };
   const bricks = f0.bricks.map((b) => ({ ...b }));
   const speed = speedAt(ms);
   const balls: Ball[] = [];
@@ -198,7 +203,6 @@ export function step(f0: Field, s: Step, dt: number, ms: number): { field: Field
           }
         } else {
           k.alive = false;
-          out.broken.set(b.owner, (out.broken.get(b.owner) ?? 0) + 1);
           if (b.silver) continue;
         }
         // Bounce off the side it came through: the axis it overlaps least on.

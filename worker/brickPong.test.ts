@@ -1,6 +1,6 @@
-import { PONG_BRICKS_PER_BONUS, PONG_CAP_MS, PONG_COUNTDOWN_MS, PONG_EFFECT_MS, PONG_LIVES, PONG_SPECIAL_MIN_GAP_MS, type PongBall, type ServerMessage } from '../shared/protocol';
+import { PONG_CAP_MS, PONG_COUNTDOWN_MS, PONG_EFFECT_MS, PONG_LIVES, PONG_SPECIAL_MIN_GAP_MS, type PongBall, type ServerMessage } from '../shared/protocol';
 import { FIELD_W, cleanBall, drawKind, mirror, targetOf } from '../shared/brickPong';
-import { onBricks, onMiss, onPass, onPlayerGone, onSpecial, startBrickPong, tick, type BrickPong, type Ctx } from './brickPong';
+import { onMiss, onPass, onPlayerGone, onSpecial, startBrickPong, tick, type BrickPong, type Ctx } from './brickPong';
 
 /** Brick Pong's referee and shared rules. Spec: docs/specs/games/brick-pong.md §2, §6–§8 */
 
@@ -73,27 +73,17 @@ await onPass(h.ctx, 'stranger', 1, across);
 await onPass(h.ctx, A, 9, across);
 check('junk, a stranger and a stale round are not relayed', h.sent.length === 0);
 
-console.log('\nbricks and draws (§2.2)');
-const d = await playing([0.1]);
-await onBricks(d.ctx, B, 1, A, PONG_BRICKS_PER_BONUS - 1);
-check('six bricks, no draw yet', d.state().draws.length === 0 && d.state().players[A]?.bricks === PONG_BRICKS_PER_BONUS - 1);
-await onBricks(d.ctx, B, 1, A, 2);
-check('the seventh draws, credited to the ball owner whichever phone saw it', d.state().draws.length === 1 && d.state().draws[0]?.from === A && d.state().players[A]?.bricks === 1);
-await onBricks(d.ctx, A, 1, A, 14);
-check('fourteen at once are two draws', d.state().draws.length === 3);
-await onBricks(d.ctx, A, 1, A, 999);
-await onBricks(d.ctx, A, 1, 'stranger', 3);
-await onBricks(d.ctx, A, 1, A, 1.5);
-check('absurd counts and strangers are ignored', d.state().draws.length === 3 && d.state().players[A]?.bricks === 1);
+console.log('\ndraws (§2.2)');
 const narrow = await playing([0.45]);
-await onBricks(narrow.ctx, A, 1, A, PONG_BRICKS_PER_BONUS);
+await onSpecial(narrow.ctx, A, 1, A);
 check('a reduced bar shrinks the other player for 5 s', narrow.state().draws[0]?.kind === 'narrow' && narrow.state().draws[0]?.to === B && narrow.state().players[B]?.narrowUntil === narrow.now() + PONG_EFFECT_MS);
 const wall = await playing([0.55, 0.1]);
-await onBricks(wall.ctx, A, 1, A, PONG_BRICKS_PER_BONUS);
+await onSpecial(wall.ctx, A, 1, A);
 check('a wall stands behind the earner', wall.state().players[A]?.wallUntil === wall.now() + PONG_EFFECT_MS);
 await onMiss(wall.ctx, A, 1);
 check('nothing gets past it', wall.state().players[A]?.lives === PONG_LIVES);
-await onBricks(wall.ctx, A, 1, A, PONG_BRICKS_PER_BONUS);
+wall.advance(PONG_SPECIAL_MIN_GAP_MS);
+await onSpecial(wall.ctx, A, 1, A);
 check('until the earner draws again', wall.state().players[A]?.wallUntil === 0 && wall.state().draws[1]?.kind === 'multi');
 
 console.log('\nbonus bricks (§2.3)');
