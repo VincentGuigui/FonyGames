@@ -49,7 +49,7 @@ check('off to one side, it does not', Math.abs(wide.v - cruise.v) < 0.5);
 console.log('\nrings (§2.3)');
 const rings = (n: number, gap = 15) => tunnel(Array.from({ length: n }, (_, i) => ob('ring', 60 + i * gap)));
 const four = fly(rings(4), fresh(), 6000).p;
-check('each ring touched is +5 % speed', four.streak === 4 && Math.abs(four.v / VORTEX_V0 - (1 + 4 * RING_BONUS)) < 0.03, four.v / VORTEX_V0);
+check('each ring touched is +10 % speed', four.streak === 4 && Math.abs(four.v / VORTEX_V0 - (1 + 4 * RING_BONUS)) < 0.03, four.v / VORTEX_V0);
 const many = fly(rings(30, 12), fresh(), 14_000).p;
 check('and no more than +50 %', many.v / VORTEX_V0 < 1.52 && many.v / VORTEX_V0 > 1.45, many.v / VORTEX_V0);
 check('rings across the tunnel are not touched', fly(rings(14), fresh(Math.PI), 10_000).seen.ring === 0);
@@ -70,7 +70,7 @@ check('the hit costs speed', after.p.v < before.v && after.p.s > before.s);
 const slowed = fly(fin, fresh(), 5000, {}).p;
 check('and the speed comes back after it, to what it was', Math.abs(fly(fin, fresh(), 12_000, {}).p.v - slowed.v) < 1.5 && Math.abs(fly(fin, fresh(), 12_000, {}).p.v - VORTEX_V0) < 1.5, fly(fin, fresh(), 12_000, {}).p.v);
 const keeps = fly(tunnel([...rings(5).obstacles, ob('fin', 300)]), fresh(), 20_000).p;
-check('ring bonus survives a hit: ten seconds on it is back to the speed the rings earned', keeps.streak === 5 && Math.abs(keeps.v / VORTEX_V0 - 1.25) < 0.04, [keeps.streak, keeps.v / VORTEX_V0]);
+check('ring bonus survives a hit: ten seconds on it is back to the speed the rings earned', keeps.streak === 5 && Math.abs(keeps.v / VORTEX_V0 - (1 + 5 * RING_BONUS)) < 0.04, [keeps.streak, keeps.v / VORTEX_V0]);
 check('a fin elsewhere is not hit', fly(fin, fresh(1.5), 6000).seen.hits === 0);
 
 console.log('\norbit (§2.1)');

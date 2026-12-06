@@ -34,7 +34,7 @@ wins."*
 2. The pod moves forward on its own, accelerating up to a cruise speed.
 3. The player **orbits** (§2.1) to line up rings and avoid obstacles, and
    **jumps** (§2.2) through the eye when a wall is closing.
-4. Each ring touched is +5 % speed, and charges both bonuses (§2.2, §2.3); hits
+4. Each ring touched is +10 % speed, and charges both bonuses (§2.2, §2.3); hits
    cost speed and the ring bonus.
 5. Rivals are drawn as pods on the walls ahead or behind; riding close behind
    one gives a **slipstream** (§2.4).
@@ -118,8 +118,8 @@ orange icon to fly through the safe zone." (French in the game.)
 
 - Normal speed `V0` = 40 m/s, reached in ~2 s; the most the referee will believe
   is `VMAX` = 100 m/s (a boost at 2× with slipstream and catch-up on top).
-- **Rings** — hoops standing on the wall, flown through: each is **+5 % speed,
-  up to +50 %** (ten rings). A hit never takes it away: it only slows the pod for a moment, and the pod then **gets back to the speed it had**.
+- **Rings** — hoops standing on the wall, flown through: each is **+10 % speed,
+  up to +50 %** (five rings). A hit never takes it away: it only slows the pod for a moment, and the pod then **gets back to the speed it had**.
 - **Fins / blocks / irises** (wall obstacles): a hit drops speed by 40 %, wobbles
   the pod for 0.8 s (no steering); the ring bonus and the two bonus counts are
   kept, they are earned, and the speed climbs back to where it was. The pod never stops.

@@ -71,9 +71,9 @@ export const JUMP_EASE = 0.15;
 export const CHARGE_RINGS = 10;
 export const BOOST_MS = 3000;
 export const BOOST_MULT = 2;
-/** Each ring touched is +5 % speed, up to +50 %. */
-export const RING_BONUS = 0.05;
-export const BONUS_RINGS = 10;
+/** Each ring touched is +10 % speed, up to +50 %. */
+export const RING_BONUS = 0.1;
+export const BONUS_RINGS = 5;
 export const HIT_KEEP = 0.6;
 export const WOBBLE_MS = 800;
 export const SLIP_BEHIND = 40;
