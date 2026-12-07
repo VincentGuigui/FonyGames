@@ -417,6 +417,8 @@ export type ClientMessage =
   | { t: 'pong-special'; d: { roundId: number; owner: PlayerId } }
   /** Brick Pong: a ball got past my paddle. */
   | { t: 'pong-miss'; d: { roundId: number } }
+  /** Popcorn: how many I have caught so far (popcorn.md §6). */
+  | { t: 'popcorn-count'; d: { roundId: number; caught: number } }
   | { t: 'tentacules-let-go'; d: { roundId: number; arms: number[] } }
   | { t: 'tentacules-reset'; d: { roundId: number } }
   | { t: 'switch-game'; d: { game: string; bring: boolean } };
@@ -1442,6 +1444,7 @@ export type ServerMessage =
   | { t: 'vortex'; s: number; d: VortexState }
   | { t: 'brick-pong'; s: number; d: PongState }
   | { t: 'brick-pong-ball'; s: number; d: { roundId: number; to: PlayerId; ball: PongBall } }
+  | { t: 'popcorn'; s: number; d: PopcornState }
   | { t: 'room-redirect'; s: number; d: { code: string; game: string } }
   /**
    * Tap Tap Music: sent to **one player only** — their own cleared
@@ -2200,6 +2203,7 @@ const CLIENT_TYPES = new Set([
   'pong-pass',
   'pong-special',
   'pong-miss',
+  'popcorn-count',
   'tentacules-let-go',
   'tentacules-reset',
   'switch-game',
@@ -4278,6 +4282,34 @@ export type PongState = {
   players: Record<PlayerId, PongPlayer>;
   /** Every draw so far, in order; phones act on the ones they have not seen. */
   draws: PongDraw[];
+  solo: boolean;
+  winner: PlayerId | null;
+};
+
+/* ── Popcorn ───────────────────────────────────────────────────────────────────
+ * Spec: docs/specs/games/popcorn.md
+ *
+ * Every phone builds the same pan from the seed and catches on its own screen;
+ * the referee keeps the counts, the clock and the winner.
+ */
+
+export const POPCORN_MIN_PLAYERS = PLAYERS.popcorn[0];
+export const POPCORN_MAX_PLAYERS = PLAYERS.popcorn[1];
+export const POPCORN_KERNELS = 100;
+/** The pops are spread over this, ms after the start. */
+export const POPCORN_POP_MS = 40_000;
+export const POPCORN_COUNTDOWN_MS = 3000;
+/** How long past the last popcorn a late count is still taken. */
+export const POPCORN_GRACE_MS = 2000;
+
+export type PopcornState = {
+  roundId: number;
+  phase: 'playing' | 'done';
+  seed: number;
+  /** Server time of the start: pop times count from here. */
+  startsAt: number;
+  endsAt: number;
+  counts: Record<PlayerId, number>;
   solo: boolean;
   winner: PlayerId | null;
 };
