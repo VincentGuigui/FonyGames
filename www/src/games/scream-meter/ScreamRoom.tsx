@@ -401,8 +401,8 @@ function MicPrimer({
 
   if (support === 'unsupported') {
     return <PermissionPrimer heading={heading} body={text({
-      en: 'This device has no microphone the browser can read, and there is nothing else to play this one with — Scream Meter cannot run here.',
-      fr: 'Cet appareil n’a pas de microphone lisible par le navigateur, et rien d’autre ne permet d’y jouer — Scream Meter ne peut pas fonctionner ici.',
+      en: 'This device has no microphone the browser can use: Scream Meter can’t run here.',
+      fr: 'Cet appareil n’a pas de microphone utilisable par le navigateur : Scream Meter ne peut pas fonctionner ici.',
     })} />;
   }
 
@@ -411,8 +411,8 @@ function MicPrimer({
       <PermissionPrimer
         heading={heading}
         body={text({
-          en: 'The microphone was turned down, and it is the only way to play this one.',
-          fr: 'Le microphone a été refusé, et c’est la seule façon de jouer.',
+          en: 'Permission is required: without the microphone there is nothing to play.',
+          fr: 'L’autorisation est obligatoire : sans le microphone, il n’y a rien à jouer.',
         })}
         action={{ label: text({ en: 'Try again', fr: 'Réessayer' }), onClick: onEnable }}
       />
@@ -421,13 +421,13 @@ function MicPrimer({
 
   if (on) {
     return <PermissionPrimer heading={heading} enabled body={text({
-      en: 'Ready. Your phone measures how loud it is and sends one number. No recording is made, nothing is kept, and no audio leaves the phone.',
-      fr: 'Prêt. Votre téléphone mesure le volume et envoie un seul chiffre. Aucun enregistrement, rien n’est conservé, aucun son ne quitte le téléphone.',
+      en: 'Ready. Your phone only measures the volume, and no recording ever leaves it.',
+      fr: 'Prêt. Votre téléphone mesure uniquement le volume et aucun enregistrement ne quitte votre téléphone.',
     })} />;
   }
 
   return <PermissionPrimer heading={heading} body={text({
-    en: 'Your phone measures how loud it is and sends one number. No recording is made, nothing is kept, and no audio ever leaves the phone. Without it there is nothing to play.',
-    fr: 'Votre téléphone mesure le volume et envoie un seul chiffre. Aucun enregistrement, rien n’est conservé, aucun son ne quitte jamais le téléphone. Sans lui il n’y a rien à jouer.',
+    en: 'Your phone only measures the volume, and no recording ever leaves it. Permission is required.',
+    fr: 'Votre téléphone mesure uniquement le volume et aucun enregistrement ne quitte votre téléphone. L’autorisation est obligatoire.',
   })} />;
 }

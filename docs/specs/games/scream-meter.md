@@ -232,7 +232,8 @@ What crosses the wire is three numbers per player per round — score, peak,
 floor — and they live as long as the room does.
 
 The primer says this in plain words, because "this game needs your microphone"
-sounds much worse than what it actually does.
+sounds much worse than what it actually does: *"Your phone only measures the
+volume, and no recording ever leaves it. Permission is required."*
 
 ## 11. Accessibility
 
