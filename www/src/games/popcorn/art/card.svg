@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90" width="120" height="90">
+  <!--
+    Popcorn — hub card illustration.
+    Style: docs/design/ui-guidelines.md §6 · mechanics: docs/design/illustrations.md
+
+    Real photos, embedded as PNGs (this loads through an img element, which
+    cannot fetch a sibling file): a heap of corn kernels at the bottom, popped
+    popcorn leaping out of it on dotted curves. Sources: docs/specs/games/popcorn.md §12.
+  -->
+  <defs>
+    <radialGradient id="bg" cx="0.5" cy="1" r="1.1">
+      <stop offset="0" stop-color="#7a3d10"/>
+      <stop offset="0.55" stop-color="#2a1406"/>
+      <stop offset="1" stop-color="#140904"/>
+    </radialGradient>
+    <image id="k1" width="9" height="6" preserveAspectRatio="xMidYMid meet" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABMAAAAUCAMAAABYi/ZGAAAAUVBMVEX///8zIxlZOBpVMA9sOgh3Qwt/USmOYjlILReTUQiPWSmWYi2NWzNwSjE4IxWjVwOeYwizagu2bynCdiHFdgfLgB3MgCRIMB48Jxk/Igw7Hgha8lkOAAAAAXRSTlMAQObYZgAAAJlJREFUGNO1kMESgzAIRDWAFhsTEq21/v+HdqOOdWyv3RkuLxB2qaq/qK6vwBFL057RjVihrrt73/Z9QYFEV0Wz8lSgE40fqfovFjemMaWUh5xTRh1sHB/TNABD5cMglgBXYcA6NNakJxbhCcOwZ2nvwl5pSgykULNkxQkz+2qzTcwiAsBEzz3fHF5EztGyLOF6jRDmH0dDvQFYFQoZ3SlIJgAAAABJRU5ErkJggg=="/>
+    <image id="k2" width="9" height="6" preserveAspectRatio="xMidYMid meet" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAOCAMAAAAYGszCAAAAQlBMVEX///9hQCmHWDGSViOjZTGrc0OqdERCLB5SLhWTSwqqVgeyaSB+TidaOSNFKRdrNw24Ygs2IxfKbgyFPAJDKRt3RBbN2QwIAAAAAXRSTlMAQObYZgAAAG5JREFUGNOVzssSgyAMQFECrQmpCIr8/682D1w5LrzLk0wmITwGcLeY0ue7aDHOMVLOzD8vrcVwq4rcLE6r2k4TD0kVHLvq4TVDJNd2oR09qdbepzYehnjKbvXDnAfNn0SVh0QFr+9xl6AUwPCuPxNgB1rntgrXAAAAAElFTkSuQmCC"/>
+    <image id="k3" width="9" height="6" preserveAspectRatio="xMidYMid meet" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAMCAMAAABV0m3JAAAAQlBMVEX///88JxmVZz+LXTapdk9dOyN3QxaUWSKzcDKmbj2rdUdEKRZsOgyNSgmoVwO5ZAoqGApPLA7GawnBdCpoQyyCUihYdfniAAAAAXRSTlMAQObYZgAAAGtJREFUCNd1z0sOgCAMBFAEawdFkY/3v6oFlAQTu3yZTlqlfmfSZv4aLcyw6+Cb2w/vAay6+xkERWNKgLWm9nWMwgk2v8miMVaGrtEwaEO1Bde0VHjk50zRpbAMX/14kgrhndmML2QiynX3BtLfBsvjWrIiAAAAAElFTkSuQmCC"/>
+    <image id="p1" width="18" height="18" preserveAspectRatio="xMidYMid meet" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACYAAAAwCAMAAABKbPgaAAAA/1BMVEX///9YOBBaPAtfPxRgQBZjQxdkRRlsTCNmSBlrTBy/p4/Twarj0brLs5ewlHCLbEN0VCxzVClxUB1qTSfu4s3z6Nb17uHq2sOYeE6BXCZ1VSWznIfl0LTn1Lixk2qohlaRbDKmimzbwZrUtYnVr3LJo2jPpVfNsYrHq4bZxKfcyrLhtm3GlC/Cig24iTDEmVHw3sTTvqWog0m3hBjjy6rx4MjNtJPTupe3lmfHpnmxjFZ9YDWZeVGHZzeYd0hbPBOri2K6nHWnezGUZwa9oXjZyLG1jUmRZhKHXA3FrZO/nnDCnWa5k1mymYHjxpahfUvjvYXYxK+nWwS2cwl0XFBMItdqAAAAAXRSTlMAQObYZgAAA9pJREFUOMuFlYtS4lgQhqMECSoXB9gkmNsAISeICZdwLkEySWRBhTGu7Ps/y/YBZyTq7jZFURRf9d/9d3cQhN9xcloQRbFwcvhWLIqi8EWcFMSzEvx2yrlTqVwuS4U8cX5xWalWq7V6qVSCfGdX38r7EE/fmUal2Wq1/oCXXFEALEpquw0MvIu/KhCEa03WechNoHVDrSuGabX34HG6751uz+737V4HyFbTQe7ANfZcPt25cXMzHN56flfTR0194I7HaGKph4TiURfX1f5wOp36wWg207WBiwm13rjicRfCiQXYMJBbTVnmGGahNT9g77I87jxQDWayrLkEu7Ls0n190puP7wknvQ40rQFEXF3WibFol0vlM7FwLAv+ORr4QpjjQq/uYIAiwOpg948cdoVlWR8QRIDBDBNUa5fr87mUr65gubquudjBhLgdghGYB7OTih9UY25FEobMgXwuZhREobSilMcqA5fQ9P4+pYgQBy3j2h4r13PWCX+6BK3u7zmXLJOEmos21yzN8w6DJEs5to5Mkxoxx+pl6QN2p/F60vuHh7VlRUpsAFaf10v1uXjc6ePARVjvroFTVXURRbVFe85jkcMwcZ6eHLJar9dAQdQWtVoNPmrFY8yw7Q2lKGATVbWiGugqNUg1z2MNZNuMbSmj1lqNLFBVFNiROaif/cZ+Xmgz/bnnb1dpCqoWaPLiuGwUSW/YT7nFQ+7Y/iq1rDSdRJmSKYqSxbFpKgescTnip9VszmZBz/cAmtCJacZGHCdJYhimtD8FWDIZtnsG75HW96bTVUInSmjQJFkuk8elebYfJcw50A6krr/AUdhsG8bUgBddIgcph8VgCDmkE2gc1PXnl7698kIKuSAbws6yscfqGd1SMIPA7o5G+nN/6HtbO6EAMgTHUz20eRpNoODtlhGQ1m4g+t5qw9gSUsG2o8YvY2EZQhpS1u0ELzeBLne9dLvfYTgIUn2/5gTSP4WhDZwG0oHteYwMeLju9dE8qxg7NAs3sN4AamSz2sLN8AtLcld1VyE4syYbfgdB4DobH6pjNMza+SMVzv9SH1Io0IGaCNozk9RS1SvhY3yzQjABOCgfs1WaAaWanzApSkLYJOwg3CEsTCO+T98/YWIGttAnxpyuzwiNMjOLssYnrGDG4D1QxH/dbVhswsDiT5TQiGPoAYzo7l53wy3i8VkTHsMJPGfAU/t1d3vrPY0xxo0vMKE63lvfA2q327pjgoQv464yBrLHqSmDUZ1/jQmNx4E86PnD4dCHYV0I/xp3F5cuhj+KvvNf1Nvoqo5TOf8/CuLv/DD/ATYWveYlx9G/AAAAAElFTkSuQmCC"/>
+    <image id="p2" width="18" height="18" preserveAspectRatio="xMidYMid meet" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACYAAAAwCAMAAABKbPgaAAAA/1BMVEX///92VSebe1VmQxJfOxdkQBtcNhLEq4/o07jRvKOxk22YdEtqRhzbw6Xs28Xy4cvx3cXz59P16NfEqI1tRBh1VS3s0rDsxpHnyqbWupaGWzbqrlbrvoXIpXd0TiqmiWvTtInNr4nptnDsozTGqYWKZzd5VyipimXJo2zcwZuohlimfVDKmFTCm2azjFi2lWn37uH68uSYdUa5mnWRaTG+hTmjeknLs5fojQveoCvBnnHVrXKBWyThzbV4UxiEVxildzG5kln04L53TRSWZRi3ikbVpVGcf2COWwzMlTBvSw/PkQ7lfQBsSxepaw9hPxjywHqsg0nSvaS8j0y9oHsGdA2CAAAAAXRSTlMAQObYZgAAA/5JREFUOMuFlX1bomgUh1UyyTfEXOTRHkPkTRIwoKh0UEObYpdxnfr+n2V/D87saNu0z+Wlf3Bf9/lxzgELhZ+nWOJOTsonp4XPzmm5wp9Va/VPuUqjKbTEdrtZLXK/Bc+b7XZbENrsGxz3MXfeFERREESB51sCX+pwXPkD7g+e55tQiVJXlpoC6XXq4E7fkxVQfBPB5P6FLLV42hsMOqzyEXipDJVGAz6BV0cqhLxW0g1jACVz/tSalkUpVchY5qV+X72QhbbID+2eMSjWOcQs74NeTRzH9RyLKrIkM06aXl9fC5qvB5pZ0geDAVcGFt5M7Ntb13EokdRRX1W7AjAYZTRS4CN46/D1JpNbPQxtB4X7d3f3I1VmHZxOp+02+KlAIhN16w+z2/l8HroWnal3d6N+FxSru+fwJX4pQlcjXrxYzJcrR5G7avcRrWGaHBDFFi9JGgtXv7qKk8UiXE5mXemxJYp5xSmYZpPvqkhL892YrxfA1svNkyq1MDeAQOQxUWYK0vbV8VfGcQtgz+vlzUSVBDbeFs9L46cXnKcR0qrd87zDaZIs1gy7QGuxAZJMyOzl5U+cu7/u+rJs7Vcyi2H7dkNaSC+2JJSjylPOQSa1H61t4UfZ5+dvDiI3hSYvjxVKiTwDdv/3qDudCtZ+rlyejSA1wWTlBlGGpDFmWFcSMbnZIMc6CBdSQqllKQ25MR6PsTbk6f6+r8rotGBxebZOEoceUSzHccARRSNkSBUs1aNiCZiXncvqWTK/Utgly8JoFeo9aNSxCC8Ra8WL4pd9tGIW+xg8URRlqFFNA/bgrBxKndXOaTQqPxZ4EBt+QDXSYIcQEkXRUAO9cqtebfvvM6PPdd9+QJo92PiOz/dI83ZL8/LX09DTe+HtzqMUe4yNHyqoHw0pqOWC+4XVfN92PXfnOavXzWbz+vq6WrlgwvU6OcRsLwgCzw0C191sdrvNxnWBhSE25wAzvUALvOANqAfpznVX7DecH1EF23sbagENbGYFwI4N2yJOD18Oph1oEaGebdtV5kR91/Yhiw9ll4FHvSiinmnbJjCNVbftcB4fYecakkVagLuteoF9ld8Ps8VH0SpRsFx6nu+z66ZvA4bY1+dxdviy2Qar54WOSZRM5nlj97vHDmWYvB8nhhH3SriFvCKkdkmfJ+VjLI6TNE0MYDjeG7IGge3Ps+P3oBEnwNLY0LEBVS3KF6TqG+kxxiVZlnJcBq6EDrL9iN5M3dgeY4U0w0uUSw0dfR4C+3LGZOV3VCHbY5kBmRadYdXg4t5TeBZQc89VKxEg3xj8x4Uny4g7jMqyQc00SzWj+AHEOmxAl6aszml5+/s/Lc5It4X/P1uj/DnwD4rqvaeM09utAAAAAElFTkSuQmCC"/>
+    <image id="p3" width="18" height="18" preserveAspectRatio="xMidYMid meet" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACsAAAAwCAMAAAC/knOqAAAA/FBMVEX///9jRBJjSRxbPxSJaTWSbjRYPRGaekfHpnjVupfNtZbGq4aulHCYe1eGZTSpiFfZxKju4tHt3s3n2cbl07qZciqHYyiLYRl4VBhwTAxhRBTu4tLbwp24klaYcziTaieEXBhxTRatkGZ3WCdqSxiBXSS8oHW2l2ilgkrcyrTkz7S3nHVxViuhfEPLsIzUvqNpTSK0jVdkRBKQc0u9pYWrjmeoimJyVy18ZD+BYzWwlnV6UgqHWQfRv6mjejaUZxnUwKuRXwLMrYnCm2e3iUaRbz2YZwbSq3KgbxbXtobmxZzjvYnkyaXfq2bGmVfFr5qtezGznIi1hzvLtJ9w3dnpAAAAAXRSTlMAQObYZgAAA+9JREFUSMedlet2okgURtVgFxQa0AIkGEEuBgREadBJokFbTBuNsTM97/8ucwqdpC92kjX7jy7cfHUORR1Lpf9HuXL2UZGpVj99SK0glsN8rf4B9VwQG40mkThWkJWWenFR0bTy2R9SMWk3GlS/7OhGVzVBPu2eMZZIGgXtJsiKraqOo52svoeuROkoN4joMooNONqJ4HPdu8J9iRzxWb1w7cqJYEb3XJ7rEyIBRAw8plDt8PfgT/rAjSIs9g9E6KCGYfh7cA8FmON5HnxOFEUeKdSjVMq/qHU0CHAUuBQWc0MsKOHoyK9FnHuee3UleAIQBxGOXGbkOJUCrVwua58d579bEk8IgsD1hJjaFnxPQge2TdMqI/pRcV5dNKC5gQu+Fccgp17owA5Td6Rpny9M09SOruchz7JcPg0sT7AsK7AQExaBozDUtAtwHefY5NhCOtJ1lOg6wzBw20RI7HD0FzyH62sHVMc07dEh+QbcqnKgZyuJMAE9SVBCAY9ij5yDjFCVAatXuKrNIHSbAtDkbeFOoYpw5NB9qQuoSi27B9iqCVt2ndymw+GQv01MU7XV6XQKF2nw2BX0IhGgLnTiODaT9vvDFME10MwpLBfSlzd1dUbpAmq3B7+Z0M+FqSb46BayqkwCer7GASrcWVehLiRPVbWrCPguHcy6arGSzQT8DQ22oOAWDe5CZVPIn7WMlqK7wyibt3pQruOM7CAtHkQqQHOQO5tNpzPqtQzZkL04YjPZgPM0pf2mtcJdsJ6htL4AoM8MQzEMWfYEd5mvMmjFVmcKSib3h627r1aN+VfgC1WpmXkWz3HrfCUMQG4ZwiR5PfTyw8PD1/kMljfmhRr1/c16zeau4CWMbgW115cYCjTm81ZRQAbvEJak7eN6w0U8G1gCsvj0xdVlujZNBbIOy/n+bne52+1EjsM4msTRS2794HYLVY5ZUdo+PcbJ8nFzKdIzy/Hii1suXB1idR1ONbcl26d91kvY/f7Sp5OjL317dXV5Ps8MWR/AwWM3j7vd+tnQe2j99Lj1SbMp/v3a2sCT5XmWrWJ6mvnNbstu8ufMizG32VwScnfz40iNB2B2cnZJpwq3WeXL/Pvzyq3Vxwu8+Gkq9+BUxnEOzwhakfq7/XMnX31f7dkTs7vGuh03X3M7yZfo8AOv09mz/O2Jobrg2DxnsU+nn8/l+xWoLhvxtdIpGS/xUPSJ3x/me4CWHmF+fMot1TDMVNIfYn6d70Fn6RjEb/2H3Qc8xhy3XEKHsMai9BY1PKQz2CekSYj4ploagyoRibTbTSLevO2W/oGy25Tmu2qpxB/VxbsmUL9rk7vF+6EH/uT9C+jnqvq7qfMFAAAAAElFTkSuQmCC"/>
+    <image id="p4" width="18" height="18" preserveAspectRatio="xMidYMid meet" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAArCAMAAAAJzfvtAAAA4VBMVEX////Iq4Kuj2CPbztdPQtjQxBgRBnm1Lr059fawZmQbiqlg0m4mWqzjkrPs4307uOoiFW2lFnAnWrFpWtzVSTSu6ru4dLGqHnTu5mOc1WvkGbw487o2cXkzq9dQhdfRBzTsHnUt4ru3Mfezbl2WCuTdUq0mHLZxK+TcTPBm1vZxaqWdTpuUSLLtJWphDiGZzSFZSpzVB1tTx2AXiJ3WCdkRxu+oGyJbDy8pIWdgFttUSN+YCx7XTJOMQZ+YDNkRhhrTiJiRhtoShpiRRleQxliRBhfQhdhQRFjQw5aPAxiQhBuJkmBAAAAAXRSTlMAQObYZgAAA2RJREFUSMedlA13mkoQhsWSgIJWLo3Sio2aYK1IAMOmdQXLl4D+/x/UmV3Ua25qc+4cRVjfZ2fm3V0ajf8dQvPD+UG8+Zv8VpKlVk3cthW10xavA135oyw1+X1P+0fvtvRP1/R3siz3pQF/aOqDgWC0Pl/Rf+nL8tAcDb6yp3t1POkKQvNKA6bcn5oPLf2RPT5a+ng8mQxmX/4EfOv3TWnUmuhz6PT2zhB07buu66pmtd9s5M40zYeFYRiDjtpstoayLE30TqejaYptz9vt5fLrpwvwYWpKC8NxnO5iOpXMKTY0GneebBYWflzPX5075vNDm4YJtY3MoSQN5eFEs+fe3HaRsWzvOSCnikDuGM5AVQ0TUi0Wo8l4NB1NXhTbw5hjHg+I41J+cwThZTZTNc0BtSEIA+1JH39XFK0mIMnc9bxjih8/Z7PZ2rIURVEFnklpz5+elJ7Ws1zUey4E3NC6BZS7FtRp92aOI7xoius/ezbvdRNuXJbFCwI/YoC1XlvbcAtzAPXTeVEVewMAxCZgEXosQRgE3Ftra1lbGoTh87PrrrtdFQoHGagpjyDcIA3AL74RcDCmkNEPAtfqrV24pb4PYzEGEAEUAPrgngEwniRJTNPUT/0gdLdBHKcYK3aNcS5IggDPsExJBkDKA7JQ/E0IxL8IBuTcJhIn6Tl8ytS7XZ6fAFoD6bI+wARyYA2sCD9NspxHRjKEWBegp6v28rShIvhnRZCgMcnzAoMxOAfl/l6e8uIMZEVZFDWywzHKiPjyUIjHJgJKilIUyxy5PKvIEXiVoXEEoKRC3O/3BckBIHUT4F5IowugPBIgBP2+zKCT2imKfYTb8OLcRUdgV4oMgNZz5hIYl8JihK73eJGCnAFooSy5sclpQXF/vFkTyZk/ta0kXVUHwpwNXffyJbIDZxPUl3WgrVUFNxwItu6vS6MiUlXVocSS9vjdw3qIWB+J+T4PX7+mxOpww/Qgxu++BMPEssjQWkzy+pUWVRUAjOBQyS61u5SS1wDsw8MZwGKYYQXfUmkcNf5LwPKyaUXuLb9CCtxmxVsv2gYIaqA8AXmWAEAaf44oYrUjAPMXOVu+qHE9oj1fDKgHXPX/qsfqbg6HAxxVXAHyDj0QxWGXJTS0rPv3yDHQoEfrw3vlb8Rv5SjxK5mlX14AAAAASUVORK5CYII="/>
+  </defs>
+  <rect width="120" height="90" fill="url(#bg)"/>
+  <path d="M34 80 Q20 -10 12 28" fill="none" stroke="#F5B82E" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="1.5 3" opacity="0.75"/>
+  <path d="M58 79 Q62 -16 50 16" fill="none" stroke="#F5B82E" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="1.5 3" opacity="0.75"/>
+  <path d="M82 80 Q98 -8 106 32" fill="none" stroke="#F5B82E" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="1.5 3" opacity="0.75"/>
+  <path d="M48 80 Q38 30 30 56" fill="none" stroke="#F5B82E" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="1.5 3" opacity="0.75"/>
+  <use href="#k3" transform="translate(-1.2 82.6) rotate(-36 4.5 3)"/>
+  <use href="#k3" transform="translate(7.8 82.2) rotate(-35 4.5 3)"/>
+  <use href="#k2" transform="translate(13.5 82.0) rotate(-7 4.5 3)"/>
+  <use href="#k1" transform="translate(19.5 81.0) rotate(26 4.5 3)"/>
+  <use href="#k3" transform="translate(26.0 81.1) rotate(7 4.5 3)"/>
+  <use href="#k1" transform="translate(32.7 80.3) rotate(38 4.5 3)"/>
+  <use href="#k2" transform="translate(39.7 79.5) rotate(-6 4.5 3)"/>
+  <use href="#k3" transform="translate(48.7 79.5) rotate(25 4.5 3)"/>
+  <use href="#k3" transform="translate(54.2 79.2) rotate(-25 4.5 3)"/>
+  <use href="#k3" transform="translate(60.9 79.2) rotate(-35 4.5 3)"/>
+  <use href="#k2" transform="translate(68.3 79.6) rotate(22 4.5 3)"/>
+  <use href="#k2" transform="translate(76.4 79.7) rotate(-16 4.5 3)"/>
+  <use href="#k1" transform="translate(84.7 80.4) rotate(-33 4.5 3)"/>
+  <use href="#k2" transform="translate(89.7 81.0) rotate(18 4.5 3)"/>
+  <use href="#k1" transform="translate(96.7 80.6) rotate(1 4.5 3)"/>
+  <use href="#k2" transform="translate(103.2 81.9) rotate(-6 4.5 3)"/>
+  <use href="#k3" transform="translate(4.3 79.2) rotate(6 4.5 3)"/>
+  <use href="#k3" transform="translate(11.0 78.6) rotate(-12 4.5 3)"/>
+  <use href="#k1" transform="translate(16.5 77.6) rotate(27 4.5 3)"/>
+  <use href="#k3" transform="translate(25.3 77.6) rotate(-35 4.5 3)"/>
+  <use href="#k3" transform="translate(31.4 77.5) rotate(39 4.5 3)"/>
+  <use href="#k2" transform="translate(38.8 77.2) rotate(31 4.5 3)"/>
+  <use href="#k2" transform="translate(43.9 76.0) rotate(-27 4.5 3)"/>
+  <use href="#k2" transform="translate(50.0 77.0) rotate(-30 4.5 3)"/>
+  <use href="#k2" transform="translate(57.5 76.3) rotate(-34 4.5 3)"/>
+  <use href="#k1" transform="translate(65.3 76.5) rotate(26 4.5 3)"/>
+  <use href="#k2" transform="translate(74.0 77.3) rotate(39 4.5 3)"/>
+  <use href="#k1" transform="translate(80.2 77.5) rotate(-28 4.5 3)"/>
+  <use href="#k1" transform="translate(85.2 77.9) rotate(-39 4.5 3)"/>
+  <use href="#k2" transform="translate(94.8 78.5) rotate(-40 4.5 3)"/>
+  <use href="#k3" transform="translate(100.2 78.5) rotate(-15 4.5 3)"/>
+  <use href="#k3" transform="translate(106.0 78.0) rotate(12 4.5 3)"/>
+  <use href="#k3" transform="translate(0.5 75.7) rotate(24 4.5 3)"/>
+  <use href="#k1" transform="translate(6.1 75.5) rotate(-1 4.5 3)"/>
+  <use href="#k1" transform="translate(13.1 75.4) rotate(-5 4.5 3)"/>
+  <use href="#k1" transform="translate(18.9 74.5) rotate(-40 4.5 3)"/>
+  <use href="#k2" transform="translate(26.1 74.9) rotate(9 4.5 3)"/>
+  <use href="#k2" transform="translate(32.8 74.4) rotate(-28 4.5 3)"/>
+  <use href="#k2" transform="translate(40.5 73.8) rotate(-2 4.5 3)"/>
+  <use href="#k2" transform="translate(47.0 73.3) rotate(-2 4.5 3)"/>
+  <use href="#k3" transform="translate(54.7 73.4) rotate(-13 4.5 3)"/>
+  <use href="#k1" transform="translate(61.6 72.7) rotate(1 4.5 3)"/>
+  <use href="#k2" transform="translate(68.3 72.8) rotate(-28 4.5 3)"/>
+  <use href="#k3" transform="translate(76.7 74.6) rotate(-16 4.5 3)"/>
+  <use href="#k2" transform="translate(84.1 74.9) rotate(1 4.5 3)"/>
+  <use href="#k1" transform="translate(92.1 74.9) rotate(3 4.5 3)"/>
+  <use href="#k1" transform="translate(98.6 75.3) rotate(9 4.5 3)"/>
+  <use href="#k1" transform="translate(105.7 75.0) rotate(24 4.5 3)"/>
+  <use href="#k1" transform="translate(3.8 71.9) rotate(-24 4.5 3)"/>
+  <use href="#k1" transform="translate(9.5 71.6) rotate(23 4.5 3)"/>
+  <use href="#k3" transform="translate(16.4 72.1) rotate(37 4.5 3)"/>
+  <use href="#k2" transform="translate(23.3 70.6) rotate(36 4.5 3)"/>
+  <use href="#k1" transform="translate(30.0 71.3) rotate(-2 4.5 3)"/>
+  <use href="#k3" transform="translate(36.9 70.6) rotate(27 4.5 3)"/>
+  <use href="#k3" transform="translate(44.4 70.0) rotate(-33 4.5 3)"/>
+  <use href="#k3" transform="translate(52.1 69.2) rotate(20 4.5 3)"/>
+  <use href="#k3" transform="translate(58.4 70.3) rotate(-13 4.5 3)"/>
+  <use href="#k2" transform="translate(66.7 69.5) rotate(-3 4.5 3)"/>
+  <use href="#k1" transform="translate(73.5 71.2) rotate(-26 4.5 3)"/>
+  <use href="#k2" transform="translate(78.0 71.3) rotate(25 4.5 3)"/>
+  <use href="#k2" transform="translate(85.1 70.6) rotate(13 4.5 3)"/>
+  <use href="#k1" transform="translate(92.9 71.4) rotate(-38 4.5 3)"/>
+  <use href="#k1" transform="translate(101.7 71.6) rotate(2 4.5 3)"/>
+  <use href="#k1" transform="translate(109.2 72.4) rotate(26 4.5 3)"/>
+  <use href="#p1" transform="translate(0.0 16.0) rotate(-20 12.0 12.0) scale(1.33)"/>
+  <use href="#p2" transform="translate(37.0 3.0) rotate(15 13.0 13.0) scale(1.44)"/>
+  <use href="#p3" transform="translate(94.0 20.0) rotate(30 12.0 12.0) scale(1.33)"/>
+  <use href="#p4" transform="translate(21.0 47.0) rotate(-35 9.0 9.0) scale(1.00)"/>
+</svg>

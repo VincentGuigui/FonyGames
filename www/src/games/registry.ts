@@ -34,6 +34,7 @@ import { CARD as MERGE_RUSH_CARD } from './double-fusion/card';
 import { CARD as TENTACULES_CARD } from './tentacules/card';
 import { CARD as VORTEX_CARD } from './vortex/card';
 import { CARD as BRICK_PONG_CARD } from './brick-pong/card';
+import { CARD as POPCORN_CARD } from './popcorn/card';
 import type { GameCard } from '../core/types';
 
 /**
@@ -86,6 +87,7 @@ export const GAMES: GameCard[] = [
   TENTACULES_CARD,
   VORTEX_CARD,
   BRICK_PONG_CARD,
+  POPCORN_CARD,
 ];
 
 /** Display order by status. One entry per value of `GameCard['status']`. */

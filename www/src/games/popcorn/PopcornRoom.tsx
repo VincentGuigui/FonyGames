@@ -1,0 +1,256 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { JSX } from 'preact';
+import type { GameCard } from '../../core/types';
+import { POPCORN_MAX_PLAYERS, POPCORN_MIN_PLAYERS, type PopcornState, type ServerMessage } from '../../../../shared/protocol';
+import { enoughToStart } from '../../../../shared/players';
+import { buildPan, catchAt, flightAt, type Kernel } from '../../../../shared/popcorn';
+import { useGameRoom } from '../../core/room/useRoom';
+import { useSoloTesting } from '../../core/useSolo';
+import { RoomGate } from '../../lobby/RoomGate';
+import { GameLobby } from '../../lobby/GameLobby';
+import { StatusBar } from '../../core/ui/StatusBar';
+import { GameOverScreen } from '../../core/ui/GameOver';
+import { useT } from '../../core/i18n/strings';
+import { useGameText } from '../../core/i18n/gameText';
+import kernel1 from './art/kernel-1.png?url&no-inline';
+import kernel2 from './art/kernel-2.png?url&no-inline';
+import kernel3 from './art/kernel-3.png?url&no-inline';
+import popcorn1 from './art/popcorn-1.png?url&no-inline';
+import popcorn2 from './art/popcorn-2.png?url&no-inline';
+import popcorn3 from './art/popcorn-3.png?url&no-inline';
+import popcorn4 from './art/popcorn-4.png?url&no-inline';
+import './popcorn.css';
+
+/**
+ * Popcorn's room screen. Spec: docs/specs/games/popcorn.md §4
+ *
+ * The pan is built from the round's seed (shared/popcorn.ts) and drawn on a
+ * canvas against the room's clock; a tap asks it which popcorn is under the
+ * finger. Only the count leaves the phone.
+ */
+
+const load = (src: string): HTMLImageElement => {
+  const img = new Image();
+  img.src = src;
+  return img;
+};
+
+/** Sizes as shares of the screen width. */
+const KERNEL_W = 0.075;
+const POPCORN_W = 0.13;
+/** A caught popcorn bursts for this long. */
+const BURST_MS = 350;
+/** The count goes to the referee at most this often. */
+const SEND_MS = 250;
+
+export function PopcornRoom(props: { game: GameCard }): JSX.Element {
+  return <RoomGate game={props.game}>{(code, card) => <PopcornRoomInner game={card} code={code} />}</RoomGate>;
+}
+
+function PopcornRoomInner({ game: card, code }: { game: GameCard; code: string }): JSX.Element {
+  const t = useT();
+  const text = useGameText();
+  const solo = useSoloTesting();
+  const [state, setState] = useState<PopcornState | null>(null);
+  const onGame = useCallback((msg: ServerMessage) => {
+    if (msg.t === 'popcorn') setState(msg.d);
+  }, []);
+  const { room, joinUrl, copied, showQr, share, toggleQr } = useGameRoom(code, card, onGame);
+  const clientRef = useRef(room.client);
+  clientRef.current = room.client;
+  const myId = room.me?.id;
+  const players = room.room?.players ?? [];
+  const nameOf = (id: string): string => players.find((p) => p.id === id)?.name ?? text({ en: 'Someone', fr: 'Quelqu’un' });
+  const avatarOf = (id: string): string => players.find((p) => p.id === id)?.avatar ?? '🙂';
+
+  const start = useCallback(() => {
+    clientRef.current?.send({ t: 'start', d: { mode: 'popcorn', solo } });
+  }, [solo]);
+  const canStart = room.isHost && enoughToStart(room.connected, [POPCORN_MIN_PLAYERS, POPCORN_MAX_PLAYERS], solo);
+
+  if (state && state.phase === 'done') {
+    const rows = Object.entries(state.counts)
+      .sort((a, b) => b[1] - a[1])
+      .map(([id, n]) => ({ id, avatar: avatarOf(id), name: nameOf(id), value: text({ en: `${n} popcorn`, fr: `${n} pop-corn` }), out: false }));
+    return (
+      <GameOverScreen
+        room={room}
+        screen={card.screen}
+        slug={card.slug}
+        accent={card.accent}
+        title={card.title}
+        concept={card.concept}
+        rules={card.rules}
+        rows={rows}
+        me={myId}
+        winner={state.winner}
+        onAgain={start}
+        canAct={canStart}
+      />
+    );
+  }
+
+  if (state && myId !== undefined) {
+    return <Pan card={card} state={state} me={myId} avatarOf={avatarOf} send={(caught) => clientRef.current?.send({ t: 'popcorn-count', d: { roundId: state.roundId, caught } })} now={() => clientRef.current?.now() ?? Date.now()} />;
+  }
+
+  return (
+    <GameLobby
+      card={card}
+      code={code}
+      joinUrl={joinUrl}
+      room={room}
+      copied={copied}
+      showQr={showQr}
+      onShare={share}
+      onToggleQr={toggleQr}
+      canStart={canStart}
+      startLabel={t.common.startRound}
+      onStart={start}
+    />
+  );
+}
+
+type PanProps = {
+  card: GameCard;
+  state: PopcornState;
+  me: string;
+  avatarOf: (id: string) => string;
+  send: (caught: number) => void;
+  now: () => number;
+};
+
+function Pan({ card, state, me, avatarOf, send, now }: PanProps): JSX.Element {
+  const text = useGameText();
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const pan = useMemo(() => buildPan(state.seed), [state.seed]);
+  const images = useMemo(() => ({ kernels: [kernel1, kernel2, kernel3].map(load), popcorn: [popcorn1, popcorn2, popcorn3, popcorn4].map(load) }), []);
+  const caught = useRef(new Set<number>());
+  const bursts = useRef<{ i: number; at: number; x: number; y: number }[]>([]);
+  const [mine, setMine] = useState(0);
+  const [countdown, setCountdown] = useState(0);
+  const sentAt = useRef(0);
+  const pending = useRef<number | null>(null);
+  const reduced = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, []);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const nowRef = useRef(now);
+  nowRef.current = now;
+
+  // A fresh round, a fresh pan.
+  useEffect(() => {
+    caught.current = new Set();
+    bursts.current = [];
+    setMine(0);
+  }, [state.roundId]);
+
+  const report = useCallback((n: number) => {
+    const at = performance.now();
+    if (pending.current !== null) window.clearTimeout(pending.current);
+    const wait = Math.max(0, sentAt.current + SEND_MS - at);
+    pending.current = window.setTimeout(() => {
+      sentAt.current = performance.now();
+      pending.current = null;
+      send(n);
+    }, wait);
+  }, [send]);
+
+  const onDown = (e: PointerEvent): void => {
+    e.preventDefault();
+    const el = canvas.current;
+    if (!el) return;
+    const ms = nowRef.current() - stateRef.current.startsAt;
+    if (ms < 0) return;
+    const r = el.getBoundingClientRect();
+    const i = catchAt(pan, caught.current, ms, e.clientX - r.left, e.clientY - r.top, r.width, r.height);
+    if (i < 0) return;
+    const f = flightAt(pan[i] as Kernel, ms);
+    caught.current.add(i);
+    if (f) bursts.current.push({ i, at: ms, x: f.x, y: f.y });
+    setMine(caught.current.size);
+    report(caught.current.size);
+    if ('vibrate' in navigator) navigator.vibrate?.(15);
+  };
+
+  useEffect(() => {
+    let raf = 0;
+    const frame = (): void => {
+      raf = requestAnimationFrame(frame);
+      const el = canvas.current;
+      const ctx = el?.getContext('2d');
+      if (!el || !ctx) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) {
+        el.width = Math.round(w * dpr);
+        el.height = Math.round(h * dpr);
+      }
+      const ms = nowRef.current() - stateRef.current.startsAt;
+      setCountdown(ms < 0 ? Math.ceil(-ms / 1000) : 0);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      const draw = (img: HTMLImageElement | undefined, x: number, y: number, size: number, turn: number, alpha = 1): void => {
+        if (!img || !img.complete || img.naturalWidth === 0) return;
+        const dw = size * w;
+        const dh = (dw * img.naturalHeight) / img.naturalWidth;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(x * w, y * h);
+        if (!reduced) ctx.rotate(turn * Math.PI * 2);
+        ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+        ctx.restore();
+      };
+      // The heap: every kernel that has not popped yet.
+      pan.forEach((k, i) => {
+        if (ms < k.at) draw(images.kernels[i % images.kernels.length], k.x, k.y, KERNEL_W * k.size, (i % 7) / 7 - 0.5);
+      });
+      // In the air.
+      pan.forEach((k, i) => {
+        if (caught.current.has(i)) return;
+        const f = flightAt(k, ms);
+        if (f) draw(images.popcorn[k.look % images.popcorn.length], f.x, f.y, POPCORN_W * k.size, f.turn);
+      });
+      // Caught: a quick swell and fade where it was.
+      bursts.current = bursts.current.filter((b) => ms - b.at < BURST_MS);
+      for (const b of bursts.current) {
+        const p = (ms - b.at) / BURST_MS;
+        const k = pan[b.i] as Kernel;
+        draw(images.popcorn[k.look % images.popcorn.length], b.x, b.y, POPCORN_W * k.size * (1 + p * 0.8), 0, 1 - p);
+      }
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [pan, images, reduced]);
+
+  useEffect(() => () => {
+    if (pending.current !== null) window.clearTimeout(pending.current);
+  }, []);
+
+  const others = Object.entries(state.counts).filter(([id]) => id !== me);
+  return (
+    <div class="popcorn" style={{ '--game-accent': card.accent } as JSX.CSSProperties}>
+      <StatusBar status={text({ en: `🍿 ${mine}`, fr: `🍿 ${mine}` })} title={card.title} concept={card.concept} rules={card.rules} screen={card.screen} />
+      {others.length > 0 && (
+        <ul class="popcorn__rivals" aria-label={text({ en: 'Players', fr: 'Joueurs' })}>
+          {others.map(([id, n]) => (
+            <li key={id}>
+              {avatarOf(id)} {n}
+            </li>
+          ))}
+        </ul>
+      )}
+      <canvas
+        ref={canvas}
+        class="popcorn__pan"
+        onPointerDown={onDown}
+        onContextMenu={(e) => e.preventDefault()}
+        aria-label={text({ en: 'The popcorn pan', fr: 'La poêle à pop-corn' })}
+      />
+      {countdown > 0 && <p class="popcorn__countdown" aria-live="assertive">{countdown}</p>}
+      <p class="visually-hidden" aria-live="polite">
+        {text({ en: `${mine} popcorn`, fr: `${mine} pop-corn` })}
+      </p>
+    </div>
+  );
+}

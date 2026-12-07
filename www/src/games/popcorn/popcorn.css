@@ -1,0 +1,48 @@
+/* Popcorn. Spec: docs/specs/games/popcorn.md §4 */
+
+.popcorn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+  background: radial-gradient(120% 70% at 50% 100%, #5a2d0c 0%, #2a1406 55%, #140904 100%);
+  color: #fff;
+}
+
+.popcorn__rivals {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  list-style: none;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
+.popcorn__pan {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.popcorn__countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-size: 5rem;
+  font-weight: 800;
+  text-shadow: 0 4px 16px #000a;
+  pointer-events: none;
+}
