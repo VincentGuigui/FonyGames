@@ -67,7 +67,7 @@ function BlinkRoomInner({ game: card, code }: { game: GameCard; code: string }):
 
   const blinkerRef = useRef<Blinker | null>(null);
   const sentRef = useRef(false);
-  const lightEls = useRef<(HTMLButtonElement | null)[]>([]);
+  const lightEls = useRef<(HTMLDivElement | null)[]>([]);
   const [hud, setHud] = useState<Hud>(IDLE_HUD);
   const hudRef = useRef<Hud>(IDLE_HUD);
 
@@ -227,16 +227,16 @@ function BlinkRoomInner({ game: card, code }: { game: GameCard; code: string }):
 
         <div class={`blink__board blink__board--${lights}`}>
           {Array.from({ length: lights }, (_, i) => (
-            <button
+            <div
               key={i}
-              type="button"
+              role="button"
               class="blink__light"
               ref={(el) => {
-                lightEls.current[i] = el as HTMLButtonElement | null;
+                lightEls.current[i] = el as HTMLDivElement | null;
                 el?.addEventListener('selectstart', noSelect);
               }}
               aria-label={text({ en: `Light ${i + 1}`, fr: `Lumière ${i + 1}` })}
-              disabled={finished}
+              aria-disabled={finished}
               onPointerDown={(e) => { e.preventDefault(); tap(i); }}
               onContextMenu={(e) => e.preventDefault()}
             />

@@ -3933,7 +3933,7 @@ export const BLINK_MAX_PLAYERS = PLAYERS['blink-tapper'][1];
  *  ramp takes; the rate climbs linearly between them, then holds (spec §2.1). */
 export const BLINK_START_RATE = 0.5;
 export const BLINK_MAX_RATE = 30;
-export const BLINK_RAMP_MS = 180_000;
+export const BLINK_RAMP_MS = 720_000;
 
 /** The share of each blink the light is on for. */
 export const BLINK_ON_FRACTION = 0.5;
@@ -3953,7 +3953,7 @@ export const BLINK_COUNTDOWN_MS = 3000;
  *  still on its way, and the room-wide cap on an `unlimited` round for a phone
  *  that has simply gone silent (spec §7). */
 export const BLINK_REPORT_GRACE_MS = 5000;
-export const BLINK_UNLIMITED_CAP_MS = 180_000;
+export const BLINK_UNLIMITED_CAP_MS = BLINK_RAMP_MS;
 
 export type BlinkOptions = { lights: number; duration: number };
 

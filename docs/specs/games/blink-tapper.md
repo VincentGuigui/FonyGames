@@ -53,9 +53,9 @@ rate(t) = BLINK_START_RATE + (BLINK_MAX_RATE - BLINK_START_RATE) · min(t, BLINK
 
 `BLINK_START_RATE` = 0.5/s (one blink every two seconds — the first one is
 ~1.4 s in practice, because the rate starts climbing at once), `BLINK_MAX_RATE` =
-30/s, `BLINK_RAMP_MS` = 180 000 (three minutes). Past the ramp, the rate holds flat at 30/s —
+30/s, `BLINK_RAMP_MS` = 720 000 (twelve minutes). Past the ramp, the rate holds flat at 30/s —
 this is the literal reading of the issue ("linearly increases until 30 blinks
-per second and stay at this pace"; the ramp was stretched threefold after play-testing), and it is well past human
+per second and stay at this pace"; the ramp was stretched twelvefold over two rounds of play-testing), and it is well past human
 reaction time on purpose (§12 Q2).
 
 The **interval** between blinks is `1 / rate(t)`, shrinking from 2000 ms down
@@ -171,8 +171,8 @@ not on any single tap.
   the starting cadence (10 × 2 s at the slowest, far sooner once it has
   ramped) — so a phone left alone ends its own round within seconds. The
   room still needs an alarm for a phone that has gone *silent* (disconnected,
-  not unlucky), and `BLINK_UNLIMITED_CAP_MS` (3 min) is that: past the top of
-  the ramp nobody survives long, so no honest round comes near it.
+  not unlucky), and `BLINK_UNLIMITED_CAP_MS` (the ramp's length, 12 min) is that: at the
+  top of the ramp nobody survives long, so no honest round comes near it.
 - **`unlimited` and different players hitting 10 misses at different times**:
   expected and fine — each phone ends and reports independently; the round
   itself ends once every connected phone has either reported or timed out.
