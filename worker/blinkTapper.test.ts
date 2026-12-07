@@ -101,12 +101,12 @@ async function reporting(): Promise<void> {
   await startBlinkTapper(h.ctx, 1, [A, B, C], { lights: 1, duration: 30_000 });
   h.advance(BLINK_COUNTDOWN_MS + 30_000);
 
-  await onBlinkFinal(h.ctx, A, 1, 40, 12);
-  check('a report is banked', JSON.stringify(h.state()!.finals[A]) === '{"hits":40,"misses":12,"score":28}');
+  await onBlinkFinal(h.ctx, A, 1, 25, 8);
+  check('a report is banked', JSON.stringify(h.state()!.finals[A]) === '{"hits":25,"misses":8,"score":17}');
   check('and the round waits for the others', h.state()!.phase === 'playing');
 
   await onBlinkFinal(h.ctx, A, 1, 400, 0);
-  check('the first report is the one that counts', h.state()!.finals[A]!.hits === 40);
+  check('the first report is the one that counts', h.state()!.finals[A]!.hits === 25);
 
   await onBlinkFinal(h.ctx, B, 1, 1_000_000, 3);
   const bound = maxHits(30_000);
