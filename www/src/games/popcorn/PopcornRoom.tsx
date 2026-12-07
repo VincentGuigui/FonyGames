@@ -19,6 +19,7 @@ import popcorn1 from './art/popcorn-1.png?url&no-inline';
 import popcorn2 from './art/popcorn-2.png?url&no-inline';
 import popcorn3 from './art/popcorn-3.png?url&no-inline';
 import popcorn4 from './art/popcorn-4.png?url&no-inline';
+import { pop, preparePops } from './pop';
 import './popcorn.css';
 
 /**
@@ -55,6 +56,8 @@ function PopcornRoomInner({ game: card, code }: { game: GameCard; code: string }
   const onGame = useCallback((msg: ServerMessage) => {
     if (msg.t === 'popcorn') setState(msg.d);
   }, []);
+  // Armed in the lobby, so the tap on Start or Ready lets the pops play.
+  useEffect(() => preparePops(), []);
   const { room, joinUrl, copied, showQr, share, toggleQr } = useGameRoom(code, card, onGame);
   const clientRef = useRef(room.client);
   clientRef.current = room.client;
@@ -174,6 +177,7 @@ function Pan({ card, state, me, avatarOf, send, now }: PanProps): JSX.Element {
 
   useEffect(() => {
     let raf = 0;
+    let heard = -Infinity;
     const frame = (): void => {
       raf = requestAnimationFrame(frame);
       const el = canvas.current;
@@ -188,6 +192,12 @@ function Pan({ card, state, me, avatarOf, send, now }: PanProps): JSX.Element {
       }
       const ms = nowRef.current() - stateRef.current.startsAt;
       setCountdown(ms < 0 ? Math.ceil(-ms / 1000) : 0);
+      // A pop for every kernel that burst since the last frame; a handful at most, so a rush stays a crackle.
+      if (heard > -Infinity) {
+        let n = 0;
+        for (const k of pan) if (k.at > heard && k.at <= ms && n++ < 4) pop();
+      }
+      heard = ms;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
       const draw = (img: HTMLImageElement | undefined, x: number, y: number, size: number, turn: number, alpha = 1): void => {

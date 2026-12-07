@@ -1,5 +1,5 @@
 import { POPCORN_KERNELS, POPCORN_POP_MS } from './protocol';
-import { CATCH_MIN_PX, buildPan, catchAt, flightAt, goneAt, poppedBy, roundLength } from './popcorn';
+import { CATCH_MIN_PX, RAMP_SHARE, buildPan, catchAt, flightAt, goneAt, poppedBy, roundLength } from './popcorn';
 
 /** Popcorn's pan. Module: shared/popcorn.ts · spec §2 */
 
@@ -34,6 +34,15 @@ check('and once gone, it stays gone', flightAt(k, goneAt(k) + 500) === null);
 const peaks = pan.map((x) => Math.min(...Array.from({ length: 300 }, (_, i) => flightAt(x, x.at + i * 10)?.y ?? 2)));
 check('each climbs well up the screen', peaks.every((p) => p < 0.55));
 check(`the round lasts until the last one is gone (${roundLength(pan)} ms)`, roundLength(pan) >= Math.max(...pan.map(goneAt)) && roundLength(pan) < POPCORN_POP_MS + 4000);
+
+console.log('\nprogression (§2.2)');
+const late = pan.filter((x) => x.at >= POPCORN_POP_MS * RAMP_SHARE);
+const early = pan.filter((x) => x.at < POPCORN_POP_MS / 6);
+const peakOf = (x: (typeof pan)[number]) => Math.min(...Array.from({ length: 800 }, (_, i) => flightAt(x, x.at + i * 10)?.y ?? 2));
+const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+check('the last third flies at full speed', late.length > 0 && late.every((x) => x.pace === 1));
+check('early pops fly slower', early.length > 0 && early.every((x) => x.pace < 0.75));
+check(`and not as high (${mean(early.map(peakOf)).toFixed(2)} vs ${mean(late.map(peakOf)).toFixed(2)} from the top)`, mean(early.map(peakOf)) > mean(late.map(peakOf)) + 0.15);
 
 console.log('\ncatching (§2)');
 check('none has popped before the start, all by the end', poppedBy(pan, -1) === 0 && poppedBy(pan, POPCORN_POP_MS) === POPCORN_KERNELS);
