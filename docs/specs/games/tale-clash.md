@@ -9,7 +9,7 @@
 | **Round length** | ~2 min (7 turns) |
 | **Inputs** | touch |
 | **Accent colour** | `#A78BFA` |
-| **Status** | draft |
+| **Status** | building |
 
 ## 1. Pitch
 
@@ -90,8 +90,8 @@ Lobby → countdown → turns → results, the standard flow
  └──────────────────────────┘
 ```
 
-- **Picking**: tapping a hero rings it; touching and holding a hero lights up
-  its two victims, the in-game cheat sheet.
+- **Picking**: tapping a hero rings it and lights up its arrows to its two
+  victims, the in-game cheat sheet.
 - **Reveal**: avatars on the heroes, matchups lit one by one with their line,
   points flying, about 3 s in all.
 - **Between turns** a strip shows how many played each hero last turn — the
@@ -109,6 +109,7 @@ The referee owns the turn clock, the picks and the scores.
 | Message | Direction | Payload | Meaning |
 | --- | --- | --- | --- |
 | `tale-pick` | client → server | `{roundId, turn, hero}` | My pick for this turn; a later one replaces it |
+| `start` | client → server | `{mode: 'tale', tale: {mode}}` | `classic` or `survival`; survival falls back to classic under 3 players |
 | `tale-clash` | server → all | state | Phase (`picking` / `reveal` / `done`), turn, deadline, who has picked, scores, and — **only once revealed** — every pick |
 
 Picks never leave the referee before the reveal, so latency only matters at the
@@ -126,7 +127,7 @@ everyone has picked.
 - **Network drop / backgrounded**: their picks are missed until they are back;
   the referee's state brings them up to date.
 - **Solo test** ([backoffice.md](../backoffice.md) §6): one phone against two bots
-  that pick at random.
+  that pick at random when the turn closes; nobody is ranked.
 
 ## 8. Anti-cheat
 

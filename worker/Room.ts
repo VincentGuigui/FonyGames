@@ -197,6 +197,16 @@ import {
   type Popcorn,
 } from './popcorn';
 import {
+  nextDeadline as taleDeadline,
+  onPick as onTalePick,
+  onPlayerGone as talePlayerGone,
+  startTaleClash,
+  tick as taleTick,
+  toState as taleToState,
+  type Ctx as TaleCtx,
+  type TaleClash,
+} from './taleClash';
+import {
   nextDeadline as screamDeadline,
   onAlive as onScreamAlive,
   onLevel as onScreamLevel,
@@ -563,7 +573,7 @@ export class Room extends DurableObject<Env> {
         });
         return;
       case 'start':
-        await this.#onStart(ws, msg.d.mode, msg.d.drag, msg.d.roles, msg.d.symbols, msg.d.math, msg.d.blink, msg.d.merge, msg.d.tentacules, msg.d.solo === true);
+        await this.#onStart(ws, msg.d.mode, msg.d.drag, msg.d.roles, msg.d.symbols, msg.d.math, msg.d.blink, msg.d.merge, msg.d.tentacules, msg.d.tale, msg.d.solo === true);
         return;
       case 'tap':
         await this.#onTap(ws, msg.d);
@@ -750,6 +760,11 @@ export class Room extends DurableObject<Env> {
       case 'pong-miss': {
         const id = this.#idOf(ws);
         if (id) await onPongMiss(this.#pongCtx(), id, msg.d.roundId);
+        return;
+      }
+      case 'tale-pick': {
+        const id = this.#idOf(ws);
+        if (id) await onTalePick(this.#taleCtx(), id, msg.d.roundId, msg.d.turn, msg.d.hero);
         return;
       }
       case 'popcorn-count': {
@@ -1016,6 +1031,12 @@ export class Room extends DurableObject<Env> {
       await this.#rearm();
       return;
     }
+    const clashing = await this.#tale();
+    if (clashing && clashing.phase !== 'done' && Date.now() >= taleDeadline(clashing)) {
+      await taleTick(this.#taleCtx());
+      await this.#rearm();
+      return;
+    }
     const swirling = await this.#vortex();
     if (swirling && swirling.phase !== 'done' && Date.now() >= vortexDeadline(swirling)) {
       await vortexTick(this.#vortexCtx());
@@ -1169,6 +1190,8 @@ export class Room extends DurableObject<Env> {
     merge?: unknown,
     /** Tentacules' mode, sanitised by `normaliseTentMode`. */
     tentacules?: unknown,
+    /** Tale Clash's mode, sanitised by `normaliseTaleOptions` in shared/taleClash.ts. */
+    tale?: unknown,
     /**
      * Solo test mode. Relaxes the minimum player count and the "last one standing"
      * end condition, and nothing else — `enoughToStart` in shared/players.ts lists
@@ -1239,6 +1262,8 @@ export class Room extends DurableObject<Env> {
     if (ponging && ponging.phase !== 'done') return;
     const popping = await this.#popcorn();
     if (popping && popping.phase !== 'done') return;
+    const clashing = await this.#tale();
+    if (clashing && clashing.phase !== 'done') return;
     const screaming = await this.#scream();
     if (screaming && screaming.phase !== 'done') return;
     const inTheDark = await this.#dark();
@@ -1302,6 +1327,7 @@ export class Room extends DurableObject<Env> {
       || mode === 'vortex'
       || mode === 'pong'
       || mode === 'popcorn'
+      || mode === 'tale'
     ) {
       const roundId = ((await this.ctx.storage.get<number>('roundId')) ?? 0) + 1;
       await this.ctx.storage.put('roundId', roundId);
@@ -1341,6 +1367,7 @@ export class Room extends DurableObject<Env> {
       else if (mode === 'vortex') started = await startVortex(this.#vortexCtx(), roundId, ids, solo);
       else if (mode === 'pong') started = await startBrickPong(this.#pongCtx(), roundId, ids, solo);
       else if (mode === 'popcorn') started = await startPopcorn(this.#popcornCtx(), roundId, ids, solo);
+      else if (mode === 'tale') started = await startTaleClash(this.#taleCtx(), roundId, ids, tale, solo);
       // `direct` is the default because it needs no explanation: grab your icon
       // and it follows your finger. `capped` is the deliberate choice.
       else started = await startCatMouse(this.#cmCtx(), roundId, ids, drag === 'capped' ? 'capped' : 'direct', solo);
@@ -1418,7 +1445,7 @@ export class Room extends DurableObject<Env> {
       this.#send(ws, { t: 'error', d: { code: 'bad-message', message: 'Game unavailable' } });
       return;
     }
-    for (const key of ['duel', 'bomb', 'steady', 'rush', 'hunt', 'spill', 'siege', 'sling', 'chase', 'grid', 'squash', 'neon', 'taptap', 'taps100', 'ufo-hunt', 'abduct', 'tiles', 'gravity', 'asteroid', 'color-match', 'color-hunt', 'math', 'tilt', 'scream', 'dark', 'tttt', 'fighter', 'crowd', 'rhino', 'jump', 'blink', 'merge', 'tentacules', 'vortex', 'brick-pong', 'popcorn', 'roundId', 'scores', 'lobbyOptions']) {
+    for (const key of ['duel', 'bomb', 'steady', 'rush', 'hunt', 'spill', 'siege', 'sling', 'chase', 'grid', 'squash', 'neon', 'taptap', 'taps100', 'ufo-hunt', 'abduct', 'tiles', 'gravity', 'asteroid', 'color-match', 'color-hunt', 'math', 'tilt', 'scream', 'dark', 'tttt', 'fighter', 'crowd', 'rhino', 'jump', 'blink', 'merge', 'tentacules', 'vortex', 'brick-pong', 'popcorn', 'tale-clash', 'roundId', 'scores', 'lobbyOptions']) {
       await this.ctx.storage.delete(key);
     }
     for (const player of players.values()) player.ready = false;
@@ -1784,6 +1811,22 @@ export class Room extends DurableObject<Env> {
       broadcast: (msg) => this.#broadcast(msg),
       load: () => this.#pong(),
       save: (s) => this.ctx.storage.put('brick-pong', s),
+      setAlarm: () => this.#rearm(),
+      random: () => Math.random(),
+    };
+  }
+
+  async #tale(): Promise<TaleClash | null> {
+    return (await this.ctx.storage.get<TaleClash>('tale-clash')) ?? null;
+  }
+
+  #taleCtx(): TaleCtx {
+    return {
+      now: () => Date.now(),
+      nextSeq: () => this.#nextSeq(),
+      broadcast: (msg) => this.#broadcast(msg),
+      load: () => this.#tale(),
+      save: (s) => this.ctx.storage.put('tale-clash', s),
       setAlarm: () => this.#rearm(),
       random: () => Math.random(),
     };
@@ -2359,6 +2402,12 @@ export class Room extends DurableObject<Env> {
       this.#send(ws, { t: 'brick-pong', s: this.#nextSeq(), d: pongToState(ponging) });
     }
 
+    /* Tale Clash: the turn and the scores — never anyone's pick before the reveal. */
+    const clashing = await this.#tale();
+    if (clashing && clashing.phase !== 'done') {
+      this.#send(ws, { t: 'tale-clash', s: this.#nextSeq(), d: taleToState(clashing) });
+    }
+
     /* Popcorn: the seed and the start, so a phone that comes back picks the pan up. */
     const popping = await this.#popcorn();
     if (popping && popping.phase !== 'done') {
@@ -2566,6 +2615,7 @@ export class Room extends DurableObject<Env> {
     await tiltPlayerGone(this.#tiltCtx(), id);
     await vortexPlayerGone(this.#vortexCtx(), id);
     await pongPlayerGone(this.#pongCtx(), id);
+    await talePlayerGone(this.#taleCtx(), id);
     await screamPlayerGone(this.#screamCtx(), id);
     await darkPlayerGone(this.#darkCtx(), id);
     // Crowd Race freezes rather than eliminates too — nobody was racing them
@@ -2717,6 +2767,9 @@ export class Room extends DurableObject<Env> {
 
     const popping = await this.#popcorn();
     if (popping && popping.phase !== 'done') return popcornDeadline(popping);
+
+    const clashing = await this.#tale();
+    if (clashing && clashing.phase !== 'done') return taleDeadline(clashing);
 
     const screaming = await this.#scream();
     if (screaming && screaming.phase !== 'done') return screamDeadline(screaming);

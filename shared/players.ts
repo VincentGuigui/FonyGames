@@ -73,6 +73,7 @@ export const PLAYERS = {
   vortex: [1, 8],
   'brick-pong': [2, 2],
   popcorn: [1, 8],
+  'tale-clash': [2, 8],
 } as const satisfies Record<string, PlayerLimits>;
 
 export type GameSlug = keyof typeof PLAYERS;
@@ -97,6 +98,7 @@ const GAME_OF_MODE: Record<string, GameSlug> = {
   vortex: 'vortex',
   pong: 'brick-pong',
   popcorn: 'popcorn',
+  tale: 'tale-clash',
 };
 
 export const MODE_GAMES: readonly GameSlug[] = Object.values(GAME_OF_MODE);

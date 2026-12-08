@@ -137,6 +137,8 @@ export type ClientMessage =
         /** Blink Tapper's light count and duration — options, not a mode
          *  (blink-tapper.md §3), sanitised by `normaliseBlinkOptions`. */
         blink?: { lights?: number; duration?: number };
+        /** Tale Clash's mode (tale-clash.md §3), checked by the referee. */
+        tale?: { mode?: string };
         /** Double Fusion's mode and, for a race, the target tile's exponent
          *  (double-fusion.md §3), sanitised by `normaliseMergeOptions`. */
         merge?: { mode?: string; target?: number; aggressive?: boolean; baby?: boolean; series?: string };
@@ -417,6 +419,8 @@ export type ClientMessage =
   | { t: 'pong-special'; d: { roundId: number; owner: PlayerId } }
   /** Brick Pong: a ball got past my paddle. */
   | { t: 'pong-miss'; d: { roundId: number } }
+  /** Tale Clash: my hero for this turn; a later one replaces it (tale-clash.md §6). */
+  | { t: 'tale-pick'; d: { roundId: number; turn: number; hero: string } }
   /** Popcorn: how many I have caught so far (popcorn.md §6). */
   | { t: 'popcorn-count'; d: { roundId: number; caught: number } }
   | { t: 'tentacules-let-go'; d: { roundId: number; arms: number[] } }
@@ -1445,6 +1449,7 @@ export type ServerMessage =
   | { t: 'brick-pong'; s: number; d: PongState }
   | { t: 'brick-pong-ball'; s: number; d: { roundId: number; to: PlayerId; ball: PongBall } }
   | { t: 'popcorn'; s: number; d: PopcornState }
+  | { t: 'tale-clash'; s: number; d: TaleState }
   | { t: 'room-redirect'; s: number; d: { code: string; game: string } }
   /**
    * Tap Tap Music: sent to **one player only** — their own cleared
@@ -2204,6 +2209,7 @@ const CLIENT_TYPES = new Set([
   'pong-special',
   'pong-miss',
   'popcorn-count',
+  'tale-pick',
   'tentacules-let-go',
   'tentacules-reset',
   'switch-game',
@@ -4312,4 +4318,56 @@ export type PopcornState = {
   counts: Record<PlayerId, number>;
   solo: boolean;
   winner: PlayerId | null;
+};
+
+/* ── Tale Clash ────────────────────────────────────────────────────────────────
+ * Spec: docs/specs/games/tale-clash.md
+ *
+ * Secret picks, all at once: the referee keeps them until the reveal, scores
+ * the turn and runs the clock. Rules in shared/taleClash.ts.
+ */
+
+export const TALE_MIN_PLAYERS = PLAYERS['tale-clash'][0];
+export const TALE_MAX_PLAYERS = PLAYERS['tale-clash'][1];
+export const TALE_TURNS = 7;
+export const TALE_SURVIVAL_CAP = 10;
+export const TALE_SUDDEN_DEATHS = 3;
+export const TALE_COUNTDOWN_MS = 3000;
+export const TALE_PICK_MS = 5000;
+/** The reveal, the brawls one by one, then the scores. */
+export const TALE_REVEAL_MS = 4500;
+export const TALE_MODES = ['classic', 'survival'] as const;
+export type TaleMode = (typeof TALE_MODES)[number];
+
+export type TaleReveal = {
+  turn: number;
+  /** Every pick of the turn; a player who did not pick is absent. */
+  picks: Record<PlayerId, string>;
+  gained: Record<PlayerId, number>;
+  matchups: { winner: string; loser: string; count: number }[];
+  /** Survival: who this turn put out. */
+  out: PlayerId[];
+};
+
+export type TaleState = {
+  roundId: number;
+  mode: TaleMode;
+  phase: 'picking' | 'reveal' | 'done';
+  turn: number;
+  turns: number;
+  /** Picks open at this server time, and close at `deadline`; in a reveal, `deadline` is when it ends. */
+  opensAt: number;
+  deadline: number;
+  seats: PlayerId[];
+  /** Who plays this turn: everyone, the survivors, or the tied players in a sudden death. */
+  contenders: PlayerId[];
+  /** Who has picked this turn — never what, until the reveal. */
+  picked: PlayerId[];
+  points: Record<PlayerId, number>;
+  last: TaleReveal | null;
+  suddenDeath: number;
+  solo: boolean;
+  winner: PlayerId | null;
+  /** Everyone sharing the win; one name when there is a winner. */
+  winners: PlayerId[];
 };
