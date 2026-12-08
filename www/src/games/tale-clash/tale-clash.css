@@ -1,0 +1,144 @@
+/* Tale Clash. Spec: docs/specs/games/tale-clash.md §4 */
+
+.tale {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100dvh;
+  background: radial-gradient(110% 80% at 50% 40%, #2b1d4a 0%, #160f2b 60%, #0c0818 100%);
+  color: #fff;
+}
+
+.tale__me {
+  margin: var(--space-1) 0 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.tale__gain {
+  color: var(--game-accent);
+}
+
+.tale__board {
+  position: relative;
+  width: min(94vw, 58dvh);
+  aspect-ratio: 1;
+}
+
+.tale__lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.tale__hero {
+  position: absolute;
+  translate: -50% -50%;
+  display: grid;
+  justify-items: center;
+  width: 23%;
+  aspect-ratio: 1;
+  align-content: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, #fff 7%, #1c1436);
+  border: 2px solid color-mix(in srgb, var(--game-accent) 35%, transparent);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tale__hero--mine {
+  border-color: var(--game-accent);
+  background: color-mix(in srgb, var(--game-accent) 30%, #1c1436);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--game-accent) 60%, transparent);
+}
+
+.tale__hero--idle {
+  cursor: default;
+}
+
+.tale__emoji {
+  font-size: clamp(1.6rem, 9vw, 2.6rem);
+  line-height: 1;
+}
+
+.tale__name {
+  font-size: 0.72rem;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+.tale__count {
+  position: absolute;
+  top: -6%;
+  right: -6%;
+  padding: 0 0.35em;
+  font-size: 0.75rem;
+  font-weight: 800;
+  border-radius: 999px;
+  background: var(--game-accent);
+  color: #160f2b;
+}
+
+.tale__who {
+  position: absolute;
+  bottom: -26%;
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+.tale__caption {
+  min-height: 2.6em;
+  margin: var(--space-2) var(--space-3) 0;
+  font-weight: 800;
+  text-align: center;
+}
+
+.tale__players {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-2) 0;
+  padding: 0 var(--space-3);
+  list-style: none;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tale__player--out {
+  opacity: 0.4;
+}
+
+.tale-options {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tale-options__legend {
+  margin-bottom: var(--space-1);
+  font-weight: 700;
+}
+
+.tale-options__pick {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  color: inherit;
+  background: var(--color-surface, #1c1436);
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+}
+
+.tale-options__pick--on {
+  border-color: var(--game-accent);
+}

@@ -58,7 +58,7 @@ Each game is sold by **one illustration + one catchy sentence**. Status:
 | [Tentacules](games/tentacules.md) | *Climb a wall of pegs, one tentacle at a time* | touch | 1–8 | 🎮 beta — reach, leap and gap spacing untested on real thumbs |
 | [Vortex](games/vortex.md) | *Ride the vortex walls. First to the core wins* | orientation · touch | 1–8 | 🚧 building — the first 3D game, hand-written WebGL2 |
 | [Brick Pong](games/brick-pong.md) | *Pong meets brick breaker, phone to phone* | touch · orientation | 2 | 🚧 building — two phones held top to top as one table |
-| [Tale Clash](games/tale-clash.md) | *Fairy beats dragon. Troll beats fairy. Pick your hero* | touch | 2–8 | 📝 draft — awaiting approval |
+| [Tale Clash](games/tale-clash.md) | *Fairy beats dragon. Troll beats fairy. Pick your hero* | touch | 2–8 | 🚧 building — turn and reveal timings untested in a real room |
 | [Popcorn](games/popcorn.md) | *A hundred kernels pop. Catch them in mid-air* | touch | 1–8 | 🚧 building — real photos; flight numbers untested on real thumbs |
 
 ### Idea notes (not yet specs)
