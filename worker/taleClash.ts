@@ -4,14 +4,13 @@ import {
   TALE_MIN_PLAYERS,
   TALE_PICK_MS,
   TALE_SUDDEN_DEATHS,
-  TALE_SURVIVAL_CAP,
   TALE_TURNS,
   type PlayerId,
   type ServerMessage,
   type TaleState,
 } from '../shared/protocol';
 import { enoughToStart } from '../shared/players';
-import { HEROES, attackMs, isHero, leaders, normaliseTaleOptions, outAfter, revealLength, scoreTurn, type Hero } from '../shared/taleClash';
+import { HEROES, attackMs, isHero, leaders, revealLength, scoreTurn, type Hero } from '../shared/taleClash';
 
 /**
  * Tale Clash's referee. Spec: docs/specs/games/tale-clash.md §2, §6–§8
@@ -52,19 +51,16 @@ function broadcast(ctx: Ctx, s: TaleClash): void {
   ctx.broadcast({ t: 'tale-clash', s: ctx.nextSeq(), d: toState(s) });
 }
 
-export async function startTaleClash(ctx: Ctx, roundId: number, connected: PlayerId[], rawOptions: unknown, solo = false): Promise<boolean> {
+export async function startTaleClash(ctx: Ctx, roundId: number, connected: PlayerId[], solo = false): Promise<boolean> {
   if (!enoughToStart(connected.length, [TALE_MIN_PLAYERS, TALE_MAX_PLAYERS], solo)) return false;
   const bots = connected.length < 2 ? BOTS : [];
   const seats = [...connected.slice(0, TALE_MAX_PLAYERS), ...bots];
-  // Survival needs three: with two, the loser of the first turn is simply out.
-  const mode = seats.length >= 3 ? normaliseTaleOptions(rawOptions).mode : 'classic';
   const opensAt = ctx.now() + TALE_COUNTDOWN_MS;
   const s: TaleClash = {
     roundId,
-    mode,
     phase: 'picking',
     turn: 1,
-    turns: mode === 'survival' ? TALE_SURVIVAL_CAP : TALE_TURNS,
+    turns: TALE_TURNS,
     opensAt,
     deadline: opensAt + TALE_PICK_MS,
     seats,
@@ -107,9 +103,8 @@ function reveal(ctx: Ctx, s: TaleClash): void {
   for (const id of s.contenders) if (s.picks[id]) picks[id] = s.picks[id] as Hero;
   const { gained, attacks } = scoreTurn(picks);
   for (const [id, n] of Object.entries(gained)) s.points[id] = (s.points[id] ?? 0) + n;
-  const out = s.mode === 'survival' ? outAfter(gained, s.contenders) : [];
   const at = ctx.now();
-  s.last = { turn: s.turn, picks, gained, attacks, at, attackMs: attackMs(attacks.length), out };
+  s.last = { turn: s.turn, picks, gained, attacks, at, attackMs: attackMs(attacks.length) };
   s.phase = 'reveal';
   s.deadline = at + revealLength(attacks.length);
 }
@@ -132,12 +127,6 @@ function finish(s: TaleClash, winners: PlayerId[]): void {
 
 /** After the reveal: the next turn, a sudden death, or the end. */
 function afterReveal(ctx: Ctx, s: TaleClash): void {
-  if (s.mode === 'survival') {
-    const alive = s.contenders.filter((id) => !s.last?.out.includes(id));
-    if (alive.length <= 1 || s.turn >= s.turns) finish(s, alive);
-    else nextTurn(ctx, s, alive);
-    return;
-  }
   const regular = s.suddenDeath === 0;
   if (regular && s.turn < s.turns) {
     nextTurn(ctx, s, s.contenders);

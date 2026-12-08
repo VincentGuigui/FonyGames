@@ -1,4 +1,4 @@
-import { TALE_ATTACKS_BUDGET_MS, TALE_ATTACK_MIN_MS, TALE_ATTACK_MS, TALE_MODES, TALE_REVEAL_PAUSE_MS, type PlayerId, type TaleMode } from './protocol';
+import { TALE_ATTACKS_BUDGET_MS, TALE_ATTACK_MIN_MS, TALE_ATTACK_MS, TALE_REVEAL_PAUSE_MS, type PlayerId } from './protocol';
 
 /**
  * Tale Clash's rules. Spec: docs/specs/games/tale-clash.md §2
@@ -43,6 +43,13 @@ export function scoreTurn(picks: Record<PlayerId, Hero>): TurnScore {
   return { gained, attacks };
 }
 
+/**
+ * A duel's four beats, as shares of its time: the names appear and the two
+ * fighters grow, the winner slides to the loser, strikes and scores, then
+ * slides back.
+ */
+export const DUEL_BEATS = { intro: 1 / 3, slide: 1 / 3, strike: 1 / 6, back: 1 / 6 } as const;
+
 /** How long each attack of a reveal holds the screen. */
 export function attackMs(attacks: number): number {
   if (attacks === 0) return 0;
@@ -54,26 +61,9 @@ export function revealLength(attacks: number): number {
   return attacks * attackMs(attacks) + TALE_REVEAL_PAUSE_MS + (attacks === 0 ? TALE_ATTACK_MS : 0);
 }
 
-/** Survival: who is out after a turn — those who beat the fewest, unless everyone beat as many. */
-export function outAfter(gained: Record<PlayerId, number>, players: readonly PlayerId[]): PlayerId[] {
-  const scores = players.map((id) => gained[id] ?? 0);
-  if (scores.length === 0) return [];
-  const low = Math.min(...scores);
-  if (scores.every((s) => s === low)) return [];
-  return players.filter((id) => (gained[id] ?? 0) === low);
-}
-
 /** The players with the most points; several on a tie. */
 export function leaders(points: Record<PlayerId, number>, among: readonly PlayerId[]): PlayerId[] {
   if (among.length === 0) return [];
   const best = Math.max(...among.map((id) => points[id] ?? 0));
   return among.filter((id) => (points[id] ?? 0) === best);
-}
-
-export type TaleOptions = { mode: TaleMode };
-
-/** The lobby's choice, from the wire: anything unknown is the classic game. */
-export function normaliseTaleOptions(raw: unknown): TaleOptions {
-  const mode = (raw as { mode?: unknown } | null | undefined)?.mode;
-  return { mode: (TALE_MODES as readonly unknown[]).includes(mode) ? (mode as TaleMode) : 'classic' };
 }

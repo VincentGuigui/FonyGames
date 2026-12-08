@@ -1,5 +1,5 @@
 import { TALE_ATTACKS_BUDGET_MS, TALE_ATTACK_MIN_MS, TALE_ATTACK_MS } from './protocol';
-import { HEROES, attackMs, beats, leaders, outAfter, revealLength, scoreTurn } from './taleClash';
+import { HEROES, attackMs, beats, leaders, revealLength, scoreTurn } from './taleClash';
 
 /** Tale Clash's rules. Module: shared/taleClash.ts · spec §2 */
 
@@ -40,10 +40,7 @@ check('a few attacks each get the full time', attackMs(3) === TALE_ATTACK_MS);
 check(`many share the budget, never below ${TALE_ATTACK_MIN_MS} ms each`, attackMs(20) === Math.max(TALE_ATTACK_MIN_MS, TALE_ATTACKS_BUDGET_MS / 20) && attackMs(56) === TALE_ATTACK_MIN_MS);
 check('a reveal with no attack still shows the turn', revealLength(0) > 0 && revealLength(4) > 4 * TALE_ATTACK_MS);
 
-console.log('\nsurvival and ties (§3, §2)');
-check('the fewest beaten are out', outAfter({ a: 2, b: 0, c: 1, d: 0 }, ['a', 'b', 'c', 'd']).join() === 'b,d');
-check('nobody when everyone beat as many', outAfter({ a: 1, b: 1, c: 1 }, ['a', 'b', 'c']).length === 0);
-check('a player with no pick counts as none beaten', outAfter({ a: 1, b: 1 }, ['a', 'b', 'c']).join() === 'c');
+console.log('\nties (§2)');
 check('the leaders, several on a tie', leaders({ a: 3, b: 5, c: 5 }, ['a', 'b', 'c']).join() === 'b,c' && leaders({ a: 3, b: 5 }, ['a', 'b']).join() === 'b');
 
 if (failures > 0) throw new Error(`${failures} of ${checks} check(s) failed`);

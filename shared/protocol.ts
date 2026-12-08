@@ -137,8 +137,6 @@ export type ClientMessage =
         /** Blink Tapper's light count and duration — options, not a mode
          *  (blink-tapper.md §3), sanitised by `normaliseBlinkOptions`. */
         blink?: { lights?: number; duration?: number };
-        /** Tale Clash's mode (tale-clash.md §3), checked by the referee. */
-        tale?: { mode?: string };
         /** Double Fusion's mode and, for a race, the target tile's exponent
          *  (double-fusion.md §3), sanitised by `normaliseMergeOptions`. */
         merge?: { mode?: string; target?: number; aggressive?: boolean; baby?: boolean; series?: string };
@@ -4330,17 +4328,14 @@ export type PopcornState = {
 export const TALE_MIN_PLAYERS = PLAYERS['tale-clash'][0];
 export const TALE_MAX_PLAYERS = PLAYERS['tale-clash'][1];
 export const TALE_TURNS = 7;
-export const TALE_SURVIVAL_CAP = 10;
 export const TALE_SUDDEN_DEATHS = 3;
 export const TALE_COUNTDOWN_MS = 3000;
 export const TALE_PICK_MS = 5000;
-/** The reveal plays every attack in turn, each for this long — shorter when there are many, so it stays within the budget — then pauses on the scores. */
-export const TALE_ATTACK_MS = 1600;
-export const TALE_ATTACK_MIN_MS = 700;
-export const TALE_ATTACKS_BUDGET_MS = 10_000;
+/** The reveal plays every duel in turn, each for this long — shorter when there are many, so it stays within the budget — then pauses on the scores. */
+export const TALE_ATTACK_MS = 3000;
+export const TALE_ATTACK_MIN_MS = 1200;
+export const TALE_ATTACKS_BUDGET_MS = 18_000;
 export const TALE_REVEAL_PAUSE_MS = 1500;
-export const TALE_MODES = ['classic', 'survival'] as const;
-export type TaleMode = (typeof TALE_MODES)[number];
 
 export type TaleReveal = {
   turn: number;
@@ -4352,13 +4347,10 @@ export type TaleReveal = {
   /** Server time the reveal began, and how long each attack holds the screen. */
   at: number;
   attackMs: number;
-  /** Survival: who this turn put out. */
-  out: PlayerId[];
 };
 
 export type TaleState = {
   roundId: number;
-  mode: TaleMode;
   phase: 'picking' | 'reveal' | 'done';
   turn: number;
   turns: number;
@@ -4366,7 +4358,7 @@ export type TaleState = {
   opensAt: number;
   deadline: number;
   seats: PlayerId[];
-  /** Who plays this turn: everyone, the survivors, or the tied players in a sudden death. */
+  /** Who plays this turn: everyone, or the tied players in a sudden death. */
   contenders: PlayerId[];
   /** Who has picked this turn — never what, until the reveal. */
   picked: PlayerId[];

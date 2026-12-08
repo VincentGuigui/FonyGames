@@ -44,20 +44,19 @@ function harness(random = 0.1) {
   return { ctx, sent, s, toDeadline, advance: (ms: number) => void (clock += ms), now: () => clock };
 }
 
-async function playing(ids: string[], options: unknown = {}, random = 0.1) {
+async function playing(ids: string[], random = 0.1) {
   const h = harness(random);
-  await startTaleClash(h.ctx, 1, ids, options);
+  await startTaleClash(h.ctx, 1, ids);
   h.advance(TALE_COUNTDOWN_MS);
   return h;
 }
 
-console.log('\nstarting (§2, §3)');
+console.log('\nstarting (§2)');
 const lone = harness();
-check('one player cannot start', !(await startTaleClash(lone.ctx, 1, [A], {})));
-check('solo test adds two bots', (await startTaleClash(lone.ctx, 1, [A], {}, true)) && lone.s().solo && BOTS.every((b) => lone.s().seats.includes(b)));
+check('one player cannot start', !(await startTaleClash(lone.ctx, 1, [A])));
+check('solo test adds two bots', (await startTaleClash(lone.ctx, 1, [A], true)) && lone.s().solo && BOTS.every((b) => lone.s().seats.includes(b)));
 const h = await playing([A, B, C]);
 check(`${TALE_TURNS} turns, everyone at 0, picks open after the countdown`, h.s().turns === TALE_TURNS && h.s().points[A] === 0 && h.s().turn === 1 && h.s().phase === 'picking');
-check('survival needs three', (await playing([A, B], { mode: 'survival' })).s().mode === 'classic' && (await playing([A, B, C], { mode: 'survival' })).s().mode === 'survival');
 
 console.log('\nsecret picks (§6, §8)');
 await onPick(h.ctx, A, 1, 1, 'fairy');
@@ -70,7 +69,7 @@ await onPick(h.ctx, B, 1, 1, 'unicorn');
 await onPick(h.ctx, 'stranger', 1, 1, 'fairy');
 check('another turn, an unknown hero, a stranger: ignored', !(B in h.s().picks) && !('stranger' in h.s().picks));
 const early = harness();
-await startTaleClash(early.ctx, 1, [A, B], {});
+await startTaleClash(early.ctx, 1, [A, B]);
 await onPick(early.ctx, A, 1, 1, 'fairy');
 check('nothing is taken during the countdown', !(A in early.s().picks));
 
@@ -101,19 +100,6 @@ check('a tie at the top plays a sudden death between the tied', tie.s().phase ==
 for (let i = 0; i < TALE_SUDDEN_DEATHS; i++) await tie.toDeadline(), await tie.toDeadline();
 check(`still tied after ${TALE_SUDDEN_DEATHS}, they share it`, tie.s().phase === 'done' && tie.s().winner === null && tie.s().winners.length === 2);
 
-console.log('\nsurvival (§3)');
-const sv = await playing([A, B, C], { mode: 'survival' });
-await onPick(sv.ctx, A, 1, 1, 'fairy');
-await onPick(sv.ctx, B, 1, 1, 'dragon');
-await onPick(sv.ctx, C, 1, 1, 'fairy');
-check('the fewest beaten are out', sv.s().last?.out.join() === B);
-await sv.toDeadline();
-check('and play no more', sv.s().contenders.join() === [A, C].join());
-await onPick(sv.ctx, A, 1, 2, 'troll');
-await onPick(sv.ctx, C, 1, 2, 'fairy');
-await sv.toDeadline();
-check('last one standing wins', sv.s().phase === 'done' && sv.s().winner === A);
-
 console.log('\nleaving (§7)');
 const gone = await playing([A, B]);
 await onPlayerGone(gone.ctx, B);
@@ -126,7 +112,7 @@ check('the last one missing leaves: the turn closes', three.s().phase === 'revea
 
 console.log('\nsolo test (§7)');
 const solo = harness(0.5);
-await startTaleClash(solo.ctx, 1, [A], {}, true);
+await startTaleClash(solo.ctx, 1, [A], true);
 solo.advance(TALE_COUNTDOWN_MS);
 await onPick(solo.ctx, A, 1, 1, 'fairy');
 check('the bots pick when I do', solo.s().phase === 'reveal' && BOTS.every((b) => b in (solo.s().last?.picks ?? {})));

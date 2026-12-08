@@ -573,7 +573,7 @@ export class Room extends DurableObject<Env> {
         });
         return;
       case 'start':
-        await this.#onStart(ws, msg.d.mode, msg.d.drag, msg.d.roles, msg.d.symbols, msg.d.math, msg.d.blink, msg.d.merge, msg.d.tentacules, msg.d.tale, msg.d.solo === true);
+        await this.#onStart(ws, msg.d.mode, msg.d.drag, msg.d.roles, msg.d.symbols, msg.d.math, msg.d.blink, msg.d.merge, msg.d.tentacules, msg.d.solo === true);
         return;
       case 'tap':
         await this.#onTap(ws, msg.d);
@@ -1190,8 +1190,6 @@ export class Room extends DurableObject<Env> {
     merge?: unknown,
     /** Tentacules' mode, sanitised by `normaliseTentMode`. */
     tentacules?: unknown,
-    /** Tale Clash's mode, sanitised by `normaliseTaleOptions` in shared/taleClash.ts. */
-    tale?: unknown,
     /**
      * Solo test mode. Relaxes the minimum player count and the "last one standing"
      * end condition, and nothing else — `enoughToStart` in shared/players.ts lists
@@ -1367,7 +1365,7 @@ export class Room extends DurableObject<Env> {
       else if (mode === 'vortex') started = await startVortex(this.#vortexCtx(), roundId, ids, solo);
       else if (mode === 'pong') started = await startBrickPong(this.#pongCtx(), roundId, ids, solo);
       else if (mode === 'popcorn') started = await startPopcorn(this.#popcornCtx(), roundId, ids, solo);
-      else if (mode === 'tale') started = await startTaleClash(this.#taleCtx(), roundId, ids, tale, solo);
+      else if (mode === 'tale') started = await startTaleClash(this.#taleCtx(), roundId, ids, solo);
       // `direct` is the default because it needs no explanation: grab your icon
       // and it follows your finger. `capped` is the deliberate choice.
       else started = await startCatMouse(this.#cmCtx(), roundId, ids, drag === 'capped' ? 'capped' : 'direct', solo);

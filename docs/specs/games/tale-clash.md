@@ -33,9 +33,8 @@ secret; beat as many players as you can; read what the table played last.
 3. **Reveal**: every player's avatar goes to the hero they picked. Then **every
    attack plays in turn** — one player beating another: the arrow from the
    winner's hero to the loser's lights up, and under the pentacle reads
-   *"Alice vs Bob"* and the line (*"The troll flattens the fairy!"*). An attack
-   holds the screen 1.6 s, less when there are many, so a reveal fits in about
-   10 s (`attackMs`, never below 0.7 s each). Each winner's score climbs as its duel plays.
+   *"Alice vs Bob"* and the line (*"The troll flattens the fairy!"*). Each duel
+   plays in four beats (§2.2). Each winner's score climbs as its duel strikes.
 4. **Scoring**: a player scores **1 point for each other player they beat**. The
    same hero, or a hero they lose to, scores nothing; there is no minus.
 5. A short pause on the scores, then the next turn.
@@ -62,18 +61,42 @@ turning the same way.
 | | Knight | The wizard turns the knight into a toad! / Le sorcier change le chevalier en crapaud ! |
 | 🧌 Troll / Troll | Knight | The troll bonks the knight! / Le troll assomme le chevalier ! |
 | | Fairy | The troll flattens the fairy! / Le troll écrase la fée ! |
-| 🛡️ Knight / Chevalier | Fairy | The knight traps the fairy in his helmet! / Le chevalier attrape la fée dans son heaume ! |
+| ⚔️ Knight / Chevalier | Fairy | The knight traps the fairy in his helmet! / Le chevalier attrape la fée dans son heaume ! |
 | | Dragon | The knight slays the dragon! / Le chevalier terrasse le dragon ! |
 
-A matchup played by several players is shown **once**, with the count
-("×3"): the reveal stays short however full the table.
+### 2.2 A duel, beat by beat
+
+A duel holds the screen 3 s — less when there are many, so a reveal fits in
+about 18 s, never below 1.2 s each (`attackMs`); the beats keep their shares
+(`DUEL_BEATS`):
+
+1. **The names** (1 s): *"Alice vs Bob"* appears letter by letter; the two
+   fighters grow to 120 %, the other heroes shrink to 80 %.
+2. **The slide** (1 s): the winner glides along the arrow up to the loser; the
+   action line appears.
+3. **The strike** (0.5 s): the loser shakes, the matchup's burst pops over it,
+   its sound plays, and *+1* rises from the winner — the score counts now.
+4. **The way back** (0.5 s): the winner slides home and every hero returns to
+   its size.
+
+| Matchup | Burst | Sound (synthesised) |
+| --- | --- | --- |
+| Fairy → Dragon | 💤 | a falling three-note lullaby |
+| Fairy → Wizard | ✨ | a rising sparkle |
+| Dragon → Wizard | 🔥 | a roar of flame |
+| Dragon → Troll | 🍖 | flame, then a sizzle |
+| Wizard → Troll | 🪨 | a stony crack and thud |
+| Wizard → Knight | 🐸 | ribbit |
+| Troll → Knight | 💫 | bonk |
+| Troll → Fairy | 💥 | splat |
+| Knight → Fairy | 🪖 | a helmet clang |
+| Knight → Dragon | 🗡️ | a sword swish and ring |
 
 ## 3. Modes / variations
 
 | Mode | Blurb (lobby) | Difference from core |
 | --- | --- | --- |
-| `classic` | *Most points after seven turns* | baseline |
-| `survival` | *Beat no one, you're out* | 3 or more players. After each turn, the players who beat **the fewest** are out (if everyone beat the same number, nobody is). Last one standing wins; at 10 turns, everyone still in shares it |
+| `classic` | *Most points after seven turns* | baseline, the only mode |
 
 ## 4. Screens
 
@@ -84,7 +107,7 @@ Lobby → countdown → turns → results, the standard flow
  ┌──────────────────────────┐
  │  Turn 3/7      ⏱ 4       │
  │          🧚              │
- │      🛡️      🐉           │   the pentacle, big:
+ │      ⚔️      🐉           │   the pentacle, big:
  │                          │   tap a hero to pick it
  │        🧌    🧙            │
  │                          │
@@ -95,10 +118,13 @@ Lobby → countdown → turns → results, the standard flow
 
 - **Picking**: tapping a hero rings it and lights up its arrows to its two
   victims, the in-game cheat sheet.
-- **The arrows** — the ten matchups — are always drawn, plainly visible; the
-  attack in play is a thick white one.
-- **Reveal**: avatars on the heroes, the attacks one by one, each with its
-  *"Alice vs Bob"* and its line under the pentacle.
+- **The arrows** — the ten matchups — are always drawn in violet with their
+  heads, **over** the heroes' circles; the duel in play is a thick white one.
+- **Timer**: under the pentacle, a bar shrinks over the 5 s to pick.
+- **Reveal**: avatars on the heroes, the duels one by one (§2.2), *"Alice vs
+  Bob"* and the line under the pentacle.
+- **Spacing**: clear room between the score, the pentacle, the duel's names,
+  the line and the players.
 - **Between turns** a strip shows how many played each hero last turn — the
   read the game is about.
 - **Results**: the ranking, and each player's favourite hero.
@@ -114,7 +140,6 @@ The referee owns the turn clock, the picks and the scores.
 | Message | Direction | Payload | Meaning |
 | --- | --- | --- | --- |
 | `tale-pick` | client → server | `{roundId, turn, hero}` | My pick for this turn; a later one replaces it |
-| `start` | client → server | `{mode: 'tale', tale: {mode}}` | `classic` or `survival`; survival falls back to classic under 3 players |
 | `tale-clash` | server → all | state | Phase (`picking` / `reveal` / `done`), turn, deadline, who has picked, scores, and — **only once revealed** — every pick |
 
 Picks never leave the referee before the reveal, so latency only matters at the
@@ -128,7 +153,7 @@ everyone has picked.
 - **Everyone picks the same hero**: no points; the reveal says so ("All
   dragons! Nobody wins.").
 - **A player leaves**: they leave the scoreboard; the round goes on with 2 or
-  more (survival: with 2 or more still in). Down to one, they win.
+  more. Down to one, they win.
 - **Network drop / backgrounded**: their picks are missed until they are back;
   the referee's state brings them up to date.
 - **Solo test** ([backoffice.md](../backoffice.md) §6): one phone against two bots
@@ -152,11 +177,10 @@ The picks, relayed in the room for the round, never stored.
 
 - Heroes differ by **shape and name**, never by colour alone; every reveal line
   is also text, in a live region.
-- Reduced motion: avatars and arrows appear without flying or flashing.
+- Reduced motion: no slide, no growing or shrinking, no shake; the duels still play in turn.
 - Sound (brawl effects) is optional; nothing depends on it.
 
 ## 12. Open questions
 
 - The name: *Tale Clash* is a proposal (titles are not translated).
 - Numbers to tune: 7 turns, 5 s to pick, the 3 s reveal.
-- Survival: is "beat the fewest" too harsh at 8 players (several out at once)?

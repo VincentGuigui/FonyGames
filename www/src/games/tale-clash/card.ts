@@ -27,9 +27,6 @@ export const CARD: GameCard = {
   duration: '~2 min',
   inputs: ['touch'],
   tags: ['party'],
-  modes: [
-    { id: 'classic', name: 'Classic', blurb: 'Most points after seven turns' },
-    { id: 'survival', name: 'Survival', blurb: 'Beat no one, you’re out' },
-  ],
+  modes: [],
   status: 'live',
 };
