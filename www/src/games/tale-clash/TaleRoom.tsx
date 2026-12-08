@@ -242,8 +242,11 @@ function Board({ card, state, me, avatarOf, nameOf, now, pick }: BoardProps): JS
       ? text({ en: `Turn ${state.turn}`, fr: `Tour ${state.turn}` })
       : text({ en: `Turn ${state.turn}/${state.turns}`, fr: `Tour ${state.turn}/${state.turns}` });
   const status = picking && opensIn <= 0 ? `${turnLabel} · ⏱ ${left}` : turnLabel;
-  const myPoints = state.points[me] ?? 0;
-  const gained = showing?.gained[me];
+  // The scores climb duel by duel: a win counts once its duel has played.
+  const won = (id: string, upTo: number): number => (showing ? showing.attacks.slice(0, upTo).filter((a) => a.winner === id).length : 0);
+  const pointsOf = (id: string): number => (state.points[id] ?? 0) - (showing ? won(id, showing.attacks.length) - won(id, shown) : 0);
+  const myPoints = pointsOf(me);
+  const gained = showing ? won(me, shown) : undefined;
 
   let versus: string | null = null;
   let caption: string;
@@ -298,7 +301,7 @@ function Board({ card, state, me, avatarOf, nameOf, now, pick }: BoardProps): JS
       <ul class="tale__players" aria-label={text({ en: 'Players', fr: 'Joueurs' })}>
         {state.seats.map((id) => (
           <li key={id} class={state.contenders.includes(id) ? '' : 'tale__player--out'}>
-            {avatarOf(id)} {state.points[id] ?? 0}
+            {avatarOf(id)} {pointsOf(id)}
             {picking && state.contenders.includes(id) && !isBot(id) && <span class="tale__picked">{state.picked.includes(id) ? ' ✔' : ' …'}</span>}
           </li>
         ))}

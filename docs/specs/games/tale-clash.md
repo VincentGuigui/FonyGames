@@ -35,7 +35,7 @@ secret; beat as many players as you can; read what the table played last.
    winner's hero to the loser's lights up, and under the pentacle reads
    *"Alice vs Bob"* and the line (*"The troll flattens the fairy!"*). An attack
    holds the screen 1.6 s, less when there are many, so a reveal fits in about
-   10 s (`attackMs`, never below 0.7 s each); then the points.
+   10 s (`attackMs`, never below 0.7 s each). Each winner's score climbs as its duel plays.
 4. **Scoring**: a player scores **1 point for each other player they beat**. The
    same hero, or a hero they lose to, scores nothing; there is no minus.
 5. A short pause on the scores, then the next turn.
