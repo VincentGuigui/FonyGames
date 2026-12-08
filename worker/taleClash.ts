@@ -3,7 +3,6 @@ import {
   TALE_MAX_PLAYERS,
   TALE_MIN_PLAYERS,
   TALE_PICK_MS,
-  TALE_REVEAL_MS,
   TALE_SUDDEN_DEATHS,
   TALE_SURVIVAL_CAP,
   TALE_TURNS,
@@ -12,7 +11,7 @@ import {
   type TaleState,
 } from '../shared/protocol';
 import { enoughToStart } from '../shared/players';
-import { HEROES, isHero, leaders, normaliseTaleOptions, outAfter, scoreTurn, type Hero } from '../shared/taleClash';
+import { HEROES, attackMs, isHero, leaders, normaliseTaleOptions, outAfter, revealLength, scoreTurn, type Hero } from '../shared/taleClash';
 
 /**
  * Tale Clash's referee. Spec: docs/specs/games/tale-clash.md §2, §6–§8
@@ -106,12 +105,13 @@ function reveal(ctx: Ctx, s: TaleClash): void {
   for (const id of s.bots) if (s.contenders.includes(id)) s.picks[id] = HEROES[Math.floor(ctx.random() * HEROES.length)] as Hero;
   const picks: Record<PlayerId, Hero> = {};
   for (const id of s.contenders) if (s.picks[id]) picks[id] = s.picks[id] as Hero;
-  const { gained, matchups } = scoreTurn(picks);
+  const { gained, attacks } = scoreTurn(picks);
   for (const [id, n] of Object.entries(gained)) s.points[id] = (s.points[id] ?? 0) + n;
   const out = s.mode === 'survival' ? outAfter(gained, s.contenders) : [];
-  s.last = { turn: s.turn, picks, gained, matchups, out };
+  const at = ctx.now();
+  s.last = { turn: s.turn, picks, gained, attacks, at, attackMs: attackMs(attacks.length), out };
   s.phase = 'reveal';
-  s.deadline = ctx.now() + TALE_REVEAL_MS;
+  s.deadline = at + revealLength(attacks.length);
 }
 
 function nextTurn(ctx: Ctx, s: TaleClash, contenders: PlayerId[]): void {

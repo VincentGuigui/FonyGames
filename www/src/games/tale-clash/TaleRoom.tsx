@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
-import { TALE_MAX_PLAYERS, TALE_MIN_PLAYERS, TALE_REVEAL_MS, type ServerMessage, type TaleState } from '../../../../shared/protocol';
+import { TALE_MAX_PLAYERS, TALE_MIN_PLAYERS, type ServerMessage, type TaleState } from '../../../../shared/protocol';
 import { enoughToStart } from '../../../../shared/players';
 import { HEROES, beats, isHero, normaliseTaleOptions, type Hero, type TaleOptions } from '../../../../shared/taleClash';
 import { useGameRoom } from '../../core/room/useRoom';
@@ -24,8 +24,6 @@ import './tale-clash.css';
  * star's lines, drawn on a canvas under the heroes.
  */
 
-/** Each brawl of the reveal stays alone on screen for this long before the next joins it. */
-const BRAWL_MS = 650;
 /** Bots in a solo test have no avatar of their own. */
 const BOT_AVATAR = '🤖';
 const isBot = (id: string): boolean => id.startsWith('bot-');
@@ -155,7 +153,6 @@ function Board({ card, state, me, avatarOf, nameOf, now, pick }: BoardProps): JS
   const [clock, setClock] = useState(now());
   const nowRef = useRef(now);
   nowRef.current = now;
-  const reduced = typeof window !== 'undefined' && (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
 
   // A fresh turn, a fresh pick.
   useEffect(() => setMine(null), [state.roundId, state.turn]);
@@ -171,9 +168,9 @@ function Board({ card, state, me, avatarOf, nameOf, now, pick }: BoardProps): JS
   const left = Math.max(0, Math.ceil((state.deadline - clock) / 1000));
   const last = state.last;
   const showing = state.phase === 'reveal' ? last : null;
-  const revealedFor = state.deadline - TALE_REVEAL_MS;
-  const shown = showing ? (reduced ? showing.matchups.length : Math.min(showing.matchups.length, Math.floor((clock - revealedFor) / BRAWL_MS) + 1)) : 0;
-  const brawl = showing && shown > 0 ? showing.matchups[shown - 1] : undefined;
+  // The attacks play in turn, one at a time.
+  const shown = showing && showing.attackMs > 0 ? Math.min(showing.attacks.length, Math.floor((clock - showing.at) / showing.attackMs) + 1) : 0;
+  const attack = showing && shown > 0 ? showing.attacks[shown - 1] : undefined;
 
   // The star: faint lines for every matchup, bright arrows for the ones in play.
   useEffect(() => {
@@ -221,12 +218,9 @@ function Board({ card, state, me, avatarOf, nameOf, now, pick }: BoardProps): JS
       ctx.closePath();
       ctx.fill();
     };
-    for (const a of HEROES) for (const b of HEROES) if (beats(a, b)) arrow(a, b, 'rgba(255,255,255,0.14)', 1.5);
-    if (showing) {
-      showing.matchups.slice(0, shown).forEach((m, i) => {
-        if (isHero(m.winner) && isHero(m.loser)) arrow(m.winner, m.loser, i === shown - 1 ? '#fff' : accent, i === shown - 1 ? 4 : 2.5);
-      });
-    } else if (mine) {
+    for (const a of HEROES) for (const b of HEROES) if (beats(a, b)) arrow(a, b, 'rgba(255,255,255,0.45)', 2);
+    if (attack && isHero(attack.hero) && isHero(attack.victim)) arrow(attack.hero, attack.victim, '#fff', 5);
+    else if (!showing && mine) {
       for (const b of HEROES) if (beats(mine, b)) arrow(mine, b, accent, 3);
     }
   });
@@ -251,10 +245,12 @@ function Board({ card, state, me, avatarOf, nameOf, now, pick }: BoardProps): JS
   const myPoints = state.points[me] ?? 0;
   const gained = showing?.gained[me];
 
+  let versus: string | null = null;
   let caption: string;
   if (showing) {
-    caption = brawl
-      ? `${text(LINES[`${brawl.winner}>${brawl.loser}`] ?? { en: '', fr: '' })}${brawl.count > 1 ? ` ×${brawl.count}` : ''}`
+    if (attack) versus = text({ en: `${avatarOf(attack.winner)} ${nameOf(attack.winner)} vs ${avatarOf(attack.loser)} ${nameOf(attack.loser)}`, fr: `${avatarOf(attack.winner)} ${nameOf(attack.winner)} contre ${avatarOf(attack.loser)} ${nameOf(attack.loser)}` });
+    caption = attack
+      ? text(LINES[`${attack.hero}>${attack.victim}`] ?? { en: '', fr: '' })
       : Object.keys(showing.picks).length > 1
         ? text({ en: 'All the same hero! Nobody wins.', fr: 'Tous le même héros ! Personne ne gagne.' })
         : text({ en: 'Nobody else picked.', fr: 'Personne d’autre n’a choisi.' });
@@ -295,9 +291,10 @@ function Board({ card, state, me, avatarOf, nameOf, now, pick }: BoardProps): JS
           );
         })}
       </div>
-      <p class="tale__caption" aria-live="polite">
-        {caption}
-      </p>
+      <div class="tale__caption" aria-live="polite">
+        {versus && <p class="tale__versus">{versus}</p>}
+        <p class="tale__line">{caption}</p>
+      </div>
       <ul class="tale__players" aria-label={text({ en: 'Players', fr: 'Joueurs' })}>
         {state.seats.map((id) => (
           <li key={id} class={state.contenders.includes(id) ? '' : 'tale__player--out'}>

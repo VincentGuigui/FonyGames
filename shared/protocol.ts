@@ -4334,8 +4334,11 @@ export const TALE_SURVIVAL_CAP = 10;
 export const TALE_SUDDEN_DEATHS = 3;
 export const TALE_COUNTDOWN_MS = 3000;
 export const TALE_PICK_MS = 5000;
-/** The reveal, the brawls one by one, then the scores. */
-export const TALE_REVEAL_MS = 4500;
+/** The reveal plays every attack in turn, each for this long — shorter when there are many, so it stays within the budget — then pauses on the scores. */
+export const TALE_ATTACK_MS = 1600;
+export const TALE_ATTACK_MIN_MS = 700;
+export const TALE_ATTACKS_BUDGET_MS = 10_000;
+export const TALE_REVEAL_PAUSE_MS = 1500;
 export const TALE_MODES = ['classic', 'survival'] as const;
 export type TaleMode = (typeof TALE_MODES)[number];
 
@@ -4344,7 +4347,11 @@ export type TaleReveal = {
   /** Every pick of the turn; a player who did not pick is absent. */
   picks: Record<PlayerId, string>;
   gained: Record<PlayerId, number>;
-  matchups: { winner: string; loser: string; count: number }[];
+  /** Every attack, one player beating another, in the order they play. */
+  attacks: { winner: PlayerId; loser: PlayerId; hero: string; victim: string }[];
+  /** Server time the reveal began, and how long each attack holds the screen. */
+  at: number;
+  attackMs: number;
   /** Survival: who this turn put out. */
   out: PlayerId[];
 };

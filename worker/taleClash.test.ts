@@ -1,4 +1,5 @@
-import { TALE_COUNTDOWN_MS, TALE_PICK_MS, TALE_REVEAL_MS, TALE_SUDDEN_DEATHS, TALE_TURNS, type ServerMessage, type TaleState } from '../shared/protocol';
+import { TALE_COUNTDOWN_MS, TALE_PICK_MS, TALE_SUDDEN_DEATHS, TALE_TURNS, type ServerMessage, type TaleState } from '../shared/protocol';
+import { revealLength } from '../shared/taleClash';
 import { BOTS, nextDeadline, onPick, onPlayerGone, startTaleClash, tick, toState, type Ctx, type TaleClash } from './taleClash';
 
 /** Tale Clash's referee. Spec: docs/specs/games/tale-clash.md §2, §6–§8 */
@@ -79,7 +80,7 @@ await onPick(h.ctx, C, 1, 1, 'fairy');
 check('everyone in: the turn closes at once', h.s().phase === 'reveal');
 check('troll beats knight, knight beats fairy, troll beats fairy', h.s().points[A] === 2 && h.s().points[B] === 1 && h.s().points[C] === 0, h.s().points);
 check('the reveal carries every pick', h.s().last?.picks[C] === 'fairy');
-check(`and lasts ${TALE_REVEAL_MS / 1000} s`, h.s().deadline === h.now() + TALE_REVEAL_MS);
+check('and lasts as long as its attacks take, starting now', h.s().last?.at === h.now() && h.s().deadline === h.now() + revealLength(h.s().last?.attacks.length ?? 0) && h.s().last?.attacks.length === 3);
 await h.toDeadline();
 check('then the next turn', h.s().phase === 'picking' && h.s().turn === 2 && h.s().picked.length === 0);
 await onPick(h.ctx, A, 1, 2, 'dragon');

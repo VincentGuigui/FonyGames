@@ -15,7 +15,7 @@
 
 Rock-paper-scissors grown up into a fairy tale: five heroes, each beating two
 and beaten by two. Everyone picks in secret, all at once; then the pentacle
-lights up, one cartoon brawl at a time — *the fairy lulls the dragon to sleep!* —
+lights up, one cartoon brawl at a time — *the fairy sings the dragon to sleep with a lullaby!* —
 and you score a point for every player you beat. With a table of six, the game
 is reading the room: if three played Dragon last turn, Fairy and Knight look
 tempting… so Troll does too.
@@ -30,9 +30,12 @@ secret; beat as many players as you can; read what the table played last.
    **taps a hero** to pick it, and may change their mind until the time is up.
 2. **5 s** to pick, the last 3 counted down. Picks stay secret: a phone shows
    only *who* has picked, never *what*.
-3. **Reveal**: every player's avatar flies to the hero they picked. Then each
-   winning matchup lights up in turn — the arrow from winner to loser, the
-   brawl, its line ("The troll flattens the fairy!") — and the points fly.
+3. **Reveal**: every player's avatar goes to the hero they picked. Then **every
+   attack plays in turn** — one player beating another: the arrow from the
+   winner's hero to the loser's lights up, and under the pentacle reads
+   *"Alice vs Bob"* and the line (*"The troll flattens the fairy!"*). An attack
+   holds the screen 1.6 s, less when there are many, so a reveal fits in about
+   10 s (`attackMs`, never below 0.7 s each); then the points.
 4. **Scoring**: a player scores **1 point for each other player they beat**. The
    same hero, or a hero they lose to, scores nothing; there is no minus.
 5. A short pause on the scores, then the next turn.
@@ -51,7 +54,7 @@ turning the same way.
 
 | Hero | Beats | Line (EN / FR) |
 | --- | --- | --- |
-| 🧚 Fairy / Fée | Dragon | The fairy lulls the dragon to sleep! / La fée endort le dragon ! |
+| 🧚 Fairy / Fée | Dragon | The fairy sings the dragon to sleep with a lullaby! / La fée endort le dragon d’une berceuse ! |
 | | Wizard | The fairy undoes the wizard's spell! / La fée défait le sort du sorcier ! |
 | 🐉 Dragon / Dragon | Wizard | The dragon torches the spellbook! / Le dragon brûle le grimoire ! |
 | | Troll | The dragon grills the troll! / Le dragon fait griller le troll ! |
@@ -92,8 +95,10 @@ Lobby → countdown → turns → results, the standard flow
 
 - **Picking**: tapping a hero rings it and lights up its arrows to its two
   victims, the in-game cheat sheet.
-- **Reveal**: avatars on the heroes, matchups lit one by one with their line,
-  points flying, about 3 s in all.
+- **The arrows** — the ten matchups — are always drawn, plainly visible; the
+  attack in play is a thick white one.
+- **Reveal**: avatars on the heroes, the attacks one by one, each with its
+  *"Alice vs Bob"* and its line under the pentacle.
 - **Between turns** a strip shows how many played each hero last turn — the
   read the game is about.
 - **Results**: the ranking, and each player's favourite hero.

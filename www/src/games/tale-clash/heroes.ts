@@ -13,7 +13,7 @@ export const LOOK: Record<Hero, { emoji: string; name: Text }> = {
 };
 
 export const LINES: Record<string, Text> = {
-  'fairy>dragon': { en: 'The fairy lulls the dragon to sleep!', fr: 'La fée endort le dragon !' },
+  'fairy>dragon': { en: 'The fairy sings the dragon to sleep with a lullaby!', fr: 'La fée endort le dragon d’une berceuse !' },
   'fairy>wizard': { en: 'The fairy undoes the wizard’s spell!', fr: 'La fée défait le sort du sorcier !' },
   'dragon>wizard': { en: 'The dragon torches the spellbook!', fr: 'Le dragon brûle le grimoire !' },
   'dragon>troll': { en: 'The dragon grills the troll!', fr: 'Le dragon fait griller le troll !' },

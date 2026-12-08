@@ -1,4 +1,4 @@
-import { TALE_MODES, type PlayerId, type TaleMode } from './protocol';
+import { TALE_ATTACKS_BUDGET_MS, TALE_ATTACK_MIN_MS, TALE_ATTACK_MS, TALE_MODES, TALE_REVEAL_PAUSE_MS, type PlayerId, type TaleMode } from './protocol';
 
 /**
  * Tale Clash's rules. Spec: docs/specs/games/tale-clash.md §2
@@ -18,34 +18,40 @@ export function beats(a: Hero, b: Hero): boolean {
   return gap === 1 || gap === 2;
 }
 
-/** A matchup that happened this turn: `winner` beat `loser`, between `count` pairs of players. */
-export type Matchup = { winner: Hero; loser: Hero; count: number };
+/** One player's hero beating another's. */
+export type Attack = { winner: PlayerId; loser: PlayerId; hero: Hero; victim: Hero };
 
-export type TurnScore = { gained: Record<PlayerId, number>; matchups: Matchup[] };
+export type TurnScore = { gained: Record<PlayerId, number>; attacks: Attack[] };
 
-/** Points for one turn, from the picks of the players who picked. */
+/** Points for one turn, from the picks of the players who picked, and every attack in the order the reveal plays them. */
 export function scoreTurn(picks: Record<PlayerId, Hero>): TurnScore {
   const ids = Object.keys(picks);
   const gained: Record<PlayerId, number> = Object.fromEntries(ids.map((id) => [id, 0]));
-  const pairs = new Map<string, number>();
-  for (const a of ids) {
-    for (const b of ids) {
-      const ha = picks[a] as Hero;
-      const hb = picks[b] as Hero;
-      if (a === b || !beats(ha, hb)) continue;
-      gained[a] = (gained[a] ?? 0) + 1;
-      const key = `${ha}>${hb}`;
-      pairs.set(key, (pairs.get(key) ?? 0) + 1);
+  const attacks: Attack[] = [];
+  for (const winner of ids) {
+    for (const loser of ids) {
+      const hero = picks[winner] as Hero;
+      const victim = picks[loser] as Hero;
+      if (winner === loser || !beats(hero, victim)) continue;
+      gained[winner] = (gained[winner] ?? 0) + 1;
+      attacks.push({ winner, loser, hero, victim });
     }
   }
-  // In clockwise order of the winner, so the reveal reads round the star.
-  const matchups = [...pairs.entries()]
-    .map(([key, count]) => {
-      const [winner, loser] = key.split('>') as [Hero, Hero];
-      return { winner, loser, count };
-    })
-    .sort((x, y) => HEROES.indexOf(x.winner) - HEROES.indexOf(y.winner) || HEROES.indexOf(x.loser) - HEROES.indexOf(y.loser));
-  return { gained, matchups };
+  // Round the star clockwise, so the reveal reads in order.
+  const order = (a: Attack): number => HEROES.indexOf(a.hero) * HEROES.length + HEROES.indexOf(a.victim);
+  attacks.sort((x, y) => order(x) - order(y));
+  return { gained, attacks };
+}
+
+/** How long each attack of a reveal holds the screen. */
+export function attackMs(attacks: number): number {
+  if (attacks === 0) return 0;
+  return Math.round(Math.max(TALE_ATTACK_MIN_MS, Math.min(TALE_ATTACK_MS, TALE_ATTACKS_BUDGET_MS / attacks)));
+}
+
+/** How long a whole reveal lasts. */
+export function revealLength(attacks: number): number {
+  return attacks * attackMs(attacks) + TALE_REVEAL_PAUSE_MS + (attacks === 0 ? TALE_ATTACK_MS : 0);
 }
 
 /** Survival: who is out after a turn — those who beat the fewest, unless everyone beat as many. */
