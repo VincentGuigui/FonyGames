@@ -197,6 +197,15 @@ import {
   type Popcorn,
 } from './popcorn';
 import {
+  nextDeadline as orbitDeadline,
+  onHeight as onOrbitHeight,
+  startOrbitHop,
+  tick as orbitTick,
+  toState as orbitToState,
+  type Ctx as OrbitCtx,
+  type OrbitHop,
+} from './orbitHop';
+import {
   nextDeadline as taleDeadline,
   onPick as onTalePick,
   onPlayerGone as talePlayerGone,
@@ -788,6 +797,11 @@ export class Room extends DurableObject<Env> {
         if (id) await onTalePick(this.#taleCtx(), id, msg.d.roundId, msg.d.turn, msg.d.hero);
         return;
       }
+      case 'orbit-height': {
+        const id = this.#idOf(ws);
+        if (id) await onOrbitHeight(this.#orbitCtx(), id, msg.d.roundId, msg.d.height);
+        return;
+      }
       case 'popcorn-count': {
         const id = this.#idOf(ws);
         if (id) await onPopcornCount(this.#popcornCtx(), id, msg.d.roundId, msg.d.caught);
@@ -1052,6 +1066,12 @@ export class Room extends DurableObject<Env> {
       await this.#rearm();
       return;
     }
+    const orbiting = await this.#orbit();
+    if (orbiting && orbiting.phase !== 'done' && Date.now() >= orbitDeadline(orbiting)) {
+      await orbitTick(this.#orbitCtx());
+      await this.#rearm();
+      return;
+    }
     const clashing = await this.#tale();
     if (clashing && clashing.phase !== 'done' && Date.now() >= taleDeadline(clashing)) {
       await taleTick(this.#taleCtx());
@@ -1287,6 +1307,8 @@ export class Room extends DurableObject<Env> {
     if (ponging && ponging.phase !== 'done') return;
     const popping = await this.#popcorn();
     if (popping && popping.phase !== 'done') return;
+    const orbiting = await this.#orbit();
+    if (orbiting && orbiting.phase !== 'done') return;
     const clashing = await this.#tale();
     if (clashing && clashing.phase !== 'done') return;
     const beaching = await this.#beach();
@@ -1356,6 +1378,7 @@ export class Room extends DurableObject<Env> {
       || mode === 'popcorn'
       || mode === 'tale'
       || mode === 'beach'
+      || mode === 'orbit'
     ) {
       const roundId = ((await this.ctx.storage.get<number>('roundId')) ?? 0) + 1;
       await this.ctx.storage.put('roundId', roundId);
@@ -1395,6 +1418,7 @@ export class Room extends DurableObject<Env> {
       else if (mode === 'vortex') started = await startVortex(this.#vortexCtx(), roundId, ids, solo);
       else if (mode === 'pong') started = await startBrickPong(this.#pongCtx(), roundId, ids, solo);
       else if (mode === 'popcorn') started = await startPopcorn(this.#popcornCtx(), roundId, ids, solo);
+      else if (mode === 'orbit') started = await startOrbitHop(this.#orbitCtx(), roundId, ids, solo);
       else if (mode === 'tale') started = await startTaleClash(this.#taleCtx(), roundId, ids, solo);
       else if (mode === 'beach') started = await startBeachHunt(this.#beachCtx(), roundId, ids, solo);
       // `direct` is the default because it needs no explanation: grab your icon
@@ -1474,7 +1498,7 @@ export class Room extends DurableObject<Env> {
       this.#send(ws, { t: 'error', d: { code: 'bad-message', message: 'Game unavailable' } });
       return;
     }
-    for (const key of ['duel', 'bomb', 'steady', 'rush', 'hunt', 'spill', 'siege', 'sling', 'chase', 'grid', 'squash', 'neon', 'taptap', 'taps100', 'ufo-hunt', 'abduct', 'tiles', 'gravity', 'asteroid', 'color-match', 'color-hunt', 'math', 'tilt', 'scream', 'dark', 'tttt', 'fighter', 'crowd', 'rhino', 'jump', 'blink', 'merge', 'tentacules', 'vortex', 'brick-pong', 'popcorn', 'tale-clash', 'beach-hunt', 'roundId', 'scores', 'lobbyOptions']) {
+    for (const key of ['duel', 'bomb', 'steady', 'rush', 'hunt', 'spill', 'siege', 'sling', 'chase', 'grid', 'squash', 'neon', 'taptap', 'taps100', 'ufo-hunt', 'abduct', 'tiles', 'gravity', 'asteroid', 'color-match', 'color-hunt', 'math', 'tilt', 'scream', 'dark', 'tttt', 'fighter', 'crowd', 'rhino', 'jump', 'blink', 'merge', 'tentacules', 'vortex', 'brick-pong', 'popcorn', 'tale-clash', 'beach-hunt', 'orbit-hop', 'roundId', 'scores', 'lobbyOptions']) {
       await this.ctx.storage.delete(key);
     }
     await this.#beachCtx().clearDigs();
@@ -1883,6 +1907,22 @@ export class Room extends DurableObject<Env> {
       broadcast: (msg) => this.#broadcast(msg),
       load: () => this.#tale(),
       save: (s) => this.ctx.storage.put('tale-clash', s),
+      setAlarm: () => this.#rearm(),
+      random: () => Math.random(),
+    };
+  }
+
+  async #orbit(): Promise<OrbitHop | null> {
+    return (await this.ctx.storage.get<OrbitHop>('orbit-hop')) ?? null;
+  }
+
+  #orbitCtx(): OrbitCtx {
+    return {
+      now: () => Date.now(),
+      nextSeq: () => this.#nextSeq(),
+      broadcast: (msg) => this.#broadcast(msg),
+      load: () => this.#orbit(),
+      save: (s) => this.ctx.storage.put('orbit-hop', s),
       setAlarm: () => this.#rearm(),
       random: () => Math.random(),
     };
@@ -2471,6 +2511,12 @@ export class Room extends DurableObject<Env> {
       this.#send(ws, { t: 'tale-clash', s: this.#nextSeq(), d: taleToState(clashing) });
     }
 
+    /* Orbit Hop: the seed and the heights, so a phone that comes back picks the chain up. */
+    const orbiting = await this.#orbit();
+    if (orbiting && orbiting.phase !== 'done') {
+      this.#send(ws, { t: 'orbit-hop', s: this.#nextSeq(), d: orbitToState(orbiting) });
+    }
+
     /* Popcorn: the seed and the start, so a phone that comes back picks the pan up. */
     const popping = await this.#popcorn();
     if (popping && popping.phase !== 'done') {
@@ -2830,6 +2876,9 @@ export class Room extends DurableObject<Env> {
 
     const popping = await this.#popcorn();
     if (popping && popping.phase !== 'done') return popcornDeadline(popping);
+
+    const orbiting = await this.#orbit();
+    if (orbiting && orbiting.phase !== 'done') return orbitDeadline(orbiting);
 
     const clashing = await this.#tale();
     if (clashing && clashing.phase !== 'done') return taleDeadline(clashing);

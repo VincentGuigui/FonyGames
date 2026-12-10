@@ -423,6 +423,8 @@ export type ClientMessage =
   | { t: 'beach-act'; d: { roundId: number; id: number; action: string; tool: string; x?: number; y?: number } }
   /** Tale Clash: my hero for this turn; a later one replaces it (tale-clash.md §6). */
   | { t: 'tale-pick'; d: { roundId: number; turn: number; hero: string } }
+  /** Orbit Hop: my height after a catch (orbit-hop.md §6). */
+  | { t: 'orbit-height'; d: { roundId: number; height: number } }
   /** Popcorn: how many I have caught so far (popcorn.md §6). */
   | { t: 'popcorn-count'; d: { roundId: number; caught: number } }
   | { t: 'tentacules-let-go'; d: { roundId: number; arms: number[] } }
@@ -1451,6 +1453,7 @@ export type ServerMessage =
   | { t: 'brick-pong'; s: number; d: PongState }
   | { t: 'brick-pong-ball'; s: number; d: { roundId: number; to: PlayerId; ball: PongBall } }
   | { t: 'popcorn'; s: number; d: PopcornState }
+  | { t: 'orbit-hop'; s: number; d: OrbitState }
   | { t: 'tale-clash'; s: number; d: TaleState }
   | { t: 'beach-hunt'; s: number; d: BeachState }
   /** Every dig the referee has applied, in order: `from` is the first's number. */
@@ -2218,6 +2221,7 @@ const CLIENT_TYPES = new Set([
   'pong-special',
   'pong-miss',
   'popcorn-count',
+  'orbit-height',
   'tale-pick',
   'beach-dig',
   'beach-act',
@@ -4440,4 +4444,29 @@ export type BeachState = {
   solo: boolean;
   winner: PlayerId | null;
   winners: PlayerId[];
+};
+
+/* ── Orbit Hop ─────────────────────────────────────────────────────────────────
+ * Spec: docs/specs/games/orbit-hop.md
+ *
+ * Every phone builds the same chain of planets from the seed and flies its own
+ * ball; the referee keeps each player's height, the clock and the winner.
+ */
+
+export const ORBIT_MIN_PLAYERS = PLAYERS['orbit-hop'][0];
+export const ORBIT_MAX_PLAYERS = PLAYERS['orbit-hop'][1];
+export const ORBIT_COUNTDOWN_MS = 3000;
+export const ORBIT_ROUND_MS = 60_000;
+
+export type OrbitState = {
+  roundId: number;
+  phase: 'playing' | 'done';
+  seed: number;
+  startsAt: number;
+  endsAt: number;
+  heights: Record<PlayerId, number>;
+  /** When each reached their height (ms after the start): the earlier wins a tie. */
+  reachedAt: Record<PlayerId, number>;
+  solo: boolean;
+  winner: PlayerId | null;
 };
