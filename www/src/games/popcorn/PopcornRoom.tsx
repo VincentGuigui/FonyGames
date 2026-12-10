@@ -12,7 +12,7 @@ import { StatusBar } from '../../core/ui/StatusBar';
 import { GameOverScreen } from '../../core/ui/GameOver';
 import { useT } from '../../core/i18n/strings';
 import { useGameText } from '../../core/i18n/gameText';
-import sheetUrl from './art/sheet.webp?url&no-inline';
+import sheetUrl from './art/sheet.png?url&no-inline';
 import { pop, preparePops } from './pop';
 import './popcorn.css';
 
@@ -38,7 +38,7 @@ const SHEET = { cols: 4, rows: 5 };
 const POSE = { kernel: 0, crack: 1, burst: 2, popcorn: 3 } as const;
 /** How wide a cell is drawn, as a share of the screen width: the art fills only part of its cell. */
 const KERNEL_W = 0.2;
-const POPCORN_W = 0.32;
+const POPCORN_W = 0.24;
 /** A kernel cracks, then bursts, over this long as it pops; the popcorn shows from halfway. */
 const POP_MS = 220;
 /** A caught popcorn bursts for this long. */

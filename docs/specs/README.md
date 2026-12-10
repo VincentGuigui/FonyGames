@@ -59,7 +59,7 @@ Each game is sold by **one illustration + one catchy sentence**. Status:
 | [Vortex](games/vortex.md) | *Ride the vortex walls. First to the core wins* | orientation · touch | 1–8 | 🚧 building — the first 3D game, hand-written WebGL2 |
 | [Brick Pong](games/brick-pong.md) | *Pong meets brick breaker, phone to phone* | touch · orientation | 2 | 🚧 building — two phones held top to top as one table |
 | [Tale Clash](games/tale-clash.md) | *Fairy beats dragon. Troll beats fairy. Pick your hero* | touch | 2–8 | 🚧 building — turn and reveal timings untested in a real room |
-| [Popcorn](games/popcorn.md) | *A hundred kernels pop. Catch them in mid-air* | touch | 1–8 | 🚧 building — real photos; flight numbers untested on real thumbs |
+| [Popcorn](games/popcorn.md) | *A hundred kernels pop. Catch them in mid-air* | touch | 1–8 | 🚧 building — sprite sheet; flight numbers untested on real thumbs |
 | [Beach Hunt](games/beach-hunt.md) | *Detect, dig, pry it open. The beach pays the fastest* | touch | 1–8 | 🚧 building — counts, values and dig strength untested on real thumbs |
 
 ### Idea notes (not yet specs)

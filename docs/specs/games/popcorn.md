@@ -4,7 +4,7 @@
 | --- | --- |
 | **Slug** | `popcorn` |
 | **Catchy sentence** | *A hundred kernels pop. Catch them in mid-air* |
-| **Illustration** | `www/src/games/popcorn/art/card.svg` — real photos: a heap of golden corn kernels at the bottom, popped popcorn flying up out of it on curved trails |
+| **Illustration** | `www/src/games/popcorn/art/card.svg` — the game's sprites: a heap of golden kernels at the bottom, one cracking, one bursting, popcorn flying up out of it on curved trails |
 | **Players** | 1–8 |
 | **Round length** | ~45 s |
 | **Inputs** | touch |
@@ -117,11 +117,9 @@ Reduced motion: no spin. Counts are text, in a live region.
 
 ## 12. Art
 
-Real photos, not drawings, cut out on transparent backgrounds, both CC0:
-
-- Popcorn (`art/popcorn-1…4.png`): *Popcorn and pop sorghum* by Ll1324,
-  [Wikimedia Commons](https://commons.wikimedia.org/w/index.php?curid=15441918).
-- Kernels (`art/kernel-1…3.png`): *Free golden corn kernels background*,
-  [rawpixel](https://www.rawpixel.com/image/5909716/image-background-public-domain-golden).
-
-The card (`art/card.svg`) embeds small copies of both.
+One sprite sheet, `art/sheet.png`: five rows (variants) of four poses — the
+kernel, it cracks, it bursts, the popcorn. Each kernel draws one row, chosen
+from the seed; the game draws cells straight from the sheet, never cut up. The
+kernel lies in the heap; as it pops it cracks then bursts where it lay
+(`POP_MS`, 0.22 s), and the popcorn (a little cluster, caught as one) flies. The
+card embeds a small copy of the sheet.
