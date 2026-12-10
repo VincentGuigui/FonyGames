@@ -61,6 +61,7 @@ Each game is sold by **one illustration + one catchy sentence**. Status:
 | [Tale Clash](games/tale-clash.md) | *Fairy beats dragon. Troll beats fairy. Pick your hero* | touch | 2–8 | 🚧 building — turn and reveal timings untested in a real room |
 | [Popcorn](games/popcorn.md) | *A hundred kernels pop. Catch them in mid-air* | touch | 1–8 | 🚧 building — sprite sheet; flight numbers untested on real thumbs |
 | [Beach Hunt](games/beach-hunt.md) | *Detect, dig, pry it open. The beach pays the fastest* | touch | 1–8 | 🚧 building — counts, values and dig strength untested on real thumbs |
+| [Orbit Hop](games/orbit-hop.md) | *Tap to let go. Catch the next planet. Climb* | touch | 1–8 | 🚧 building — chain spacing and orbit speeds untested on real thumbs |
 
 ### Idea notes (not yet specs)
 
