@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
-import { BEACH_MAX_PLAYERS, BEACH_MIN_PLAYERS, type BeachObject, type BeachState, type ClientMessage, type ServerMessage } from '../../../../shared/protocol';
+import { BEACH_HOLD_MS, BEACH_MAX_PLAYERS, BEACH_MIN_PLAYERS, type BeachObject, type BeachState, type ClientMessage, type ServerMessage } from '../../../../shared/protocol';
 import { enoughToStart } from '../../../../shared/players';
 import { ASPECT, applyDig, buildSand, detect, uncovered, type Tool } from '../../../../shared/beachHunt';
 import { useGameRoom } from '../../core/room/useRoom';
@@ -33,8 +33,8 @@ const TOOLS: { id: Tool; icon: string; name: { en: string; fr: string } }[] = [
 ];
 /** A dig segment every this far along a swipe, in the beach's square units. */
 const DIG_STEP = 0.025;
-/** Digs go to the referee in batches this often. */
-const SEND_MS = 100;
+/** Digs go to the referee in batches this often, and scattered coins are swept at most this often: together they stay well inside the room's 20 messages a second per player. */
+const SEND_MS = 150;
 const MAP_MS = 5000;
 /** A press that moves less than this, in px, is a tap. */
 const TAP_PX = 12;
@@ -44,7 +44,12 @@ export function BeachRoom(props: { game: GameCard }): JSX.Element {
 }
 
 type Sand = { roundId: number; applied: number; sand: number[] };
-type Fx = { id: number; event: string; by: string };
+type Fx = { id: number; event: string; by: string; gain: number };
+type Digger = { by: string; x: number; y: number; at: number };
+/** Another player's dig marker fades over this. */
+const DIGGER_MS = 1200;
+/** Right on top of metal: the detector's long tone. */
+const ON_TOP = 0.92;
 
 function BeachRoomInner({ game: card, code }: { game: GameCard; code: string }): JSX.Element {
   const t = useT();
@@ -53,6 +58,7 @@ function BeachRoomInner({ game: card, code }: { game: GameCard; code: string }):
   const [state, setState] = useState<BeachState | null>(null);
   const sandRef = useRef<Sand | null>(null);
   const events = useRef<Fx[]>([]);
+  const diggers = useRef<Map<string, Digger>>(new Map());
 
   const onGame = useCallback((msg: ServerMessage) => {
     if (msg.t === 'beach-hunt') {
@@ -66,10 +72,12 @@ function BeachRoomInner({ game: card, code }: { game: GameCard; code: string }):
       if (skip < 0) return;
       for (const d of msg.d.digs.slice(skip)) applyDig(s.sand, { x: d[0] ?? 0, y: d[1] ?? 0, dx: d[2] ?? 0, dy: d[3] ?? 0, shovel: d[4] === 1 });
       s.applied = Math.max(s.applied, msg.d.from + msg.d.digs.length);
+      const lastDig = msg.d.digs[msg.d.digs.length - 1];
+      if (lastDig) diggers.current.set(msg.d.by, { by: msg.d.by, x: lastDig[0] ?? 0, y: lastDig[1] ?? 0, at: performance.now() });
     } else if (msg.t === 'beach-sand') {
       sandRef.current = { roundId: msg.d.roundId, applied: msg.d.seq, sand: [...msg.d.sand] };
     } else if (msg.t === 'beach-event') {
-      events.current.push({ id: msg.d.id, event: msg.d.event, by: msg.d.by });
+      events.current.push({ id: msg.d.id, event: msg.d.event, by: msg.d.by, gain: msg.d.gain });
     }
   }, []);
 
@@ -118,6 +126,8 @@ function BeachRoomInner({ game: card, code }: { game: GameCard; code: string }):
         me={myId}
         sandRef={sandRef}
         events={events}
+        diggers={diggers}
+        nameOf={nameOf}
         avatarOf={avatarOf}
         now={() => clientRef.current?.now() ?? Date.now()}
         send={(msg) => clientRef.current?.send(msg)}
@@ -148,6 +158,8 @@ type BeachProps = {
   me: string;
   sandRef: { current: Sand | null };
   events: { current: Fx[] };
+  diggers: { current: Map<string, Digger> };
+  nameOf: (id: string) => string;
   avatarOf: (id: string) => string;
   now: () => number;
   send: (msg: ClientMessage) => void;
@@ -175,7 +187,7 @@ type Press = {
   lastSweep: number;
 };
 
-function Beach({ card, state, me, sandRef, events, avatarOf, now, send }: BeachProps): JSX.Element {
+function Beach({ card, state, me, sandRef, events, diggers, nameOf, avatarOf, now, send }: BeachProps): JSX.Element {
   const text = useGameText();
   const canvas = useRef<HTMLCanvasElement>(null);
   const bagEl = useRef<HTMLButtonElement>(null);
@@ -194,6 +206,11 @@ function Beach({ card, state, me, sandRef, events, avatarOf, now, send }: BeachP
   const particles = useRef<Particle[]>([]);
   const mapUntil = useRef(0);
   const lastBeep = useRef(0);
+  const onTop = useRef(false);
+  /** Where the finger last was on the beach, as fractions of the canvas: the detector stays there. */
+  const finger = useRef<{ x: number; y: number } | null>(null);
+  const [toast, setToast] = useState<{ key: number; text: string } | null>(null);
+  const toastSeq = useRef(0);
   const reduced = typeof window !== 'undefined' && (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
 
   /** A point on the canvas as a fraction of the beach. */
@@ -210,7 +227,7 @@ function Beach({ card, state, me, sandRef, events, avatarOf, now, send }: BeachP
     let best: BeachObject | null = null;
     let bestD = Infinity;
     for (const o of stateRef.current.objects) {
-      if (!uncovered(sand(), o)) continue;
+      if (!uncovered(sand(), o) || (o.heldBy !== null && o.heldBy !== me)) continue;
       const d = Math.hypot(o.x - x, (o.y - y) * ASPECT);
       if (d < o.r * 1.3 && d < bestD) {
         best = o;
@@ -247,6 +264,9 @@ function Beach({ card, state, me, sandRef, events, avatarOf, now, send }: BeachP
     const fy = (e.clientY - r.top) / r.height;
     const at = toBeach(fx, fy);
     const on = at ? objectAt(at.x, at.y) : null;
+    finger.current = { x: fx, y: fy };
+    // The hand closes on what it touches: from now it is this player's alone.
+    if (on && toolRef.current === 'hand' && on.kind !== 'metalChest' && on.kind !== 'goldChest') actOn(on, 'grab');
     press.current = { x0: fx, y0: fy, px0: e.clientX, py0: e.clientY, x: fx, y: fy, moved: false, on, lastDig: at, angle: 0, lastAngle: null, touched: new Set(), lastSweep: 0 };
   };
 
@@ -257,6 +277,7 @@ function Beach({ card, state, me, sandRef, events, avatarOf, now, send }: BeachP
     const r = el.getBoundingClientRect();
     p.x = (e.clientX - r.left) / r.width;
     p.y = (e.clientY - r.top) / r.height;
+    finger.current = { x: p.x, y: p.y };
     if (Math.hypot(e.clientX - p.px0, e.clientY - p.py0) > TAP_PX) p.moved = true;
     const at = toBeach(p.x, p.y);
     if (!at) return;
@@ -291,7 +312,7 @@ function Beach({ card, state, me, sandRef, events, avatarOf, now, send }: BeachP
       }
       // Scattered coins are swept up wherever the tool passes over them.
       const ms = performance.now();
-      if (ms - p.lastSweep > 80) {
+      if (ms - p.lastSweep > SEND_MS) {
         for (const o of stateRef.current.objects) {
           if (o.kind === 'goldChest' && o.state === 'broken' && o.scattered.some(([cx, cy]) => Math.hypot(cx - at.x, (cy - at.y) * ASPECT) < 0.07)) {
             p.lastSweep = ms;
@@ -334,8 +355,9 @@ function Beach({ card, state, me, sandRef, events, avatarOf, now, send }: BeachP
       if (!p.moved || overBag) actOn(o, 'read');
       return;
     }
-    // Into the bag; a tap on an open gold chest also takes a handful.
+    // Into the bag; a tap on an open gold chest also takes a handful; anywhere else, it goes back on the sand.
     if (overBag || (!p.moved && o.kind === 'goldChest' && o.state === 'open')) actOn(o, 'bag');
+    else if (o.kind !== 'goldChest') actOn(o, 'drop');
   };
 
   // Every frame: particles, the detector, events, the draw.
@@ -372,6 +394,17 @@ function Beach({ card, state, me, sandRef, events, avatarOf, now, send }: BeachP
       particles.current = particles.current.filter((p) => p.life > 0);
 
       for (const ev of events.current.splice(0)) {
+        const kind = st.objects.find((o) => o.id === ev.id)?.kind;
+        const who = `${avatarOf(ev.by)} ${nameOf(ev.by)}`;
+        const news =
+          ev.event === 'open' && kind === 'metalChest' ? text({ en: `${who} opened the metal chest!`, fr: `${who} a ouvert le coffre en métal !` })
+          : ev.event === 'open' && kind === 'goldChest' ? text({ en: `${who} opened the gold chest!`, fr: `${who} a ouvert le coffre d’or !` })
+          : ev.event === 'open' && kind === 'jewelChest' ? text({ en: `${who} opened the jewel chest!`, fr: `${who} a ouvert le coffre à bijou !` })
+          : ev.event === 'break' ? text({ en: `${who} smashed the gold chest! Coins everywhere!`, fr: `${who} a fracassé le coffre d’or ! Des pièces partout !` })
+          : ev.event === 'map' ? text({ en: `${who} read the map! The gold chest is out there…`, fr: `${who} a lu la carte ! Le coffre d’or est quelque part…` })
+          : ev.event === 'bag' && ev.gain >= 15 ? text({ en: `${who} bagged ${ev.gain}!`, fr: `${who} empoche ${ev.gain} !` })
+          : null;
+        if (news) setToast({ key: ++toastSeq.current, text: news });
         const sound = SOUNDS[ev.event as keyof typeof SOUNDS];
         if (ev.event === 'map') {
           if (ev.by === me) {
@@ -384,17 +417,34 @@ function Beach({ card, state, me, sandRef, events, avatarOf, now, send }: BeachP
 
       const p = press.current;
       let pulse = null;
-      if (p && toolRef.current === 'detector') {
-        const at = toBeach(p.x, p.y);
+      // The detector keeps listening where the finger last was, for as long as it is the tool.
+      const head = toolRef.current === 'detector' ? finger.current : null;
+      if (head && nowRef.current() >= st.startsAt) {
+        const at = toBeach(head.x, head.y);
         const level = at ? detect(sand(), st.objects, at.x, at.y) : 0;
-        pulse = { x: p.x, y: p.y, level };
-        const period = 600 - 540 * level;
-        if (level > 0 && tNow - lastBeep.current > period) {
-          lastBeep.current = tNow;
-          beep(level);
-          if ('vibrate' in navigator) navigator.vibrate?.(8);
+        pulse = { x: head.x, y: head.y, level };
+        if (level >= ON_TOP) {
+          // Right on top: bip-bip-biiip, once, until the head moves off.
+          if (!onTop.current) {
+            onTop.current = true;
+            beep(1, 0);
+            beep(1, 0.12);
+            beep(1, 0.24, 0.35);
+            if ('vibrate' in navigator) navigator.vibrate?.([30, 60, 30, 60, 120]);
+          }
+        } else {
+          onTop.current = false;
+          const period = 600 - 540 * level;
+          if (level > 0 && tNow - lastBeep.current > period) {
+            lastBeep.current = tNow;
+            beep(level);
+            if ('vibrate' in navigator) navigator.vibrate?.(8);
+          }
         }
       }
+      const holders = new Map<number, string>();
+      for (const o of st.objects) if (o.heldBy && o.heldBy !== me && ms - o.heldAt < BEACH_HOLD_MS) holders.set(o.id, avatarOf(o.heldBy));
+      const digs = [...diggers.current.values()].filter((d) => d.by !== me && tNow - d.at < DIGGER_MS).map((d) => ({ x: d.x, y: d.y, avatar: avatarOf(d.by), fade: 1 - (tNow - d.at) / DIGGER_MS }));
       const gold = st.objects.find((o) => o.kind === 'goldChest');
       draw(ctx, w, h, {
         sand: sand(),
@@ -403,6 +453,9 @@ function Beach({ card, state, me, sandRef, events, avatarOf, now, send }: BeachP
         dragging: p && p.on && toolRef.current === 'hand' && p.moved && !(p.on.kind === 'metalChest') ? { id: p.on.id, x: p.x, y: p.y } : null,
         pulse,
         map: performance.now() < mapUntil.current && gold ? { x: gold.x, y: gold.y } : null,
+        holders,
+        diggers: digs,
+        detector: head,
         ms: tNow,
       });
     };
@@ -439,6 +492,11 @@ function Beach({ card, state, me, sandRef, events, avatarOf, now, send }: BeachP
         aria-label={text({ en: 'The beach', fr: 'La plage' })}
       />
       {countdown > 0 && <p class="beach__countdown" aria-live="assertive">{countdown}</p>}
+      {toast && (
+        <p key={toast.key} class="beach__toast" aria-live="polite" onAnimationEnd={() => setToast(null)}>
+          {toast.text}
+        </p>
+      )}
       <ul class="beach__scores" aria-label={text({ en: 'Players', fr: 'Joueurs' })}>
         {others.map(([id, n]) => (
           <li key={id}>

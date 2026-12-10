@@ -101,6 +101,8 @@ export function buildObjects(seed: number, sand: readonly number[]): BeachObject
         coins: kind === 'goldChest' ? GOLD_COINS : 0,
         scattered: [],
         by: null,
+        heldBy: null,
+        heldAt: 0,
       });
     }
   }
@@ -121,8 +123,14 @@ export function applyDig(sand: number[], d: Dig): void {
   const ly = d.y + (d.dy * THROW) / ASPECT;
   const landing: number[] = [];
   let weight = 0;
-  for (let row = 0; row < BEACH_ROWS; row++) {
-    for (let col = 0; col < BEACH_COLS; col++) {
+  // Only the cells near the dig or its landing can change.
+  const reach = Math.max(radius, LAND) + 0.02;
+  const colFrom = Math.max(0, Math.floor((Math.min(d.x, lx) - reach) * BEACH_COLS));
+  const colTo = Math.min(BEACH_COLS - 1, Math.ceil((Math.max(d.x, lx) + reach) * BEACH_COLS));
+  const rowFrom = Math.max(0, Math.floor((Math.min(d.y, ly) - reach / ASPECT) * BEACH_ROWS));
+  const rowTo = Math.min(BEACH_ROWS - 1, Math.ceil((Math.max(d.y, ly) + reach / ASPECT) * BEACH_ROWS));
+  for (let row = rowFrom; row <= rowTo; row++) {
+    for (let col = colFrom; col <= colTo; col++) {
       const i = row * BEACH_COLS + col;
       const cx = (col + 0.5) / BEACH_COLS;
       const cy = (row + 0.5) / BEACH_ROWS;

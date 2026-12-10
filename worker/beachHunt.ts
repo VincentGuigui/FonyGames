@@ -1,9 +1,11 @@
 import {
   BEACH_COUNTDOWN_MS,
+  BEACH_HOLD_MS,
   BEACH_MAX_DIGS,
   BEACH_MAX_PLAYERS,
   BEACH_MIN_PLAYERS,
   BEACH_ROUND_MS,
+  type BeachObject,
   type BeachState,
   type PlayerId,
   type ServerMessage,
@@ -118,19 +120,35 @@ export async function onDig(ctx: Ctx, playerId: PlayerId, roundId: number, raw: 
   s.dug += digs.length;
   ctx.cache.set({ roundId, dug: s.dug, sand });
   await ctx.save(s);
-  ctx.broadcast({ t: 'beach-dug', s: ctx.nextSeq(), d: { roundId, from, digs } });
+  ctx.broadcast({ t: 'beach-dug', s: ctx.nextSeq(), d: { roundId, from, digs, by: playerId } });
 }
+
+/** Someone else's hand is on it: until they let go, or their hold lapses. */
+const heldByOther = (o: BeachObject, playerId: PlayerId, now: number): boolean => o.heldBy !== null && o.heldBy !== playerId && now - o.heldAt < BEACH_HOLD_MS;
 
 export async function onAct(ctx: Ctx, playerId: PlayerId, roundId: number, id: unknown, action: unknown, tool: unknown, x?: unknown, y?: unknown): Promise<void> {
   const s = await ctx.load();
-  if (!live(s, roundId, ctx.now()) || !(playerId in s.bags)) return;
-  if (!ACTIONS.includes(action as Action) || !TOOLS.includes(tool as Tool)) return;
+  const now = ctx.now();
+  if (!live(s, roundId, now) || !(playerId in s.bags)) return;
   const o = s.objects.find((ob) => ob.id === id);
   if (!o) return;
+  // Only what lies on the sand can be taken: an object in a hand is its holder's.
+  if (heldByOther(o, playerId, now)) return;
+  if (action === 'grab' || action === 'drop') {
+    const sandNow = await sandOf(ctx, s);
+    if (action === 'grab' && (!uncovered(sandNow, o) || o.kind === 'goldChest')) return;
+    o.heldBy = action === 'grab' ? playerId : null;
+    o.heldAt = now;
+    await ctx.save(s);
+    broadcast(ctx, s);
+    return;
+  }
+  if (!ACTIONS.includes(action as Action) || !TOOLS.includes(tool as Tool)) return;
   const sand = await sandOf(ctx, s);
   if (!uncovered(sand, o)) return;
   const at = typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y) ? { x, y } : undefined;
   const out = act(o, action as Action, tool as Tool, playerId, at, s.seed);
+  if (o.by !== null || o.heldBy === playerId) o.heldBy = null;
   if (out.event === 'none') return;
   if (out.event === 'map' && !s.mapSeen) {
     s.mapSeen = true;

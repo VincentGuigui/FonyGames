@@ -72,7 +72,7 @@ function hiss(filter: BiquadFilterType, from: number, to: number, len: number, v
 }
 
 /** The detector: higher the nearer (`level` 0..1). */
-export const beep = (level: number): void => tone('sine', 600 + 900 * level, 600 + 900 * level, 0.05, 0.15);
+export const beep = (level: number, at = 0, len = 0.05): void => tone('sine', 600 + 900 * level, 600 + 900 * level, len, 0.15, at);
 
 export const SOUNDS = {
   dig: (): void => hiss('lowpass', 900, 300, 0.12, 0.18),

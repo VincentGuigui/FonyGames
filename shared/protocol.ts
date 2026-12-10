@@ -419,7 +419,7 @@ export type ClientMessage =
   | { t: 'pong-miss'; d: { roundId: number } }
   /** Beach Hunt: swipe segments dug since the last batch, `[x, y, dx, dy, shovel ? 1 : 0]` each (beach-hunt.md §6). */
   | { t: 'beach-dig'; d: { roundId: number; digs: number[][] } }
-  /** Beach Hunt: a tool's action on an object, and where for a sweep over scattered coins. */
+  /** Beach Hunt: a tool's action on an object (or `grab` / `drop` with the hand), and where for a sweep over scattered coins. */
   | { t: 'beach-act'; d: { roundId: number; id: number; action: string; tool: string; x?: number; y?: number } }
   /** Tale Clash: my hero for this turn; a later one replaces it (tale-clash.md §6). */
   | { t: 'tale-pick'; d: { roundId: number; turn: number; hero: string } }
@@ -1454,7 +1454,7 @@ export type ServerMessage =
   | { t: 'tale-clash'; s: number; d: TaleState }
   | { t: 'beach-hunt'; s: number; d: BeachState }
   /** Every dig the referee has applied, in order: `from` is the first's number. */
-  | { t: 'beach-dug'; s: number; d: { roundId: number; from: number; digs: number[][] } }
+  | { t: 'beach-dug'; s: number; d: { roundId: number; from: number; digs: number[][]; by: PlayerId } }
   /** The sand as the referee has it, for a phone that joins mid-round: `seq` digs in. */
   | { t: 'beach-sand'; s: number; d: { roundId: number; seq: number; sand: number[] } }
   /** One player's action result, for the effects (a crack, a map read only they see). */
@@ -4394,8 +4394,10 @@ export type TaleState = {
 
 export const BEACH_MIN_PLAYERS = PLAYERS['beach-hunt'][0];
 export const BEACH_MAX_PLAYERS = PLAYERS['beach-hunt'][1];
-export const BEACH_COLS = 32;
-export const BEACH_ROWS = 56;
+export const BEACH_COLS = 64;
+export const BEACH_ROWS = 112;
+/** An object in someone's hand stays theirs this long without news, so a lost finger cannot lock it for good. */
+export const BEACH_HOLD_MS = 4000;
 export const BEACH_COUNTDOWN_MS = 3000;
 export const BEACH_ROUND_MS = 60_000;
 /** At most this many dig segments in one batch. */
@@ -4417,6 +4419,9 @@ export type BeachObject = {
   scattered: [number, number][];
   /** Who bagged it; gone from the beach once set. */
   by: PlayerId | null;
+  /** Who holds it in their hand, and since when (server time): nobody else can touch it meanwhile. */
+  heldBy: PlayerId | null;
+  heldAt: number;
 };
 
 export type BeachState = {

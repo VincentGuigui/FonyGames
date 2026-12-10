@@ -46,7 +46,7 @@ const onlyBall = [ball];
 check('and says nothing of a ball', detect(sand, onlyBall, ball.x, ball.y) === 0);
 
 console.log('\nthe rules engine (§2.3)');
-const fresh = (kind: BeachObject['kind'], state = 'whole'): BeachObject => ({ id: 1, kind, x: 0.5, y: 0.5, r: 0.05, depth: 0.4, state, hits: 0, turns: 0, coins: kind === 'goldChest' ? GOLD_COINS : 0, scattered: [], by: null });
+const fresh = (kind: BeachObject['kind'], state = 'whole'): BeachObject => ({ id: 1, kind, x: 0.5, y: 0.5, r: 0.05, depth: 0.4, state, hits: 0, turns: 0, coins: kind === 'goldChest' ? GOLD_COINS : 0, scattered: [], by: null, heldBy: null, heldAt: 0 });
 check('a whole jewel is 30 in the bag', act(fresh('jewel'), 'bag', 'hand', 'a').gain === 30);
 const j = fresh('jewel');
 act(j, 'hit', 'hammer', 'a');

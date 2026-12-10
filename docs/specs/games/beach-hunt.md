@@ -32,16 +32,19 @@ detector to find metal; swipe to dig; the wrong tool breaks things.
 2. A **toolbar** at the top: 🔍 detector, 🪣 shovel, 🪛 screwdriver, 🔨 hammer,
    ✋ hand, 👜 bag. One tool is active at a time; the gesture on the beach means
    what the tool does (§2.3).
-3. **Detect**: with the detector, slide a finger over the sand; it beeps faster
-   and higher the nearer the closest **detectable** (metal) object still in the
-   sand. It says nothing of non-metal objects.
+3. **Detect**: with the detector, its coil sits under the finger and stays where
+   the finger last was; it beeps all the while, faster and higher the nearer the
+   closest **detectable** (metal) object still in the sand, and right on top
+   goes *bip-bip-biiip* with a vibration. It says nothing of non-metal objects.
 4. **Dig**: swipe on the sand. The sand under the swipe goes down and is
    **thrown in the swipe's direction**, where it piles up — so dig one way and
    you bury what is on that side. The hand digs a little; the shovel a lot.
 5. An object becomes **uncovered** when the sand over it is dug down to its
    depth. It is then drawn on the beach and anyone can act on it.
 6. **Bag**: with the hand, drag an uncovered object onto 👜 to bank its value.
-   It leaves the beach for everyone.
+   It leaves the beach for everyone. **Only what lies on the sand can be
+   taken**: an object in a player's hand is theirs until they let go (or 4 s
+   without news, `BEACH_HOLD_MS`); revealed coins are anyone's.
 7. At 60 s the round ends: the biggest bag wins.
 
 **Win condition:** highest bag value at 60 s; a tie at the top is shared.
@@ -50,7 +53,7 @@ shows live at the bottom of the screen.
 
 ### 2.1 The beach
 
-- A **height map** of 32 × 56 cells over the whole portrait screen (`x` 0..1,
+- A **height map** of 64 × 112 cells over the whole portrait screen (`x` 0..1,
   `y` 0..1). Heights 0..1, a smooth noise of mounds and hollows (base 0.5,
   ±0.25). Drawn as shaded sand: lighter on the tops, darker in the hollows,
   ripples, a little wet sand at the deep end.
@@ -142,8 +145,12 @@ Lobby → 3·2·1 → round → results, portrait, the standard flow.
   re-shaded from the height map each frame, objects as sprites (`art/*.svg`),
   dug sand as particles that settle where they land. Only the toolbar and the
   score strip are DOM (buttons the player taps, and live text).
-- An object **half uncovered** (sand within a little of its depth) shows a hint
-  of its outline through the sand.
+- An object **nearly uncovered** (sand within a little of its depth) shows a
+  corner first, growing as the sand goes down.
+- **The others**: where each is digging, their avatar shows for a moment; an
+  object in someone's hand carries their avatar.
+- **News for everyone**, in a banner: a chest opened, the gold chest smashed,
+  the map read, a find worth 15 or more bagged.
 - **Feedback** for each action: dig spray, hammer clang and shake, screwdriver
   creak and a progress ring (circles so far / 10), coins flying to the bag, the
   ball's hiss when it deflates, a crack for a broken jewel.
@@ -168,9 +175,10 @@ state, every bag.
 | `beach-dig` | client → server | `{roundId, x, y, dx, dy, tool}` | One swipe segment: dig there, throw that way |
 | `beach-act` | client → server | `{roundId, object, action}` | A tool action on an uncovered object (`bag`, `hit`, `turn`, `touch`, `read`) |
 | `beach-hunt` | server → all | state | Seed, clock, every object's state, bags, phase, winner |
-| `beach-dug` | server → all | `{seq, digs}` | The digs applied since the last, in order, for every phone to replay |
+| `beach-dug` | server → all | `{from, digs, by}` | The digs applied since the last, in order, for every phone to replay, and who dug them |
+| `beach-act` `grab` / `drop` | client → server | `{roundId, object}` | The hand closes on an object / lets it go |
 
-Digs are batched (a swipe is ~10 segments a second, sent every 100 ms); the
+Digs are batched (sent every 150 ms, so with the coin sweeps a player stays well inside the room's 20 messages a second); the
 dig itself is a pure function in `shared/`, so every phone replays the same
 digs and lands on the same beach. A phone predicts its own dig at once and
 reconciles when the referee's batch arrives.

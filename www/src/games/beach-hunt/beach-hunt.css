@@ -83,3 +83,28 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+
+/* The news everyone sees: a chest opened, the map read, a big find. */
+.beach__toast {
+  position: absolute;
+  left: 50%;
+  top: 22%;
+  translate: -50% 0;
+  max-width: 88vw;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  font-weight: 800;
+  text-align: center;
+  color: #fff;
+  background: color-mix(in srgb, #1f4e63 88%, transparent);
+  border: 2px solid var(--game-accent);
+  border-radius: var(--radius);
+  pointer-events: none;
+  animation: beach-toast 2.4s ease-out both;
+}
+
+@keyframes beach-toast {
+  0% { opacity: 0; translate: -50% 8px; }
+  10%, 80% { opacity: 1; translate: -50% 0; }
+  100% { opacity: 0; }
+}

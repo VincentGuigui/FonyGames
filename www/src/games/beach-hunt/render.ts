@@ -22,6 +22,12 @@ export type Scene = {
   pulse: { x: number; y: number; level: number } | null;
   /** The map, when it is open: where the gold chest is. */
   map: { x: number; y: number } | null;
+  /** Objects in another player's hand: their avatar over it. */
+  holders: ReadonlyMap<number, string>;
+  /** Where the others are digging: their avatar, fading (0..1). */
+  diggers: readonly { x: number; y: number; avatar: string; fade: number }[];
+  /** The detector's head, wherever the finger last was while it is the tool. */
+  detector: { x: number; y: number } | null;
   ms: number;
 };
 
@@ -59,7 +65,7 @@ function shadeSand(sand: readonly number[]): HTMLCanvasElement {
       // Lit from the top left: a slope facing it is brighter.
       const left = sand[row * BEACH_COLS + Math.max(0, col - 1)] ?? h;
       const up = sand[Math.max(0, row - 1) * BEACH_COLS + col] ?? h;
-      const light = Math.max(-0.12, Math.min(0.12, (h - left + h - up) * 2.5));
+      const light = Math.max(-0.12, Math.min(0.12, (h - left + h - up) * 5));
       const tone = 0.8 + (h - 0.5) * 0.45 + light;
       // Deep holes are wet: darker and browner.
       const wet = Math.max(0, Math.min(1, (0.3 - h) / 0.25));
@@ -98,8 +104,14 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
     const cy = dragged ? (s.dragging as { y: number }).y * h : py(o.y);
     const size = o.r * 2 * b.w * (o.kind === 'ball' && o.state === 'flat' ? 0.7 : 1);
     ctx.save();
-    // Nearly out: a ghost through the sand.
-    ctx.globalAlpha = out ? 1 : 0.25 + 0.4 * (1 - above / HINT);
+    // Nearly out: a corner shows first, and grows as the sand goes down.
+    if (!out) {
+      const f = Math.max(0, Math.min(1, 1 - above / HINT));
+      ctx.beginPath();
+      ctx.arc(cx - size * 0.35, cy - size * 0.35, size * (0.2 + 0.7 * f), 0, Math.PI * 2);
+      ctx.clip();
+      ctx.globalAlpha = 0.55 + 0.45 * f;
+    }
     if (o.kind === 'goldChest') {
       ctx.shadowColor = '#FFD54A';
       ctx.shadowBlur = out ? 14 : 0;
@@ -152,12 +164,42 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
     }
   }
 
+  ctx.font = `${Math.round(b.w * 0.06)}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+  for (const o of s.objects) {
+    const who = s.holders.get(o.id);
+    if (who && o.by === null) ctx.fillText(who, px(o.x), py(o.y) - o.r * b.w * 1.2);
+  }
+  for (const d of s.diggers) {
+    ctx.globalAlpha = d.fade;
+    ctx.fillText(d.avatar, px(d.x), py(d.y) - b.w * 0.05);
+  }
+  ctx.globalAlpha = 1;
+
   for (const p of s.particles) {
     ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2));
     ctx.fillStyle = '#d9b77a';
     ctx.fillRect(px(p.x) - 1.5, py(p.y) - 1.5, 3, 3);
   }
   ctx.globalAlpha = 1;
+
+  if (s.detector) {
+    // The detector's coil under the finger, its handle off to the side.
+    const dx = s.detector.x * w;
+    const dy = s.detector.y * h;
+    ctx.strokeStyle = '#333';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(dx + 10, dy - 8);
+    ctx.lineTo(dx + 46, dy - 60);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(40, 40, 40, 0.75)';
+    ctx.strokeStyle = '#F2B544';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(dx, dy, 22, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
 
   if (s.pulse) {
     const period = 600 - 540 * s.pulse.level;
