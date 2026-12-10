@@ -118,7 +118,9 @@ Reduced motion: no spin. Counts are text, in a live region.
 ## 12. Art
 
 One sprite sheet, `art/sheet.png`: five rows (variants) of four poses — the
-kernel, it cracks, it bursts, the popcorn. Each kernel draws one row, chosen
+kernel, it cracks, it bursts, the popcorn — in square cells of 272 px, each
+sprite centred in its own cell with room to spare, so a cell never shows a
+piece of its neighbour. Each kernel draws one row, chosen
 from the seed; the game draws cells straight from the sheet, never cut up. The
 kernel lies in the heap; as it pops it cracks then bursts where it lay
 (`POP_MS`, 0.22 s), and the popcorn (a little cluster, caught as one) flies. The
