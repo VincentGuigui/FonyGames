@@ -39,6 +39,8 @@
   top: max(var(--space-3), env(safe-area-inset-top));
   left: max(var(--space-3), env(safe-area-inset-left));
   right: max(var(--space-3), env(safe-area-inset-right));
+  /* Between its two insets: the bar's own 100% would push it past the right edge by the left one. */
+  width: auto;
 }
 
 .gameover {
