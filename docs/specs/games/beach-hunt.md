@@ -9,7 +9,7 @@
 | **Round length** | 60 s |
 | **Inputs** | touch (+ sound for the detector, + vibration) |
 | **Accent colour** | `#F2B544` |
-| **Status** | draft — awaiting approval |
+| **Status** | building |
 
 ## 1. Pitch
 
@@ -202,17 +202,15 @@ Digs and actions, relayed in the room for the round, never stored.
 The detector has a visual pulse as well as sound. Objects differ by shape, not
 colour alone. Reduced motion: no screen shake, sand settles without flying.
 
-## 12. Open questions
+## 12. Decisions (taken at build, open to playtest)
 
-1. **60 s** is tight for a metal chest (30 taps), the map, then digging up and
-   opening the gold chest (10 circles) and bagging 50 coins. 90 s, or fewer
-   taps (20 / 8)?
-2. The **jewel chest**: should opening it count exactly (30 taps / 10 circles)
-   so that one more breaks the jewel — or show a progress ring that tells you
-   when to stop?
-3. **The map**: only the player who reads it sees the ✗ — or everyone, once
-   someone has read it?
-4. **Extra objects**: shell and old coin are proposals; others (a crab that
-   pinches the hand and stuns it 2 s, a message in a bottle that shows the
-   nearest metal for 3 s)?
-5. Counts and values in §2.2 are first guesses.
+- **60 s**, with the counts as asked (30 taps, 10 turns); a progress ring on a
+  chest shows how far it is.
+- **The jewel chest** opens on its count; one more tap or turn breaks the jewel.
+- **The map** shows the ✗ only to whoever reads it; the gold chest exists for
+  everyone from then on.
+- **Shell and old coin** are in; no crab or bottle yet.
+- Counts and values in §2.2 are first guesses.
+- The phone draws the sand as the referee's digs come back (no local
+  prediction), with sand thrown at once under the finger, so a swipe answers
+  immediately and every beach stays the same.

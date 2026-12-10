@@ -62,6 +62,7 @@ export default defineConfig({
         'brick-pong': 'www/brick-pong/index.html',
         popcorn: 'www/popcorn/index.html',
         'tale-clash': 'www/tale-clash/index.html',
+        'beach-hunt': 'www/beach-hunt/index.html',
         // The admin centre. Built to a PLACEHOLDER directory name and renamed to the
         // ADMIN_PATH secret by the deploy — this repository is public, so the real
         // path cannot be committed (docs/deployment.md §3.4).

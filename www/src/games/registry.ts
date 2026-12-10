@@ -36,6 +36,7 @@ import { CARD as VORTEX_CARD } from './vortex/card';
 import { CARD as BRICK_PONG_CARD } from './brick-pong/card';
 import { CARD as POPCORN_CARD } from './popcorn/card';
 import { CARD as TALE_CLASH_CARD } from './tale-clash/card';
+import { CARD as BEACH_HUNT_CARD } from './beach-hunt/card';
 import type { GameCard } from '../core/types';
 
 /**
@@ -90,6 +91,7 @@ export const GAMES: GameCard[] = [
   BRICK_PONG_CARD,
   POPCORN_CARD,
   TALE_CLASH_CARD,
+  BEACH_HUNT_CARD,
 ];
 
 /** Display order by status. One entry per value of `GameCard['status']`. */

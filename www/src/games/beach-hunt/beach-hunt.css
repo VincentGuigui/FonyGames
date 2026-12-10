@@ -1,0 +1,85 @@
+/* Beach Hunt. Spec: docs/specs/games/beach-hunt.md §4 */
+
+.beach {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+  background: #1f4e63;
+  color: #fff;
+}
+
+.beach__tools {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  color: #2b1d0e;
+}
+
+.beach__tool,
+.beach__bag {
+  min-width: 2.75rem;
+  height: 2.75rem;
+  font-size: 1.45rem;
+  line-height: 1;
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, #fff 70%, transparent);
+  color: inherit;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.beach__tool--on {
+  border-color: var(--game-accent);
+  background: #fff;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--game-accent) 70%, transparent);
+}
+
+.beach__bag {
+  margin-left: var(--space-2);
+  padding: 0 var(--space-2);
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.beach__sand {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.beach__countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-size: 5rem;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 4px 16px #000a;
+  pointer-events: none;
+}
+
+.beach__scores {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1) var(--space-3);
+  min-height: 1.6em;
+  margin: 0;
+  padding: var(--space-1) var(--space-3) calc(var(--space-1) + env(safe-area-inset-bottom));
+  list-style: none;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
