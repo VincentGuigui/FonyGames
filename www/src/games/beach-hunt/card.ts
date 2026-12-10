@@ -24,7 +24,7 @@ export const CARD: GameCard = {
   },
   accent: '#F2B544',
   players: PLAYERS['beach-hunt'],
-  duration: '1 min',
+  duration: '2 min',
   inputs: ['touch'],
   tags: ['party', 'arcade'],
   modes: [],

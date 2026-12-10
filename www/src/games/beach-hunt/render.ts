@@ -28,6 +28,8 @@ export type Scene = {
   diggers: readonly { x: number; y: number; avatar: string; fade: number }[];
   /** The detector's head, wherever the finger last was while it is the tool. */
   detector: { x: number; y: number } | null;
+  /** What to do to a chest with the tool in hand ("Tap ×23"), pulsing on it; null for nothing. */
+  hint: (o: BeachObject) => string | null;
   ms: number;
 };
 
@@ -94,6 +96,8 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  /** Drawn after every object, so nothing covers them: an open chest's treasure, a chest's hint. */
+  const over: (() => void)[] = [];
   for (const o of s.objects) {
     if (o.by !== null || o.state === 'hidden') continue;
     const out = uncovered(s.sand, o);
@@ -144,14 +148,33 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
     }
     const badge = o.kind === 'metalChest' && o.state === 'open' ? '🗺️' : o.kind === 'jewelChest' && o.state !== 'closed' ? '💍' : o.kind === 'goldChest' && o.state === 'open' ? `🪙${o.coins}` : '';
     if (badge) {
-      // An open chest shows what is in it right on it, where the finger goes to take it.
-      ctx.save();
-      ctx.shadowColor = '#000';
-      ctx.shadowBlur = 8;
-      ctx.font = `bold ${Math.round(size * 0.6)}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
-      ctx.fillStyle = '#fff';
-      ctx.fillText(badge, cx, cy);
-      ctx.restore();
+      // An open chest's treasure rises out of it, over the chest and over everything.
+      over.push(() => {
+        ctx.save();
+        ctx.shadowColor = '#000';
+        ctx.shadowBlur = 10;
+        ctx.font = `bold ${Math.round(size * 0.75)}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+        ctx.fillStyle = '#fff';
+        ctx.fillText(badge, cx, cy - size * 0.35);
+        ctx.restore();
+      });
+    }
+    const hint = s.hint(o);
+    if (hint) {
+      // The verb pulses under the chest.
+      over.push(() => {
+        const k = 1 + 0.08 * Math.sin(s.ms / 180);
+        ctx.save();
+        ctx.translate(cx, cy + size * 0.72);
+        ctx.scale(k, k);
+        ctx.font = `800 ${Math.max(12, Math.round(size * 0.3))}px system-ui, sans-serif`;
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#2b1d0e';
+        ctx.fillStyle = '#fff';
+        ctx.strokeText(hint, 0, 0);
+        ctx.fillText(hint, 0, 0);
+        ctx.restore();
+      });
     }
     if (o.kind === 'goldChest' && o.state === 'broken') {
       for (const [x, y] of o.scattered) {
@@ -165,6 +188,8 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
       }
     }
   }
+
+  for (const f of over) f();
 
   ctx.font = `${Math.round(b.w * 0.06)}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
   for (const o of s.objects) {

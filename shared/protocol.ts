@@ -4399,7 +4399,7 @@ export const BEACH_ROWS = 112;
 /** An object in someone's hand stays theirs this long without news, so a lost finger cannot lock it for good. */
 export const BEACH_HOLD_MS = 4000;
 export const BEACH_COUNTDOWN_MS = 3000;
-export const BEACH_ROUND_MS = 60_000;
+export const BEACH_ROUND_MS = 120_000;
 /** At most this many dig segments in one batch. */
 export const BEACH_MAX_DIGS = 30;
 

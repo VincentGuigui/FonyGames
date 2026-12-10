@@ -3,7 +3,7 @@ import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
 import { BEACH_HOLD_MS, BEACH_MAX_PLAYERS, BEACH_MIN_PLAYERS, type BeachObject, type BeachState, type ClientMessage, type ServerMessage } from '../../../../shared/protocol';
 import { enoughToStart } from '../../../../shared/players';
-import { ASPECT, applyDig, buildSand, detect, uncovered, type Tool } from '../../../../shared/beachHunt';
+import { ASPECT, HAMMER_TAPS, HAND_COINS, SCREW_TURNS, SHOVEL_COINS, applyDig, buildSand, detect, uncovered, type Tool } from '../../../../shared/beachHunt';
 import { useGameRoom } from '../../core/room/useRoom';
 import { useSoloTesting } from '../../core/useSolo';
 import { RoomGate } from '../../lobby/RoomGate';
@@ -212,6 +212,34 @@ function Beach({ card, state, me, sandRef, events, diggers, nameOf, avatarOf, no
   const [toast, setToast] = useState<{ key: number; text: string } | null>(null);
   const toastSeq = useRef(0);
   const reduced = typeof window !== 'undefined' && (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
+
+  /** What a chest asks of the tool in hand, and how many times (spec §4). */
+  const hintFor = (o: BeachObject): string | null => {
+    const t = toolRef.current;
+    const taps = HAMMER_TAPS - o.hits;
+    const turns = SCREW_TURNS - o.turns;
+    if (o.state === 'closed' && (o.kind === 'metalChest' || o.kind === 'jewelChest')) {
+      if (t === 'hammer') return text({ en: `Tap ×${taps}`, fr: `Tapez ×${taps}` });
+      if (t === 'screwdriver') return text({ en: `Turn ×${turns}`, fr: `Tournez ×${turns}` });
+      return `🔨 ×${taps} · 🪛 ×${turns}`;
+    }
+    if (o.state === 'closed' && o.kind === 'goldChest') {
+      if (t === 'screwdriver') return text({ en: `Turn ×${turns}`, fr: `Tournez ×${turns}` });
+      if (t === 'hammer') return text({ en: 'Smash it!', fr: 'Fracassez-le !' });
+      return `🪛 ×${turns} · 🔨 ×1`;
+    }
+    if (o.kind === 'metalChest' && o.state === 'open') return t === 'hand' ? text({ en: 'Read the map', fr: 'Lisez la carte' }) : '✋';
+    if (o.kind === 'jewelChest' && o.state === 'open') {
+      if (t === 'hammer' || t === 'screwdriver') return text({ en: 'Careful: it breaks!', fr: 'Attention, ça casse !' });
+      return t === 'hand' ? text({ en: 'Drag to the bag', fr: 'Tirez au sac' }) : '✋';
+    }
+    if (o.kind === 'goldChest' && o.state === 'open') {
+      if (t === 'hand') return text({ en: `Tap: ${HAND_COINS} coins`, fr: `Touchez : ${HAND_COINS} pièces` });
+      if (t === 'shovel') return text({ en: `Shovel: ${SHOVEL_COINS} coins`, fr: `Pelletez : ${SHOVEL_COINS} pièces` });
+      return '✋ · 🪣';
+    }
+    return null;
+  };
 
   /** A point on the canvas as a fraction of the beach. */
   const toBeach = (fx: number, fy: number): { x: number; y: number } | null => {
@@ -458,6 +486,7 @@ function Beach({ card, state, me, sandRef, events, diggers, nameOf, avatarOf, no
         holders,
         diggers: digs,
         detector: head,
+        hint: hintFor,
         ms: tNow,
       });
     };
