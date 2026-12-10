@@ -417,6 +417,10 @@ export type ClientMessage =
   | { t: 'pong-special'; d: { roundId: number; owner: PlayerId } }
   /** Brick Pong: a ball got past my paddle. */
   | { t: 'pong-miss'; d: { roundId: number } }
+  /** Beach Hunt: swipe segments dug since the last batch, `[x, y, dx, dy, shovel ? 1 : 0]` each (beach-hunt.md §6). */
+  | { t: 'beach-dig'; d: { roundId: number; digs: number[][] } }
+  /** Beach Hunt: a tool's action on an object, and where for a sweep over scattered coins. */
+  | { t: 'beach-act'; d: { roundId: number; id: number; action: string; tool: string; x?: number; y?: number } }
   /** Tale Clash: my hero for this turn; a later one replaces it (tale-clash.md §6). */
   | { t: 'tale-pick'; d: { roundId: number; turn: number; hero: string } }
   /** Popcorn: how many I have caught so far (popcorn.md §6). */
@@ -1448,6 +1452,13 @@ export type ServerMessage =
   | { t: 'brick-pong-ball'; s: number; d: { roundId: number; to: PlayerId; ball: PongBall } }
   | { t: 'popcorn'; s: number; d: PopcornState }
   | { t: 'tale-clash'; s: number; d: TaleState }
+  | { t: 'beach-hunt'; s: number; d: BeachState }
+  /** Every dig the referee has applied, in order: `from` is the first's number. */
+  | { t: 'beach-dug'; s: number; d: { roundId: number; from: number; digs: number[][] } }
+  /** The sand as the referee has it, for a phone that joins mid-round: `seq` digs in. */
+  | { t: 'beach-sand'; s: number; d: { roundId: number; seq: number; sand: number[] } }
+  /** One player's action result, for the effects (a crack, a map read only they see). */
+  | { t: 'beach-event'; s: number; d: { roundId: number; id: number; event: string; by: PlayerId; gain: number } }
   | { t: 'room-redirect'; s: number; d: { code: string; game: string } }
   /**
    * Tap Tap Music: sent to **one player only** — their own cleared
@@ -2208,6 +2219,8 @@ const CLIENT_TYPES = new Set([
   'pong-miss',
   'popcorn-count',
   'tale-pick',
+  'beach-dig',
+  'beach-act',
   'tentacules-let-go',
   'tentacules-reset',
   'switch-game',
@@ -4368,5 +4381,56 @@ export type TaleState = {
   solo: boolean;
   winner: PlayerId | null;
   /** Everyone sharing the win; one name when there is a winner. */
+  winners: PlayerId[];
+};
+
+/* ── Beach Hunt ────────────────────────────────────────────────────────────────
+ * Spec: docs/specs/games/beach-hunt.md
+ *
+ * One beach from one seed; the referee applies every dig and every tool action
+ * (shared/beachHunt.ts), relays the digs for every phone to replay, and keeps
+ * the bags and the clock.
+ */
+
+export const BEACH_MIN_PLAYERS = PLAYERS['beach-hunt'][0];
+export const BEACH_MAX_PLAYERS = PLAYERS['beach-hunt'][1];
+export const BEACH_COLS = 32;
+export const BEACH_ROWS = 56;
+export const BEACH_COUNTDOWN_MS = 3000;
+export const BEACH_ROUND_MS = 60_000;
+/** At most this many dig segments in one batch. */
+export const BEACH_MAX_DIGS = 30;
+
+export type BeachObject = {
+  id: number;
+  kind: 'jewel' | 'metalChest' | 'goldChest' | 'jewelChest' | 'ball' | 'screw' | 'shell' | 'coin';
+  x: number;
+  y: number;
+  r: number;
+  /** The height its top sits at: out of the sand once the sand there is this low. */
+  depth: number;
+  state: string;
+  hits: number;
+  turns: number;
+  /** A gold chest's coins still inside, and where they lie once it is broken. */
+  coins: number;
+  scattered: [number, number][];
+  /** Who bagged it; gone from the beach once set. */
+  by: PlayerId | null;
+};
+
+export type BeachState = {
+  roundId: number;
+  phase: 'playing' | 'done';
+  seed: number;
+  startsAt: number;
+  endsAt: number;
+  objects: BeachObject[];
+  bags: Record<PlayerId, number>;
+  /** Digs applied so far. */
+  dug: number;
+  mapSeen: boolean;
+  solo: boolean;
+  winner: PlayerId | null;
   winners: PlayerId[];
 };

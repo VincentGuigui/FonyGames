@@ -207,6 +207,17 @@ import {
   type TaleClash,
 } from './taleClash';
 import {
+  nextDeadline as beachDeadline,
+  onAct as onBeachAct,
+  onDig as onBeachDig,
+  sandOf as beachSand,
+  startBeachHunt,
+  tick as beachTick,
+  toState as beachToState,
+  type BeachHunt,
+  type Ctx as BeachCtx,
+} from './beachHunt';
+import {
   nextDeadline as screamDeadline,
   onAlive as onScreamAlive,
   onLevel as onScreamLevel,
@@ -762,6 +773,16 @@ export class Room extends DurableObject<Env> {
         if (id) await onPongMiss(this.#pongCtx(), id, msg.d.roundId);
         return;
       }
+      case 'beach-dig': {
+        const id = this.#idOf(ws);
+        if (id) await onBeachDig(this.#beachCtx(), id, msg.d.roundId, msg.d.digs);
+        return;
+      }
+      case 'beach-act': {
+        const id = this.#idOf(ws);
+        if (id) await onBeachAct(this.#beachCtx(), id, msg.d.roundId, msg.d.id, msg.d.action, msg.d.tool, msg.d.x, msg.d.y);
+        return;
+      }
       case 'tale-pick': {
         const id = this.#idOf(ws);
         if (id) await onTalePick(this.#taleCtx(), id, msg.d.roundId, msg.d.turn, msg.d.hero);
@@ -1037,6 +1058,12 @@ export class Room extends DurableObject<Env> {
       await this.#rearm();
       return;
     }
+    const beaching = await this.#beach();
+    if (beaching && beaching.phase !== 'done' && Date.now() >= beachDeadline(beaching)) {
+      await beachTick(this.#beachCtx());
+      await this.#rearm();
+      return;
+    }
     const swirling = await this.#vortex();
     if (swirling && swirling.phase !== 'done' && Date.now() >= vortexDeadline(swirling)) {
       await vortexTick(this.#vortexCtx());
@@ -1262,6 +1289,8 @@ export class Room extends DurableObject<Env> {
     if (popping && popping.phase !== 'done') return;
     const clashing = await this.#tale();
     if (clashing && clashing.phase !== 'done') return;
+    const beaching = await this.#beach();
+    if (beaching && beaching.phase !== 'done') return;
     const screaming = await this.#scream();
     if (screaming && screaming.phase !== 'done') return;
     const inTheDark = await this.#dark();
@@ -1326,6 +1355,7 @@ export class Room extends DurableObject<Env> {
       || mode === 'pong'
       || mode === 'popcorn'
       || mode === 'tale'
+      || mode === 'beach'
     ) {
       const roundId = ((await this.ctx.storage.get<number>('roundId')) ?? 0) + 1;
       await this.ctx.storage.put('roundId', roundId);
@@ -1366,6 +1396,7 @@ export class Room extends DurableObject<Env> {
       else if (mode === 'pong') started = await startBrickPong(this.#pongCtx(), roundId, ids, solo);
       else if (mode === 'popcorn') started = await startPopcorn(this.#popcornCtx(), roundId, ids, solo);
       else if (mode === 'tale') started = await startTaleClash(this.#taleCtx(), roundId, ids, solo);
+      else if (mode === 'beach') started = await startBeachHunt(this.#beachCtx(), roundId, ids, solo);
       // `direct` is the default because it needs no explanation: grab your icon
       // and it follows your finger. `capped` is the deliberate choice.
       else started = await startCatMouse(this.#cmCtx(), roundId, ids, drag === 'capped' ? 'capped' : 'direct', solo);
@@ -1443,9 +1474,10 @@ export class Room extends DurableObject<Env> {
       this.#send(ws, { t: 'error', d: { code: 'bad-message', message: 'Game unavailable' } });
       return;
     }
-    for (const key of ['duel', 'bomb', 'steady', 'rush', 'hunt', 'spill', 'siege', 'sling', 'chase', 'grid', 'squash', 'neon', 'taptap', 'taps100', 'ufo-hunt', 'abduct', 'tiles', 'gravity', 'asteroid', 'color-match', 'color-hunt', 'math', 'tilt', 'scream', 'dark', 'tttt', 'fighter', 'crowd', 'rhino', 'jump', 'blink', 'merge', 'tentacules', 'vortex', 'brick-pong', 'popcorn', 'tale-clash', 'roundId', 'scores', 'lobbyOptions']) {
+    for (const key of ['duel', 'bomb', 'steady', 'rush', 'hunt', 'spill', 'siege', 'sling', 'chase', 'grid', 'squash', 'neon', 'taptap', 'taps100', 'ufo-hunt', 'abduct', 'tiles', 'gravity', 'asteroid', 'color-match', 'color-hunt', 'math', 'tilt', 'scream', 'dark', 'tttt', 'fighter', 'crowd', 'rhino', 'jump', 'blink', 'merge', 'tentacules', 'vortex', 'brick-pong', 'popcorn', 'tale-clash', 'beach-hunt', 'roundId', 'scores', 'lobbyOptions']) {
       await this.ctx.storage.delete(key);
     }
+    await this.#beachCtx().clearDigs();
     for (const player of players.values()) player.ready = false;
     await this.#savePlayers(players);
     await this.ctx.storage.put('game', game);
@@ -1811,6 +1843,32 @@ export class Room extends DurableObject<Env> {
       save: (s) => this.ctx.storage.put('brick-pong', s),
       setAlarm: () => this.#rearm(),
       random: () => Math.random(),
+    };
+  }
+
+  /** Beach Hunt's sand, rebuilt from the stored digs when the room wakes. */
+  #beachCache: { roundId: number; dug: number; sand: number[] } | null = null;
+
+  async #beach(): Promise<BeachHunt | null> {
+    return (await this.ctx.storage.get<BeachHunt>('beach-hunt')) ?? null;
+  }
+
+  #beachCtx(): BeachCtx {
+    return {
+      now: () => Date.now(),
+      nextSeq: () => this.#nextSeq(),
+      broadcast: (msg) => this.#broadcast(msg),
+      load: () => this.#beach(),
+      save: (s) => this.ctx.storage.put('beach-hunt', s),
+      setAlarm: () => this.#rearm(),
+      random: () => Math.random(),
+      putDigs: (n, digs) => this.ctx.storage.put(`beach-dig:${String(n).padStart(7, '0')}`, digs),
+      allDigs: async () => [...(await this.ctx.storage.list<number[][]>({ prefix: 'beach-dig:' })).values()].flat(),
+      clearDigs: async () => {
+        const keys = [...(await this.ctx.storage.list({ prefix: 'beach-dig:' })).keys()];
+        for (let i = 0; i < keys.length; i += 128) await this.ctx.storage.delete(keys.slice(i, i + 128));
+      },
+      cache: { get: () => this.#beachCache, set: (v) => void (this.#beachCache = v) },
     };
   }
 
@@ -2400,6 +2458,13 @@ export class Room extends DurableObject<Env> {
       this.#send(ws, { t: 'brick-pong', s: this.#nextSeq(), d: pongToState(ponging) });
     }
 
+    /* Beach Hunt: the objects and bags, then the sand as dug so far. */
+    const beaching = await this.#beach();
+    if (beaching && beaching.phase !== 'done') {
+      this.#send(ws, { t: 'beach-hunt', s: this.#nextSeq(), d: beachToState(beaching) });
+      this.#send(ws, { t: 'beach-sand', s: this.#nextSeq(), d: { roundId: beaching.roundId, seq: beaching.dug, sand: await beachSand(this.#beachCtx(), beaching) } });
+    }
+
     /* Tale Clash: the turn and the scores — never anyone's pick before the reveal. */
     const clashing = await this.#tale();
     if (clashing && clashing.phase !== 'done') {
@@ -2768,6 +2833,9 @@ export class Room extends DurableObject<Env> {
 
     const clashing = await this.#tale();
     if (clashing && clashing.phase !== 'done') return taleDeadline(clashing);
+
+    const beaching = await this.#beach();
+    if (beaching && beaching.phase !== 'done') return beachDeadline(beaching);
 
     const screaming = await this.#scream();
     if (screaming && screaming.phase !== 'done') return screamDeadline(screaming);
