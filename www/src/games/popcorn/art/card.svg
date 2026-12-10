@@ -3,7 +3,7 @@
     Popcorn — hub card illustration.
     Style: docs/design/ui-guidelines.md §6 · mechanics: docs/design/illustrations.md
 
-    The game's own sprite sheet (art/sheet.png, embedded small: this loads
+    The game's own sprite sheet (art/sheet.webp, embedded small: this loads
     through an img element, which cannot fetch a sibling file), shown cell by
     cell: a heap of kernels, one cracking, one bursting, popcorn leaping out of
     it on dotted curves.

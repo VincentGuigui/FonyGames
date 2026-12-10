@@ -117,7 +117,7 @@ Reduced motion: no spin. Counts are text, in a live region.
 
 ## 12. Art
 
-One sprite sheet, `art/sheet.png`: five rows (variants) of four poses — the
+One sprite sheet, `art/sheet.webp`: five rows (variants) of four poses — the
 kernel, it cracks, it bursts, the popcorn — in square cells of 272 px, each
 sprite centred in its own cell with room to spare, so a cell never shows a
 piece of its neighbour. Each kernel draws one row, chosen

@@ -12,7 +12,7 @@ import { StatusBar } from '../../core/ui/StatusBar';
 import { GameOverScreen } from '../../core/ui/GameOver';
 import { useT } from '../../core/i18n/strings';
 import { useGameText } from '../../core/i18n/gameText';
-import sheetUrl from './art/sheet.png?url&no-inline';
+import sheetUrl from './art/sheet.webp?url&no-inline';
 import { pop, preparePops } from './pop';
 import './popcorn.css';
 
