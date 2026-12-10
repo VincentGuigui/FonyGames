@@ -12,13 +12,7 @@ import { StatusBar } from '../../core/ui/StatusBar';
 import { GameOverScreen } from '../../core/ui/GameOver';
 import { useT } from '../../core/i18n/strings';
 import { useGameText } from '../../core/i18n/gameText';
-import kernel1 from './art/kernel-1.png?url&no-inline';
-import kernel2 from './art/kernel-2.png?url&no-inline';
-import kernel3 from './art/kernel-3.png?url&no-inline';
-import popcorn1 from './art/popcorn-1.png?url&no-inline';
-import popcorn2 from './art/popcorn-2.png?url&no-inline';
-import popcorn3 from './art/popcorn-3.png?url&no-inline';
-import popcorn4 from './art/popcorn-4.png?url&no-inline';
+import sheetUrl from './art/sheet.webp?url&no-inline';
 import { pop, preparePops } from './pop';
 import './popcorn.css';
 
@@ -36,9 +30,17 @@ const load = (src: string): HTMLImageElement => {
   return img;
 };
 
-/** Sizes as shares of the screen width. */
-const KERNEL_W = 0.075;
-const POPCORN_W = 0.13;
+/**
+ * The sprite sheet: one row per variant, four poses across — the kernel, it
+ * cracks, it bursts, the popcorn. Drawn cell by cell straight from the sheet.
+ */
+const SHEET = { cols: 4, rows: 5 };
+const POSE = { kernel: 0, crack: 1, burst: 2, popcorn: 3 } as const;
+/** How wide a cell is drawn, as a share of the screen width: the art fills only part of its cell. */
+const KERNEL_W = 0.2;
+const POPCORN_W = 0.32;
+/** A kernel cracks, then bursts, over this long as it pops; the popcorn shows from halfway. */
+const POP_MS = 220;
 /** A caught popcorn bursts for this long. */
 const BURST_MS = 350;
 /** The count goes to the referee at most this often. */
@@ -127,7 +129,7 @@ function Pan({ card, state, me, avatarOf, send, now }: PanProps): JSX.Element {
   const text = useGameText();
   const canvas = useRef<HTMLCanvasElement>(null);
   const pan = useMemo(() => buildPan(state.seed), [state.seed]);
-  const images = useMemo(() => ({ kernels: [kernel1, kernel2, kernel3].map(load), popcorn: [popcorn1, popcorn2, popcorn3, popcorn4].map(load) }), []);
+  const sheet = useMemo(() => load(sheetUrl), []);
   const caught = useRef(new Set<number>());
   const bursts = useRef<{ i: number; at: number; x: number; y: number }[]>([]);
   const [mine, setMine] = useState(0);
@@ -200,38 +202,46 @@ function Pan({ card, state, me, avatarOf, send, now }: PanProps): JSX.Element {
       heard = ms;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
-      const draw = (img: HTMLImageElement | undefined, x: number, y: number, size: number, turn: number, alpha = 1): void => {
-        if (!img || !img.complete || img.naturalWidth === 0) return;
+      if (!sheet.complete || sheet.naturalWidth === 0) return;
+      const cw = sheet.naturalWidth / SHEET.cols;
+      const ch = sheet.naturalHeight / SHEET.rows;
+      /** One cell of the sheet — a variant's pose — centred on (x, y), `size` of the screen's width across. */
+      const draw = (row: number, pose: number, x: number, y: number, size: number, turn: number, alpha = 1): void => {
         const dw = size * w;
-        const dh = (dw * img.naturalHeight) / img.naturalWidth;
+        const dh = (dw * ch) / cw;
         ctx.save();
         ctx.globalAlpha = alpha;
         ctx.translate(x * w, y * h);
         if (!reduced) ctx.rotate(turn * Math.PI * 2);
-        ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+        ctx.drawImage(sheet, pose * cw, (row % SHEET.rows) * ch, cw, ch, -dw / 2, -dh / 2, dw, dh);
         ctx.restore();
       };
       // The heap: every kernel that has not popped yet.
       pan.forEach((k, i) => {
-        if (ms < k.at) draw(images.kernels[i % images.kernels.length], k.x, k.y, KERNEL_W * k.size, (i % 7) / 7 - 0.5);
+        if (ms < k.at) draw(k.look, POSE.kernel, k.x, k.y, KERNEL_W * k.size, ((i % 7) / 7 - 0.5) * 0.3);
       });
+      // Popping: it cracks, then bursts, where it lay.
+      for (const k of pan) {
+        const t = ms - k.at;
+        if (t >= 0 && t < POP_MS) draw(k.look, t < POP_MS / 2 ? POSE.crack : POSE.burst, k.x, k.y, POPCORN_W * k.size, 0);
+      }
       // In the air.
       pan.forEach((k, i) => {
-        if (caught.current.has(i)) return;
+        if (caught.current.has(i) || ms - k.at < POP_MS / 2) return;
         const f = flightAt(k, ms);
-        if (f) draw(images.popcorn[k.look % images.popcorn.length], f.x, f.y, POPCORN_W * k.size, f.turn);
+        if (f) draw(k.look, POSE.popcorn, f.x, f.y, POPCORN_W * k.size, f.turn);
       });
       // Caught: a quick swell and fade where it was.
       bursts.current = bursts.current.filter((b) => ms - b.at < BURST_MS);
       for (const b of bursts.current) {
         const p = (ms - b.at) / BURST_MS;
         const k = pan[b.i] as Kernel;
-        draw(images.popcorn[k.look % images.popcorn.length], b.x, b.y, POPCORN_W * k.size * (1 + p * 0.8), 0, 1 - p);
+        draw(k.look, POSE.popcorn, b.x, b.y, POPCORN_W * k.size * (1 + p * 0.8), 0, 1 - p);
       }
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [pan, images, reduced]);
+  }, [pan, sheet, reduced]);
 
   useEffect(() => () => {
     if (pending.current !== null) window.clearTimeout(pending.current);
