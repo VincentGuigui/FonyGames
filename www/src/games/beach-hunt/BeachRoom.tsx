@@ -229,7 +229,9 @@ function Beach({ card, state, me, sandRef, events, diggers, nameOf, avatarOf, no
     for (const o of stateRef.current.objects) {
       if (!uncovered(sand(), o) || (o.heldBy !== null && o.heldBy !== me)) continue;
       const d = Math.hypot(o.x - x, (o.y - y) * ASPECT);
-      if (d < o.r * 1.3 && d < bestD) {
+      // A chest is a big target: a finger on what lies in it, or on its edge, still counts.
+      const reach = o.kind.endsWith('Chest') ? o.r * 1.8 : o.r * 1.3;
+      if (d < reach && d < bestD) {
         best = o;
         bestD = d;
       }

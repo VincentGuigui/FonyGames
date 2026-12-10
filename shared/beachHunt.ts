@@ -158,6 +158,9 @@ export function applyDig(sand: number[], d: Dig): void {
 /** Is an object out of the sand, so tools can reach it? */
 export const uncovered = (sand: readonly number[], o: BeachObject): boolean => o.state !== 'hidden' && o.by === null && heightAt(sand, o.x, o.y) <= o.depth + 0.005;
 
+/** The detector hears metal this far away (in square units), no further. */
+export const DETECT_RANGE = 0.22;
+
 /** The beeps' urgency: 0 far from any buried metal, 1 right on top of it. */
 export function detect(sand: readonly number[], objects: readonly BeachObject[], x: number, y: number): number {
   let best = Infinity;
@@ -165,7 +168,7 @@ export function detect(sand: readonly number[], objects: readonly BeachObject[],
     if (!DETECTABLE[o.kind] || o.by !== null || o.state === 'hidden' || uncovered(sand, o)) continue;
     best = Math.min(best, Math.hypot(o.x - x, (o.y - y) * ASPECT));
   }
-  return best === Infinity ? 0 : Math.max(0, 1 - best / 0.45);
+  return best === Infinity ? 0 : Math.max(0, 1 - best / DETECT_RANGE);
 }
 
 /** The gold chest, once someone has read the map: it appears at its spot, under the sand as it is now. */

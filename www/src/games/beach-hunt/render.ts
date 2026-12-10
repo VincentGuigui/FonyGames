@@ -144,12 +144,14 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
     }
     const badge = o.kind === 'metalChest' && o.state === 'open' ? '🗺️' : o.kind === 'jewelChest' && o.state !== 'closed' ? '💍' : o.kind === 'goldChest' && o.state === 'open' ? `🪙${o.coins}` : '';
     if (badge) {
-      ctx.font = `bold ${Math.round(size * 0.42)}px system-ui, sans-serif`;
+      // An open chest shows what is in it right on it, where the finger goes to take it.
+      ctx.save();
+      ctx.shadowColor = '#000';
+      ctx.shadowBlur = 8;
+      ctx.font = `bold ${Math.round(size * 0.6)}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
       ctx.fillStyle = '#fff';
-      ctx.strokeStyle = '#3b2a1a';
-      ctx.lineWidth = 3;
-      ctx.strokeText(badge, cx, cy - size * 0.62);
-      ctx.fillText(badge, cx, cy - size * 0.62);
+      ctx.fillText(badge, cx, cy);
+      ctx.restore();
     }
     if (o.kind === 'goldChest' && o.state === 'broken') {
       for (const [x, y] of o.scattered) {

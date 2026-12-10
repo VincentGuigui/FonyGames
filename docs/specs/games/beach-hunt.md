@@ -34,7 +34,8 @@ detector to find metal; swipe to dig; the wrong tool breaks things.
    what the tool does (§2.3).
 3. **Detect**: with the detector, its coil sits under the finger and stays where
    the finger last was; it beeps all the while, faster and higher the nearer the
-   closest **detectable** (metal) object still in the sand, and right on top
+   closest **detectable** (metal) object still in the sand — it hears nothing
+   further than about a fifth of the beach's width (`DETECT_RANGE`) — and right on top
    goes *bip-bip-biiip* with a vibration. It says nothing of non-metal objects.
 4. **Dig**: swipe on the sand. The sand under the swipe goes down and is
    **thrown in the swipe's direction**, where it piles up — so dig one way and
@@ -149,6 +150,9 @@ Lobby → 3·2·1 → round → results, portrait, the standard flow.
   corner first, growing as the sand goes down.
 - **The others**: where each is digging, their avatar shows for a moment; an
   object in someone's hand carries their avatar.
+- **An open chest** shows what is in it (🗺️, 💍, 🪙 and the count) on the
+  chest itself, where the finger goes to take it; a chest's touch area is wider
+  than its drawing.
 - **News for everyone**, in a banner: a chest opened, the gold chest smashed,
   the map read, a find worth 15 or more bagged.
 - **Feedback** for each action: dig spray, hammer clang and shake, screwdriver
