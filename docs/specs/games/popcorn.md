@@ -46,7 +46,7 @@ Positions are fractions of the screen: `x` 0..1 across, `y` 0..1 down. A kernel
 sits at `y` 0.86–0.96. A flight starts at its kernel with `vx` ±0.55 widths/s
 and `vy` −1.35 to −1.95 heights/s, under gravity 1.6 heights/s², so it climbs
 between half and the whole of the screen and is gone in 1–2.5 s. The catch
-radius is 9 % of the width, at least 36 px. Late in the round, that is; see §2.2.
+radius is 13 % of the width, at least 48 px. Late in the round, that is; see §2.2.
 
 Pop times: each is the mean of two uniform draws over the 40 s, so they bunch
 in the middle like a real pan.
@@ -60,7 +60,7 @@ two thirds of the popping time (`RAMP_SHARE`, `EARLY`).
 
 ### 2.3 Sound
 
-Every kernel that bursts **pops** — a synthesised click of noise with a soft
+Every kernel that bursts **pops** — a synthesised, low click of noise (450–1000 Hz) over a deep
 thump, pitched a little differently each time, at most four in one frame so a
 rush stays a crackle. Played on every phone, whether or not anyone catches it.
 

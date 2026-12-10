@@ -39,7 +39,7 @@ export function pop(): void {
   src.buffer = noise;
   const band = c.createBiquadFilter();
   band.type = 'bandpass';
-  band.frequency.value = 1200 + Math.random() * 1600;
+  band.frequency.value = 450 + Math.random() * 550;
   band.Q.value = 1.4;
   const g = c.createGain();
   g.gain.setValueAtTime(0.0001, at);
@@ -51,12 +51,12 @@ export function pop(): void {
 
   const thump = c.createOscillator();
   const tg = c.createGain();
-  thump.frequency.setValueAtTime(220 + Math.random() * 80, at);
-  thump.frequency.exponentialRampToValueAtTime(90, at + 0.05);
+  thump.frequency.setValueAtTime(140 + Math.random() * 50, at);
+  thump.frequency.exponentialRampToValueAtTime(55, at + 0.07);
   tg.gain.setValueAtTime(0.0001, at);
-  tg.gain.exponentialRampToValueAtTime(0.25, at + 0.004);
-  tg.gain.exponentialRampToValueAtTime(0.0001, at + 0.07);
+  tg.gain.exponentialRampToValueAtTime(0.4, at + 0.004);
+  tg.gain.exponentialRampToValueAtTime(0.0001, at + 0.1);
   thump.connect(tg).connect(c.destination);
   thump.start(at);
-  thump.stop(at + 0.08);
+  thump.stop(at + 0.11);
 }

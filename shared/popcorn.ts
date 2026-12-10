@@ -30,8 +30,8 @@ export const GRAVITY = 1.6;
 export const RAMP_SHARE = 2 / 3;
 export const EARLY = 0.6;
 /** A popcorn is caught within this share of the width of its centre, and never less than `CATCH_MIN_PX`. */
-export const CATCH_SHARE = 0.09;
-export const CATCH_MIN_PX = 36;
+export const CATCH_SHARE = 0.13;
+export const CATCH_MIN_PX = 48;
 /** Variants: the rows of the sprite sheet. */
 export const LOOKS = 5;
 /** A flight is over once the popcorn is this far past an edge. */
