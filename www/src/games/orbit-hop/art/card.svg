@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90" width="120" height="90">
+  <!--
+    Orbit Hop — hub card illustration.
+    Style: docs/design/ui-guidelines.md §6 · mechanics: docs/design/illustrations.md
+
+    Planets climbing a starry sky, each with its dashed orbit; the ball has
+    just let go of the lowest and flies a dotted straight line to the next.
+    Literal hexes: this loads through an img.
+  -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#140b33"/>
+      <stop offset="1" stop-color="#2a1d5e"/>
+    </linearGradient>
+    <radialGradient id="p1" cx="0.35" cy="0.35" r="0.7"><stop offset="0" stop-color="#ffb3e6"/><stop offset="1" stop-color="#b8327f"/></radialGradient>
+    <radialGradient id="p2" cx="0.35" cy="0.35" r="0.7"><stop offset="0" stop-color="#9ef0ff"/><stop offset="1" stop-color="#1d7fa8"/></radialGradient>
+    <radialGradient id="p3" cx="0.35" cy="0.35" r="0.7"><stop offset="0" stop-color="#d9c2ff"/><stop offset="1" stop-color="#7C5CFF"/></radialGradient>
+    <radialGradient id="p4" cx="0.35" cy="0.35" r="0.7"><stop offset="0" stop-color="#ffe7a3"/><stop offset="1" stop-color="#c98a12"/></radialGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter>
+  </defs>
+  <rect width="120" height="90" fill="url(#sky)"/>
+  <g fill="#fff">
+    <circle cx="10" cy="12" r="0.6" opacity="0.8"/><circle cx="31" cy="40" r="0.5" opacity="0.6"/><circle cx="56" cy="8" r="0.7"/>
+    <circle cx="96" cy="16" r="0.5" opacity="0.7"/><circle cx="110" cy="52" r="0.6" opacity="0.6"/><circle cx="16" cy="66" r="0.5" opacity="0.5"/>
+    <circle cx="74" cy="44" r="0.4" opacity="0.6"/><circle cx="104" cy="82" r="0.5" opacity="0.5"/><circle cx="44" cy="84" r="0.4" opacity="0.5"/>
+  </g>
+  <g fill="none" stroke-dasharray="2 2.5" stroke-width="0.7">
+    <circle cx="40" cy="74" r="13" stroke="#ffb3e6" opacity="0.5"/>
+    <circle cx="78" cy="48" r="11" stroke="#9ef0ff" opacity="0.9"/>
+    <circle cx="42" cy="22" r="9" stroke="#d9c2ff" opacity="0.5"/>
+    <circle cx="92" cy="4" r="8" stroke="#ffe7a3" opacity="0.4"/>
+  </g>
+  <circle cx="40" cy="74" r="7" fill="url(#p1)"/>
+  <circle cx="78" cy="48" r="6" fill="url(#p2)"/>
+  <circle cx="42" cy="22" r="5" fill="url(#p3)"/>
+  <circle cx="92" cy="4" r="4.5" fill="url(#p4)"/>
+  <line x1="52" y1="69" x2="69" y2="55" stroke="#fff" stroke-width="1" stroke-dasharray="1.2 2.2" stroke-linecap="round" opacity="0.85"/>
+  <circle cx="70" cy="54.5" r="3.2" fill="#7C5CFF" filter="url(#glow)"/>
+  <circle cx="70" cy="54.5" r="2" fill="#fff"/>
+  <circle cx="64" cy="59.5" r="1.2" fill="#fff" opacity="0.5"/>
+  <circle cx="58.5" cy="64" r="0.9" fill="#fff" opacity="0.3"/>
+</svg>

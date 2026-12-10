@@ -1,0 +1,71 @@
+/* Orbit Hop. Spec: docs/specs/games/orbit-hop.md §4 */
+
+.orbit {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+  background: #0d0a24;
+  color: #fff;
+}
+
+.orbit__sky {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The height bar, on the right edge: everyone's avatar at their planet. */
+.orbit__bar {
+  position: absolute;
+  right: calc(var(--space-2) + env(safe-area-inset-right));
+  top: 4.5rem;
+  bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+  width: 1.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: 1rem;
+  background: color-mix(in srgb, #fff 10%, transparent);
+  pointer-events: none;
+}
+
+.orbit__mark {
+  position: absolute;
+  left: 50%;
+  translate: -50% 50%;
+  font-size: 1.1rem;
+  line-height: 1;
+  transition: bottom 0.4s ease-out;
+}
+
+.orbit__mark--me {
+  z-index: 1;
+  font-size: 1.4rem;
+  filter: drop-shadow(0 0 6px var(--game-accent));
+}
+
+.orbit__countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-size: 5rem;
+  font-weight: 800;
+  text-shadow: 0 4px 16px #000a;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbit__mark {
+    transition: none;
+  }
+}

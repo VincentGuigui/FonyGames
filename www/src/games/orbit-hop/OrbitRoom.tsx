@@ -1,0 +1,247 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { JSX } from 'preact';
+import type { GameCard } from '../../core/types';
+import { ORBIT_MAX_PLAYERS, ORBIT_MIN_PLAYERS, type OrbitState, type ServerMessage } from '../../../../shared/protocol';
+import { enoughToStart } from '../../../../shared/players';
+import { advance, ballAt, buildChain, heightOf, launch, startBall, type Ball, type Planet } from '../../../../shared/orbitHop';
+import { useGameRoom } from '../../core/room/useRoom';
+import { useSoloTesting } from '../../core/useSolo';
+import { RoomGate } from '../../lobby/RoomGate';
+import { GameLobby } from '../../lobby/GameLobby';
+import { StatusBar } from '../../core/ui/StatusBar';
+import { GameOverScreen } from '../../core/ui/GameOver';
+import { useT } from '../../core/i18n/strings';
+import { useGameText } from '../../core/i18n/gameText';
+import { colorFor, loadAvatarColors } from '../../core/avatarColor';
+import { draw } from './render';
+import { caught, lost, prepareSounds, whoosh } from './sfx';
+import './orbit-hop.css';
+
+/**
+ * Orbit Hop's room screen. Spec: docs/specs/games/orbit-hop.md §4
+ *
+ * The chain is built from the round's seed; this phone flies its own ball on
+ * it against the room's clock and tells the referee each new height.
+ */
+
+loadAvatarColors();
+
+/** The trail behind the ball, in points. */
+const TRAIL = 14;
+/** How long the red edge lasts after a miss. */
+const FLASH_MS = 400;
+
+export function OrbitRoom(props: { game: GameCard }): JSX.Element {
+  return <RoomGate game={props.game}>{(code, card) => <OrbitRoomInner game={card} code={code} />}</RoomGate>;
+}
+
+function OrbitRoomInner({ game: card, code }: { game: GameCard; code: string }): JSX.Element {
+  const t = useT();
+  const text = useGameText();
+  const solo = useSoloTesting();
+  const [state, setState] = useState<OrbitState | null>(null);
+  const onGame = useCallback((msg: ServerMessage) => {
+    if (msg.t === 'orbit-hop') setState(msg.d);
+  }, []);
+  const { room, joinUrl, copied, showQr, share, toggleQr } = useGameRoom(code, card, onGame);
+  useEffect(() => prepareSounds(), []);
+  const clientRef = useRef(room.client);
+  clientRef.current = room.client;
+  const myId = room.me?.id;
+  const players = room.room?.players ?? [];
+  const nameOf = (id: string): string => players.find((p) => p.id === id)?.name ?? text({ en: 'Someone', fr: 'Quelqu’un' });
+  const avatarOf = (id: string): string => players.find((p) => p.id === id)?.avatar ?? '🙂';
+
+  const start = useCallback(() => {
+    clientRef.current?.send({ t: 'start', d: { mode: 'orbit', solo } });
+  }, [solo]);
+  const canStart = room.isHost && enoughToStart(room.connected, [ORBIT_MIN_PLAYERS, ORBIT_MAX_PLAYERS], solo);
+
+  if (state && state.phase === 'done') {
+    const rows = Object.keys(state.heights)
+      .sort((a, b) => (state.heights[b] ?? 0) - (state.heights[a] ?? 0) || (state.reachedAt[a] ?? 0) - (state.reachedAt[b] ?? 0))
+      .map((id) => ({ id, avatar: avatarOf(id), name: nameOf(id), value: text({ en: `planet ${state.heights[id] ?? 0}`, fr: `planète ${state.heights[id] ?? 0}` }), out: false }));
+    return (
+      <GameOverScreen
+        room={room}
+        screen={card.screen}
+        slug={card.slug}
+        accent={card.accent}
+        title={card.title}
+        concept={card.concept}
+        rules={card.rules}
+        rows={rows}
+        me={myId}
+        winner={state.winner}
+        onAgain={start}
+        canAct={canStart}
+      />
+    );
+  }
+
+  if (state && myId !== undefined) {
+    return (
+      <Sky
+        card={card}
+        state={state}
+        me={myId}
+        avatarOf={avatarOf}
+        now={() => clientRef.current?.now() ?? Date.now()}
+        report={(height) => clientRef.current?.send({ t: 'orbit-height', d: { roundId: state.roundId, height } })}
+      />
+    );
+  }
+
+  return (
+    <GameLobby
+      card={card}
+      code={code}
+      joinUrl={joinUrl}
+      room={room}
+      copied={copied}
+      showQr={showQr}
+      onShare={share}
+      onToggleQr={toggleQr}
+      canStart={canStart}
+      startLabel={t.common.startRound}
+      onStart={start}
+    />
+  );
+}
+
+type SkyProps = {
+  card: GameCard;
+  state: OrbitState;
+  me: string;
+  avatarOf: (id: string) => string;
+  now: () => number;
+  report: (height: number) => void;
+};
+
+function Sky({ card, state, me, avatarOf, now, report }: SkyProps): JSX.Element {
+  const text = useGameText();
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const chain = useMemo(() => buildChain(state.seed), [state.seed]);
+  const ball = useRef<Ball>(startBall());
+  const trail = useRef<{ x: number; y: number }[]>([]);
+  const camY = useRef(0);
+  const missedAt = useRef(-Infinity);
+  const [height, setHeight] = useState(0);
+  const [clock, setClock] = useState(now());
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const nowRef = useRef(now);
+  nowRef.current = now;
+  const reportRef = useRef(report);
+  reportRef.current = report;
+  const reduced = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, []);
+  const colour = colorFor(avatarOf(me)) ?? card.accent;
+
+  // A fresh round, a fresh ball.
+  useEffect(() => {
+    ball.current = startBall();
+    trail.current = [];
+    camY.current = 0;
+    setHeight(0);
+  }, [state.roundId]);
+
+  const live = (ms: number): boolean => ms >= 0 && ms < stateRef.current.endsAt - stateRef.current.startsAt;
+
+  const onDown = (e: PointerEvent): void => {
+    e.preventDefault();
+    const ms = nowRef.current() - stateRef.current.startsAt;
+    if (!live(ms) || ball.current.mode !== 'orbit') return;
+    ball.current = launch(chain, ball.current, ms);
+    whoosh();
+  };
+
+  useEffect(() => {
+    let raf = 0;
+    let last = performance.now();
+    const frame = (): void => {
+      raf = requestAnimationFrame(frame);
+      const el = canvas.current;
+      const ctx = el?.getContext('2d');
+      if (!el || !ctx) return;
+      const tNow = performance.now();
+      const dt = Math.min(0.05, (tNow - last) / 1000);
+      last = tNow;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) {
+        el.width = Math.round(w * dpr);
+        el.height = Math.round(h * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const ms = Math.max(0, nowRef.current() - stateRef.current.startsAt);
+      setClock(nowRef.current());
+
+      const step = advance(chain, ball.current, ms);
+      ball.current = step.ball;
+      if (step.caught) {
+        const hgt = heightOf(step.ball);
+        setHeight(hgt);
+        reportRef.current(hgt);
+        caught(hgt);
+        if ('vibrate' in navigator) navigator.vibrate?.(15);
+      }
+      if (step.lost) {
+        missedAt.current = ms;
+        lost();
+        if ('vibrate' in navigator) navigator.vibrate?.([40, 40, 40]);
+      }
+
+      if (ball.current.mode !== 'lost') {
+        trail.current.push(ballAt(chain, ball.current, ms));
+        if (trail.current.length > TRAIL) trail.current.shift();
+      } else trail.current = [];
+
+      // The camera keeps the ball's planet low on the screen, gliding up as it climbs.
+      const home = chain[heightOf(ball.current)] as Planet;
+      const target = home.y - (h / w) * 0.22;
+      camY.current += (target - camY.current) * Math.min(1, dt * 3);
+
+      draw(ctx, w, h, {
+        chain,
+        ball: ball.current,
+        ms,
+        camY: camY.current,
+        trail: trail.current,
+        colour,
+        flash: Math.max(0, 1 - (ms - missedAt.current) / FLASH_MS),
+        reduced,
+      });
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [chain, colour, reduced]);
+
+  const countdown = Math.ceil((state.startsAt - clock) / 1000);
+  const left = Math.max(0, Math.ceil((state.endsAt - clock) / 1000));
+  // The height bar: everyone's avatar at their height.
+  const heights = { ...state.heights, [me]: Math.max(height, state.heights[me] ?? 0) };
+  const top = Math.max(5, ...Object.values(heights)) + 2;
+
+  return (
+    <div class="orbit" style={{ '--game-accent': card.accent } as JSX.CSSProperties}>
+      <StatusBar
+        status={text({ en: `⏱ ${left} s · 🪐 ${heights[me]}`, fr: `⏱ ${left} s · 🪐 ${heights[me]}` })}
+        title={card.title}
+        concept={card.concept}
+        rules={card.rules}
+        screen={card.screen}
+      />
+      <canvas ref={canvas} class="orbit__sky" onPointerDown={onDown} onContextMenu={(e) => e.preventDefault()} aria-label={text({ en: 'Tap to let go', fr: 'Touchez pour lâcher' })} />
+      <ol class="orbit__bar" aria-label={text({ en: 'Heights', fr: 'Hauteurs' })}>
+        {Object.entries(heights).map(([id, n]) => (
+          <li key={id} class={id === me ? 'orbit__mark orbit__mark--me' : 'orbit__mark'} style={{ bottom: `${(n / top) * 100}%` }}>
+            {avatarOf(id)}
+            <span class="visually-hidden">{n}</span>
+          </li>
+        ))}
+      </ol>
+      {countdown > 0 && <p class="orbit__countdown" aria-live="assertive">{countdown}</p>}
+    </div>
+  );
+}
