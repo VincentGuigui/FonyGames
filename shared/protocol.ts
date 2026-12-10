@@ -397,7 +397,7 @@ export type ClientMessage =
    *  covered, and nothing about how either was arrived at (maximum-jump.md §6). */
   | { t: 'jump-result'; d: { roundId: number; attempt: number; speed: number; distance: number } }
   /** Blink Tapper: this phone's whole round, sent once when it ends (spec §6). */
-  | { t: 'blink-final'; d: { roundId: number; hits: number; misses: number } }
+  | { t: 'blink-final'; d: { roundId: number; hits: number; misses: number; points: number } }
   /** Double Fusion: this phone's board, throttled, and once more when it ends (spec §6).
    *  `fusions` counts its merges that made `MERGE_MALUS_FROM` or more — in an
    *  aggressive race each new one unlocks a malus (spec §3.1). */
@@ -3966,6 +3966,8 @@ export const BLINK_DURATION_CHOICES = [30_000, 60_000, 100_000, 0] as const;
 export const BLINK_DEFAULT_LIGHTS = 1;
 export const BLINK_DEFAULT_DURATION = 60_000;
 export const BLINK_MISS_LIMIT = 10;
+/** A hit is worth up to this, the quicker after the light comes on the more (spec §2). */
+export const BLINK_MAX_POINTS = 10;
 
 /** 3·2·1 before the first blink. */
 export const BLINK_COUNTDOWN_MS = 3000;

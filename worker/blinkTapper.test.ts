@@ -101,17 +101,17 @@ async function reporting(): Promise<void> {
   await startBlinkTapper(h.ctx, 1, [A, B, C], { lights: 1, duration: 30_000 });
   h.advance(BLINK_COUNTDOWN_MS + 30_000);
 
-  await onBlinkFinal(h.ctx, A, 1, 25, 8);
-  check('a report is banked', JSON.stringify(h.state()!.finals[A]) === '{"hits":25,"misses":8,"score":17}');
+  await onBlinkFinal(h.ctx, A, 1, 25, 8, 170);
+  check('a report is banked', JSON.stringify(h.state()!.finals[A]) === '{"hits":25,"misses":8,"score":170}');
   check('and the round waits for the others', h.state()!.phase === 'playing');
 
   await onBlinkFinal(h.ctx, A, 1, 400, 0);
   check('the first report is the one that counts', h.state()!.finals[A]!.hits === 25);
 
-  await onBlinkFinal(h.ctx, B, 1, 1_000_000, 3);
+  await onBlinkFinal(h.ctx, B, 1, 1_000_000, 3, 1_000_000);
   const bound = maxHits(30_000);
   check(`hits past the schedule are clamped to it (${h.state()!.finals[B]!.hits} = ${bound})`, h.state()!.finals[B]!.hits === bound);
-  check('and the score follows the clamped hits', h.state()!.finals[B]!.score === bound - 3);
+  check('and the points, to ten a hit', h.state()!.finals[B]!.score === bound * 10);
 
   await onBlinkFinal(h.ctx, C, 2, 5, 5);
   check('a stale round is ignored', h.state()!.finals[C] === null);
@@ -121,7 +121,7 @@ async function reporting(): Promise<void> {
   await onBlinkFinal(h.ctx, C, 1, Number.NaN, -4);
   check('nonsense is zero, not a crash', JSON.stringify(h.state()!.finals[C]) === '{"hits":0,"misses":0,"score":0}');
   check('the last report ends the round', h.state()!.phase === 'done');
-  check('highest net score wins', h.state()!.winner === B);
+  check('highest score wins', h.state()!.winner === B);
 
   const early = harness();
   await startBlinkTapper(early.ctx, 1, [A, B], { lights: 1, duration: 60_000 });
@@ -155,15 +155,15 @@ async function ending(): Promise<void> {
   const left = harness();
   await startBlinkTapper(left.ctx, 1, [A, B], { lights: 2, duration: 60_000 });
   left.advance(BLINK_COUNTDOWN_MS + 60_000);
-  await onBlinkFinal(left.ctx, A, 1, 3, 9);
+  await onBlinkFinal(left.ctx, A, 1, 3, 9, 6);
   await onPlayerGone(left.ctx, B);
   check('a player leaving stops holding the room open', left.state()!.phase === 'done');
-  check('and the one who reported wins, even below zero', left.state()!.winner === A && left.state()!.finals[A]!.score === -6);
+  check('and the one who reported wins', left.state()!.winner === A && left.state()!.finals[A]!.score === 6);
 
   const kept = harness();
   await startBlinkTapper(kept.ctx, 1, [A, B, C], { lights: 1, duration: 30_000 });
   kept.advance(BLINK_COUNTDOWN_MS + 30_000);
-  await onBlinkFinal(kept.ctx, A, 1, 20, 0);
+  await onBlinkFinal(kept.ctx, A, 1, 20, 0, 20);
   await onPlayerGone(kept.ctx, A);
   await onBlinkFinal(kept.ctx, B, 1, 5, 0);
   check('a reported score survives its player leaving', kept.state()!.phase === 'playing' && kept.state()!.finals[A]!.score === 20);

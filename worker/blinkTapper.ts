@@ -1,6 +1,7 @@
 import {
   BLINK_COUNTDOWN_MS,
   BLINK_MAX_PLAYERS,
+  BLINK_MAX_POINTS,
   BLINK_MIN_PLAYERS,
   BLINK_MISS_LIMIT,
   BLINK_REPORT_GRACE_MS,
@@ -98,6 +99,7 @@ export async function onBlinkFinal(
   roundId: number,
   hits: number,
   misses: number,
+  points: unknown = 0,
 ): Promise<void> {
   const s = await ctx.load();
   if (!s || s.roundId !== roundId || s.phase !== 'playing') return;
@@ -107,7 +109,9 @@ export async function onBlinkFinal(
   const h = Math.min(whole(hits), maxHits(elapsed));
   let m = whole(misses);
   if (s.options.duration === 0) m = Math.min(m, BLINK_MISS_LIMIT);
-  s.finals[playerId] = { hits: h, misses: m, score: h - m };
+  // Never more than every hit at its best.
+  const score = Math.min(whole(typeof points === 'number' ? points : 0), h * BLINK_MAX_POINTS);
+  s.finals[playerId] = { hits: h, misses: m, score };
 
   if (everyoneIn(s)) {
     await finish(ctx, s);
@@ -148,7 +152,7 @@ export async function onPlayerGone(ctx: Ctx, playerId: PlayerId): Promise<void> 
   broadcast(ctx, s);
 }
 
-/** Highest net score among those who reported. A tie at the top is unranked,
+/** Highest score among those who reported. A tie at the top is unranked,
  *  and a room where nobody reported has no winner. */
 async function finish(ctx: Ctx, s: BlinkTapper): Promise<void> {
   let winner: PlayerId | null = null;

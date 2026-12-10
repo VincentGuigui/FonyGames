@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Slug** | `blink-tapper` |
-| **Catchy sentence** | Catch the blink. Miss it and lose the point |
+| **Catchy sentence** | Catch the blink. The quicker, the more points |
 | **Illustration** | `www/src/games/blink-tapper/art/card.svg` — a bulb mid-flash with a finger closing in on it, a second bulb dim beside it waiting its turn |
 | **Players** | 1–8 |
 | **Round length** | 30 s / 60 s / 100 s, or unlimited (ends at 10 misses) |
@@ -13,8 +13,8 @@
 
 ## 1. Pitch
 
-One light, blinking. Tap it while it's lit and you score; let it go dark
-without tapping it and you pay for it. It starts lazy enough to look easy — a
+One light, blinking. Tap it while it's lit and you score — the quicker after
+it lights, the more; let it go dark and it scores nothing. It starts lazy enough to look easy — a
 blink every two seconds — and by the three-minute mark it is flickering faster
 than any thumb can follow. Whoever is still ahead on points when it's over
 wins.
@@ -38,10 +38,16 @@ wins.
 7. The round ends at the chosen duration, or — in `unlimited` — the moment a
    player reaches 10 misses (§7).
 
-**Win condition:** highest net score (hits minus misses) when the round ends.
-A tie at the top is unranked.
-**Scoring:** +1 for a tap on the lit light, −1 for a blink that goes dark
-untapped and −1 for a tap on a dark or wrong light. Nothing else scores.
+**Win condition:** highest score when the round ends. A tie at the top is
+unranked.
+**Scoring:** a tap on the lit light scores **up to 10** by how quick it is:
+10 if it lands in the first tenth of the lit window, down to 1 in the last
+tenth (`hitPoints`, `BLINK_MAX_POINTS`). A blink that goes dark untapped, or a
+tap on a dark or wrong light, scores **0** — and still counts as a miss for
+accuracy and for `unlimited`'s 10-miss end. A stray tap also **spoils** the
+blink in play, or the next one if the light is dark: hitting it still counts as
+a hit but scores 0 — otherwise tapping non-stop would catch every blink the
+instant it lights.
 
 ### 2.1 Cadence — the one thing that isn't a constant fight over tuning
 
@@ -139,7 +145,7 @@ goes.
 | --- | --- | --- | --- |
 | `start` | client → server | `{ mode: 'blink', solo, blink: { lights, duration } }` | Host starts; carries the lobby's own option choices |
 | `blink-tapper` | server → all | `{ roundId, phase, startsAt, endsAt, options, finals: {id: {hits, misses, score} \| null}, solo, winner }` | Sent at start — `startsAt` is the shared clock every phone schedules its blinks against — and again as each final arrives |
-| `blink-final` | phone → room | `{ roundId, hits, misses }` | Sent once, when this phone's own round ends; the referee computes the score |
+| `blink-final` | phone → room | `{ roundId, hits, misses, points }` | Sent once, when this phone's own round ends; the referee clamps the points |
 
 The referee owns nothing about the blinking itself — only `startsAt`, the
 options every phone must schedule against, and the ladder of finals as they
@@ -197,7 +203,8 @@ blinksByElapsed(t) = BLINK_START_RATE·t + (BLINK_MAX_RATE - BLINK_START_RATE)·
 
 - `hits ≤ ⌊blinksByElapsed(t)⌋ + 1` — no more hits than blinks had started
   (`maxHits`), with `t` capped at the round's own length,
-- the score is the referee's own `hits − misses`, never sent by the phone,
+- the score the phone reports is clamped to `hits × 10`: never more than every
+  hit at its best,
 - in `unlimited`, `misses ≤ 10` — the limit that ended it.
 
 Misses have no upper bound: a tap on a dark light is a miss and taps are

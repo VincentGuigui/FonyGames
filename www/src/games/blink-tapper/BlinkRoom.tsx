@@ -106,7 +106,7 @@ function BlinkRoomInner({ game: card, code }: { game: GameCard; code: string }):
   const report = useCallback((b: Blinker) => {
     if (sentRef.current || roundId === undefined) return;
     sentRef.current = true;
-    clientRef.current?.send({ t: 'blink-final', d: { roundId, hits: b.hits, misses: b.misses } });
+    clientRef.current?.send({ t: 'blink-final', d: { roundId, hits: b.hits, misses: b.misses, points: b.points } });
   }, [roundId]);
 
   // A fresh round: a fresh blinker. A phone that rejoins mid-round picks the

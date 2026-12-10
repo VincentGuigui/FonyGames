@@ -9,6 +9,7 @@ import {
   blinkAccuracy,
   blinkRate,
   blinkScore,
+  hitPoints,
   blinksAt,
   litLight,
   maxHits,
@@ -86,10 +87,14 @@ function lighting(): void {
 }
 
 function scoring(): void {
-  console.log('\na tap while lit is a point; anything else costs one (§2)');
+  console.log('\na tap while lit scores by how quick it is; anything else scores nothing (§2)');
+  check('a hit the instant the light comes on is worth 10, at the very end 1', hitPoints(0) === 10 && hitPoints(0.05) === 10 && hitPoints(0.95) === 1 && hitPoints(0.999) === 1);
+  let quicker = true;
+  for (let f = 0; f < 1; f += 0.01) if (hitPoints(f + 0.01) > hitPoints(f)) quicker = false;
+  check('the quicker, never the fewer', quicker);
   let b = newBlinker({ lights: 1, duration: 60_000 });
   b = tapLight(b, litMoment(0), 0);
-  check('a tap on the lit light scores', b.hits === 1 && b.misses === 0, b);
+  check('a tap on the lit light scores between 1 and 10', b.hits === 1 && b.misses === 0 && b.points >= 1 && b.points <= 10, b);
   check('and the light goes dark until the next blink', litLight(b, litMoment(0) + 1) === null);
   b = tapLight(b, litMoment(0) + 2, 0);
   check('so tapping it again straight away is a miss', b.hits === 1 && b.misses === 1, b);
@@ -114,9 +119,13 @@ function scoring(): void {
   check('blinks skipped between frames all count — five gone, five missed', idle.misses === 5, idle);
 
   const mashed = mash(newBlinker({ lights: 1, duration: 60_000 }), 20_000, 30);
-  check(`mashing every frame loses (${blinkScore(mashed)})`, blinkScore(mashed) < 0, mashed);
+  check(`mashing scores no more than the first blink: each stray tap spoils the next (${blinkScore(mashed)})`, blinkScore(mashed) <= 10, mashed);
+  const spoilt = tapLight(tapLight(newBlinker({ lights: 1, duration: 60_000 }), darkMoment(0), 0), litMoment(1), 0);
+  check('a hit on a spoiled blink still counts, for nothing', spoilt.hits === 1 && spoilt.points === 0, spoilt);
+  const clean = tapLight(advance(newBlinker({ lights: 1, duration: 60_000 }), darkMoment(0)), litMoment(1), 0);
+  check('an untapped blink spoils nothing', clean.points > 0, clean);
 
-  check('score is hits minus misses', blinkScore({ hits: 7, misses: 3 }) === 4);
+  check('the score is the points', blinkScore({ points: 42 }) === 42);
   check('accuracy is hits over everything scored', blinkAccuracy({ hits: 7, misses: 3 }) === 70);
   check('rounded to a whole percent', blinkAccuracy({ hits: 2, misses: 1 }) === 67);
   check('a perfect round is 100%', blinkAccuracy({ hits: 237, misses: 0 }) === 100);

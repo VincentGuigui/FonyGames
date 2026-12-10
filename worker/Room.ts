@@ -730,7 +730,7 @@ export class Room extends DurableObject<Env> {
       }
       case 'blink-final': {
         const id = this.#idOf(ws);
-        if (id) await onBlinkFinal(this.#blinkCtx(), id, msg.d.roundId, msg.d.hits, msg.d.misses);
+        if (id) await onBlinkFinal(this.#blinkCtx(), id, msg.d.roundId, msg.d.hits, msg.d.misses, msg.d.points);
         return;
       }
       case 'scream-alive': {

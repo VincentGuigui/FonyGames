@@ -3,6 +3,7 @@ import {
   BLINK_DEFAULT_LIGHTS,
   BLINK_DURATION_CHOICES,
   BLINK_LIGHT_CHOICES,
+  BLINK_MAX_POINTS,
   BLINK_MAX_RATE,
   BLINK_MISS_LIMIT,
   BLINK_ON_FRACTION,
@@ -69,19 +70,32 @@ export type Blinker = {
   duration: number;
   hits: number;
   misses: number;
+  /** The points so far: each hit's, by how quick it was. */
+  points: number;
   /** Every blink below this index has been scored, one way or the other. */
   settled: number;
   /** The blink that was tapped in time, which is dark for the rest of it. */
   tapped: number;
+  /** A blink a stray tap has spoiled: hitting it still counts, but scores nothing. */
+  spoiled: number;
   done: boolean;
 };
 
 export function newBlinker(options: BlinkOptions): Blinker {
-  return { lights: options.lights, duration: options.duration, hits: 0, misses: 0, settled: 0, tapped: -1, done: false };
+  return { lights: options.lights, duration: options.duration, hits: 0, misses: 0, points: 0, settled: 0, tapped: -1, spoiled: -1, done: false };
 }
 
-export function blinkScore(b: Pick<Blinker, 'hits' | 'misses'>): number {
-  return b.hits - b.misses;
+export function blinkScore(b: Pick<Blinker, 'points'>): number {
+  return b.points;
+}
+
+/**
+ * What a hit is worth, by how far through the lit window it lands (`f`, 0 as
+ * the light comes on, 1 as it goes dark): the full ten at once, down to one at
+ * the very end. A miss is worth nothing.
+ */
+export function hitPoints(f: number): number {
+  return Math.max(1, Math.min(BLINK_MAX_POINTS, Math.ceil(BLINK_MAX_POINTS * (1 - Math.max(0, f)))));
 }
 
 /** Share of taps and blinks that were hits, as a whole percent; null when
@@ -124,7 +138,7 @@ export function litLight(b: Blinker, t: number): number | null {
 }
 
 /**
- * A tap on light `light` at `t`: the lit one is a point and goes dark until the
+ * A tap on light `light` at `t`: the lit one scores (`hitPoints`) and goes dark until the
  * next blink; anything else — a dark light, the wrong light — is a miss, which
  * is what stops a thumb mashing every light scoring every blink.
  */
@@ -133,9 +147,16 @@ export function tapLight(b: Blinker, t: number, light: number): Blinker {
   if (now.done || t < 0) return now;
   const lit = litLight(now, t);
   if (lit !== null && lit === light) {
-    return finishIfOver({ ...now, hits: now.hits + 1, tapped: Math.floor(blinksAt(t)) }, t);
+    const n = blinksAt(t);
+    const k = Math.floor(n);
+    const pts = k === now.spoiled ? 0 : hitPoints((n - k) / BLINK_ON_FRACTION);
+    return finishIfOver({ ...now, hits: now.hits + 1, points: now.points + pts, tapped: k }, t);
   }
-  return finishIfOver({ ...now, misses: now.misses + 1 }, t);
+  // A stray tap spoils the blink in play, or the next one if it is dark: mashing scores nothing.
+  const n = blinksAt(t);
+  const k = Math.floor(n);
+  const spoiled = litLight(now, t) === null ? k + 1 : k;
+  return finishIfOver({ ...now, misses: now.misses + 1, spoiled }, t);
 }
 
 function finishIfOver(b: Blinker, t: number): Blinker {
