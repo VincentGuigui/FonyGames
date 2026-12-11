@@ -69,7 +69,7 @@ it); a tie goes to whoever got there first.
 
 Lobby → 3·2·1 → round → results, portrait. The round is one canvas: a starry
 sky scrolling up with me, the planets as glowing discs (no orbit ring),
-my avatar as the satellite, glowing in its colour, with a short trail. A **height bar** on
+my avatar as the satellite, glowing in its colour, with a trail in its colour that fades out over about 100 px. A **height bar** on
 the right shows every player's avatar at their height. The status bar shows the
 time and my height. A miss flashes the screen edge red.
 

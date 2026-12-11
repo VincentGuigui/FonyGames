@@ -26,8 +26,8 @@ import './orbit-hop.css';
 
 loadAvatarColors();
 
-/** The trail behind the ball, in points. */
-const TRAIL = 14;
+/** Points kept for the trail; the drawing trims it to its length on screen. */
+const TRAIL = 120;
 /** How long the red edge lasts after a miss. */
 const FLASH_MS = 400;
 

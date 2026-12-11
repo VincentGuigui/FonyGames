@@ -8,6 +8,9 @@ import { ballAt, centreAt, planetOf, rng, type Ball, type Planet } from '../../.
  * the player's avatar as the satellite, with its trail.
  */
 
+/** How far behind the avatar its trail reaches, in CSS pixels. */
+const TRAIL_PX = 100;
+
 export type Scene = {
   chain: readonly Planet[];
   ball: Ball;
@@ -69,15 +72,28 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
     ctx.shadowBlur = 0;
   }
 
-  // The trail, then the ball.
-  if (!s.reduced) {
-    s.trail.forEach((t, k) => {
-      ctx.globalAlpha = (k / s.trail.length) * 0.5;
-      ctx.fillStyle = s.colour;
+  // The trail, then the ball: a streak in the player's colour, fading and
+  // thinning over its last TRAIL_PX on screen.
+  if (!s.reduced && s.trail.length > 1) {
+    ctx.lineCap = 'butt';
+    ctx.strokeStyle = s.colour;
+    let run = 0;
+    for (let k = s.trail.length - 1; k > 0 && run < TRAIL_PX; k--) {
+      const a = s.trail[k] as { x: number; y: number };
+      const b = s.trail[k - 1] as { x: number; y: number };
+      const ax = toX(a.x);
+      const ay = toY(a.y);
+      const bx = toX(b.x);
+      const by = toY(b.y);
+      const fade = 1 - run / TRAIL_PX;
+      run += Math.hypot(bx - ax, by - ay);
+      ctx.globalAlpha = 0.7 * fade;
+      ctx.lineWidth = 0.035 * w * fade;
       ctx.beginPath();
-      ctx.arc(toX(t.x), toY(t.y), 0.012 * w * (k / s.trail.length), 0, Math.PI * 2);
-      ctx.fill();
-    });
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+    }
     ctx.globalAlpha = 1;
   }
   if (s.ball.mode !== 'lost') {
