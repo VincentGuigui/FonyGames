@@ -3,7 +3,7 @@ import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
 import { ORBIT_MAX_PLAYERS, ORBIT_MIN_PLAYERS, type OrbitState, type ServerMessage } from '../../../../shared/protocol';
 import { enoughToStart } from '../../../../shared/players';
-import { advance, ballAt, buildChain, heightOf, launch, startBall, type Ball, type Planet } from '../../../../shared/orbitHop';
+import { advance, ballAt, buildChain, launch, planetOf, startBall, type Ball, type Planet } from '../../../../shared/orbitHop';
 import { useGameRoom } from '../../core/room/useRoom';
 import { useSoloTesting } from '../../core/useSolo';
 import { RoomGate } from '../../lobby/RoomGate';
@@ -126,6 +126,7 @@ function Sky({ card, state, me, avatarOf, now, report }: SkyProps): JSX.Element 
   const trail = useRef<{ x: number; y: number }[]>([]);
   const camY = useRef(0);
   const missedAt = useRef(-Infinity);
+  const best = useRef(0);
   const [height, setHeight] = useState(0);
   const [clock, setClock] = useState(now());
   const stateRef = useRef(state);
@@ -135,13 +136,15 @@ function Sky({ card, state, me, avatarOf, now, report }: SkyProps): JSX.Element 
   const reportRef = useRef(report);
   reportRef.current = report;
   const reduced = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, []);
-  const colour = colorFor(avatarOf(me)) ?? card.accent;
+  const avatar = avatarOf(me);
+  const colour = colorFor(avatar) ?? card.accent;
 
   // A fresh round, a fresh ball.
   useEffect(() => {
     ball.current = startBall();
     trail.current = [];
     camY.current = 0;
+    best.current = 0;
     setHeight(0);
   }, [state.roundId]);
 
@@ -180,9 +183,12 @@ function Sky({ card, state, me, avatarOf, now, report }: SkyProps): JSX.Element 
       const step = advance(chain, ball.current, ms);
       ball.current = step.ball;
       if (step.caught) {
-        const hgt = heightOf(step.ball);
-        setHeight(hgt);
-        reportRef.current(hgt);
+        const hgt = planetOf(step.ball);
+        if (hgt > best.current) {
+          best.current = hgt;
+          setHeight(hgt);
+          reportRef.current(hgt);
+        }
         caught(hgt);
         if ('vibrate' in navigator) navigator.vibrate?.(15);
       }
@@ -198,7 +204,7 @@ function Sky({ card, state, me, avatarOf, now, report }: SkyProps): JSX.Element 
       } else trail.current = [];
 
       // The camera keeps the ball's planet low on the screen, gliding up as it climbs.
-      const home = chain[heightOf(ball.current)] as Planet;
+      const home = chain[planetOf(ball.current)] as Planet;
       const target = home.y - (h / w) * 0.22;
       camY.current += (target - camY.current) * Math.min(1, dt * 3);
 
@@ -209,13 +215,14 @@ function Sky({ card, state, me, avatarOf, now, report }: SkyProps): JSX.Element 
         camY: camY.current,
         trail: trail.current,
         colour,
+        avatar,
         flash: Math.max(0, 1 - (ms - missedAt.current) / FLASH_MS),
         reduced,
       });
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [chain, colour, reduced]);
+  }, [chain, colour, avatar, reduced]);
 
   const countdown = Math.ceil((state.startsAt - clock) / 1000);
   const left = Math.max(0, Math.ceil((state.endsAt - clock) / 1000));

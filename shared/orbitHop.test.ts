@@ -1,4 +1,4 @@
-import { BALL_SPEED, CHAIN_LENGTH, FLIGHT_MS, LOST_MS, advance, ballAt, buildChain, centreAt, flyOut, heightOf, launch, startBall, type Ball } from './orbitHop';
+import { BALL_SPEED, CHAIN_LENGTH, FLIGHT_MS, LOST_MS, advance, ballAt, buildChain, centreAt, flyOut, launch, planetOf, startBall, type Ball, type Planet } from './orbitHop';
 
 /** Orbit Hop's chain and ball. Module: shared/orbitHop.ts · spec §2 */
 
@@ -28,41 +28,57 @@ const at = ballAt(chain, b0, 500);
 check('it circles its planet at its orbit', Math.abs(Math.hypot(at.x - p0.x, at.y - p0.y) - p0.orbit) < 1e-9);
 const fly = launch(chain, b0, 500);
 check('a tap lets go along the tangent at the ball speed', fly.mode === 'fly' && Math.abs(Math.hypot(fly.vx, fly.vy) - BALL_SPEED) < 1e-9 && Math.abs((fly.vx * (at.x - p0.x) + fly.vy * (at.y - p0.y))) < 1e-9);
-check('and goes straight on', fly.mode === 'fly' && Math.abs(ballAt(chain, fly, 700).x - (fly.x + fly.vx * 0.2)) < 1e-9);
+const later = advance(chain, fly, 700).ball;
+check('gravity bends the flight', later.mode === 'fly' && fly.mode === 'fly' && Math.abs(later.x - (fly.x + fly.vx * 0.2)) + Math.abs(later.y - (fly.y + fly.vy * 0.2)) > 1e-3);
+
+console.log('\ngravity (§2)');
+const lone: Planet[] = [{ x: 0.5, y: 0, r: 0.05, orbit: 0.1, omega: 3, drift: null, hue: 0 }, { x: 0.5, y: 0.6, r: 0.05, orbit: 0.1, omega: 3, drift: null, hue: 0 }];
+const drop: Ball = { mode: 'fly', from: 0, x: 0.5, y: 0.35, vx: 0, vy: 0, at: 0, left: -1000 };
+const dropped = advance(lone, drop, 300).ball;
+check('a ball at rest falls towards the nearer planet', dropped.mode === 'fly' && dropped.y > 0.35);
+const passing: Ball = { mode: 'fly', from: 0, x: 0.2, y: 0.3, vx: 1.6, vy: 0, at: 0, left: -1000 };
+const passed = advance(lone, passing, 150).ball;
+check('a flight between two planets is pulled by both', passed.mode === 'fly' && Math.abs(passed.vy) < 1e-6 && passed.vx > 1.6);
+const skip = lone.concat([{ x: 0.5, y: 1.2, r: 0.05, orbit: 0.1, omega: 3, drift: null, hue: 0 }]);
+const past: Ball = { mode: 'fly', from: 0, x: 0.5, y: 0.75, vx: 0, vy: 1.6, at: 0, left: -1000 };
+const skipped = flyOut(skip.map((p, i) => (i === 1 ? { ...p, x: 0.8 } : p)), past, 0);
+check('any planet catches, not only the next', skipped.caught && planetOf(skipped.ball) === 2);
+const home = flyOut(lone, { mode: 'fly', from: 0, x: 0.5, y: 0.25, vx: 0, vy: -0.2, at: 0, left: -1000 }, 0);
+check('a ball that falls back is caught by the planet it left', home.caught && planetOf(home.ball) === 0);
 
 /** The first launch, scanning from `from`, that catches the next planet. */
 function firstCatch(ball: Ball, from: number): number | null {
   for (let t = from; t < from + 4000; t += 10) {
     const s = flyOut(chain, launch(chain, ball, t), t);
-    if (s.caught) return t;
+    if (s.caught && planetOf(s.ball) > planetOf(ball)) return t;
   }
   return null;
 }
 const t1 = firstCatch(b0, 0);
-check('a well-timed tap catches the next planet', t1 !== null);
+check('a well-timed tap climbs', t1 !== null);
 const caught = flyOut(chain, launch(chain, b0, t1 ?? 0), t1 ?? 0);
-check('caught: one planet higher, circling it', caught.caught && caught.ball.mode === 'orbit' && heightOf(caught.ball) === 1);
+check('caught: higher up, circling it', caught.caught && caught.ball.mode === 'orbit' && planetOf(caught.ball) >= 1);
 
 let missAt = 0;
 for (let t = 0; t < 4000; t += 10) if (flyOut(chain, launch(chain, b0, t), t).lost) { missAt = t; break; }
 const missed = flyOut(chain, launch(chain, b0, missAt), missAt);
-check('a badly timed tap is lost', missed.lost && missed.ball.mode === 'lost' && heightOf(missed.ball) === 0);
+check('a badly timed tap is lost', missed.lost && missed.ball.mode === 'lost' && planetOf(missed.ball) === 0);
 const back = advance(chain, missed.ball, (missed.ball.mode === 'lost' ? missed.ball.until : 0) + 1);
-check(`and ${LOST_MS / 1000} s later it is back on its planet`, back.ball.mode === 'orbit' && heightOf(back.ball) === 0);
-check(`a flight lasts ${FLIGHT_MS / 1000} s at most`, missed.ball.mode === 'lost' && missed.ball.until - missed.ball.at <= FLIGHT_MS + LOST_MS + 40);
+check(`and ${LOST_MS / 1000} s later it is back on its planet`, back.ball.mode === 'orbit' && planetOf(back.ball) === 0);
+check(`a flight lasts ${FLIGHT_MS / 1000} s at most`, missed.ball.mode === 'lost' && missed.ball.until - missAt <= FLIGHT_MS + LOST_MS + 40);
 
 console.log('\nthe chain can be climbed (§2.1)');
 let stuck = -1;
 for (let n = 0; n < 80 && stuck < 0; n++) {
-  const ball: Ball = { mode: 'orbit', planet: n, theta: 0, at: n * 3000 };
+  const ball: Ball = { mode: 'orbit', planet: n, theta: 0, dir: 1, at: n * 3000 };
   let ok = false;
   for (let t = n * 3000; t < n * 3000 + 5000 && !ok; t += 10) {
     const s = flyOut(chain, launch(chain, ball, t), t);
-    ok = s.caught && heightOf(s.ball) === n + 1;
+    ok = s.caught && planetOf(s.ball) > n;
   }
   if (!ok) stuck = n;
 }
-check('from each of the first 80 planets, some tap reaches the next', stuck < 0, { stuck, planet: chain[stuck], next: chain[stuck + 1] });
+check('from each of the first 80 planets, some tap climbs', stuck < 0, { stuck, planet: chain[stuck], next: chain[stuck + 1] });
 check('a drifting planet moves', (() => { const p = chain.find((q) => q.drift)!; return centreAt(p, 0).x !== centreAt(p, 700).x; })());
 
 if (failures > 0) throw new Error(`${failures} of ${checks} check(s) failed`);

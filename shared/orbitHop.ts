@@ -24,7 +24,15 @@ export const CHAIN_LENGTH = 300;
 /** How fast the ball flies, units a second. */
 export const BALL_SPEED = 1.6;
 /** A flight that has caught nothing by then is lost. */
-export const FLIGHT_MS = 1600;
+export const FLIGHT_MS = 2400;
+/** G·M per unit of orbit radius: a wider planet pulls harder. */
+export const GRAVITY = 0.8;
+/** Planets within this height of the ball pull it: about the screen. */
+const VIEW = 1.2;
+/** The flight's integration step. */
+const STEP_MS = 4;
+/** The planet just left cannot catch the ball back straight away. */
+const HOME_MS = 300;
 /** A lost ball is back on its planet after this. */
 export const LOST_MS = 1000;
 /** The quickest honest hop: the referee's bound on a claimed height. */
@@ -66,7 +74,7 @@ export function buildChain(seed: number, length = CHAIN_LENGTH): Planet[] {
       y,
       r: orbit * 0.55,
       orbit,
-      omega: (2.2 + 2.6 * d) * (r() < 0.5 ? -1 : 1),
+      omega: (2.8 + 3.2 * d) * (r() < 0.5 ? -1 : 1),
       drift: drifts ? { amp: Math.min(0.14, x - 0.12, 0.88 - x), periodMs: 2600 + r() * 1800, phase: r() * Math.PI * 2 } : null,
       hue: Math.floor(r() * 360),
     });
@@ -81,70 +89,103 @@ export function centreAt(p: Planet, ms: number): { x: number; y: number } {
 }
 
 export type Ball =
-  /** Round planet `planet`, at angle `theta` at time `at`. */
-  | { mode: 'orbit'; planet: number; theta: number; at: number }
-  /** Flying straight from (`x`, `y`) at `at`, having left `from`. */
-  | { mode: 'fly'; from: number; x: number; y: number; vx: number; vy: number; at: number }
+  /** Round planet `planet`, at angle `theta` at time `at`, turning `dir` (±1). */
+  | { mode: 'orbit'; planet: number; theta: number; dir: number; at: number }
+  /** Flying, at (`x`, `y`) with velocity (`vx`, `vy`) at `at`; left `from` at `left`. */
+  | { mode: 'fly'; from: number; x: number; y: number; vx: number; vy: number; at: number; left: number }
   /** Lost in space: back round `planet` at `until`. */
-  | { mode: 'lost'; planet: number; x: number; y: number; vx: number; vy: number; at: number; until: number };
+  | { mode: 'lost'; planet: number; until: number };
 
-export const startBall = (): Ball => ({ mode: 'orbit', planet: 0, theta: -Math.PI / 2, at: 0 });
+export const startBall = (): Ball => ({ mode: 'orbit', planet: 0, theta: -Math.PI / 2, dir: 1, at: 0 });
 
-/** The ball's height: the planet it last reached. */
-export const heightOf = (b: Ball): number => (b.mode === 'fly' ? b.from : b.planet);
+/** The planet the ball circles, or last left. */
+export const planetOf = (b: Ball): number => (b.mode === 'fly' ? b.from : b.planet);
 
-/** Where the ball is at `ms`. */
+/** Where the ball is at `ms` (a flight: where it was at its last step). */
 export function ballAt(chain: readonly Planet[], b: Ball, ms: number): { x: number; y: number } {
   if (b.mode === 'orbit') {
     const p = chain[b.planet] as Planet;
     const c = centreAt(p, ms);
-    const a = b.theta + (p.omega * (ms - b.at)) / 1000;
+    const a = b.theta + (b.dir * Math.abs(p.omega) * (ms - b.at)) / 1000;
     return { x: c.x + p.orbit * Math.cos(a), y: c.y + p.orbit * Math.sin(a) };
   }
-  const t = (ms - b.at) / 1000;
-  return { x: b.x + b.vx * t, y: b.y + b.vy * t };
+  if (b.mode === 'fly') return { x: b.x, y: b.y };
+  const p = chain[b.planet] as Planet;
+  return { x: p.x, y: p.y };
 }
 
-/** Let go at `ms`: straight on along the orbit's tangent. */
+/** Let go at `ms`: off along the orbit's tangent. */
 export function launch(chain: readonly Planet[], b: Ball, ms: number): Ball {
   if (b.mode !== 'orbit') return b;
   const p = chain[b.planet] as Planet;
-  const a = b.theta + (p.omega * (ms - b.at)) / 1000;
+  const a = b.theta + (b.dir * Math.abs(p.omega) * (ms - b.at)) / 1000;
   const pos = ballAt(chain, b, ms);
-  const s = Math.sign(p.omega);
-  return { mode: 'fly', from: b.planet, x: pos.x, y: pos.y, vx: -Math.sin(a) * s * BALL_SPEED, vy: Math.cos(a) * s * BALL_SPEED, at: ms };
+  return { mode: 'fly', from: b.planet, x: pos.x, y: pos.y, vx: -Math.sin(a) * b.dir * BALL_SPEED, vy: Math.cos(a) * b.dir * BALL_SPEED, at: ms, left: ms };
+}
+
+/** A planet's pull, as G·M: heavier for a wider orbit. */
+export const pullOf = (p: Planet): number => GRAVITY * p.orbit;
+
+/** The planets that pull: every one on the screen around the ball. */
+function inView(chain: readonly Planet[], y: number): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < chain.length; i++) {
+    const p = chain[i] as Planet;
+    if (p.y < y - VIEW) continue;
+    if (p.y > y + VIEW) break;
+    out.push(i);
+  }
+  return out;
 }
 
 export type Step = { ball: Ball; caught: boolean; lost: boolean };
 
-/** Move the ball on to `ms`: a flight may be caught by the next planet, or lost. */
+/**
+ * Move the ball on to `ms`. A flight is integrated in fixed steps under the
+ * pull of every planet in view; the first orbit it crosses catches it — any
+ * planet, so a strong throw can skip one, and a weak one can fall back.
+ */
 export function advance(chain: readonly Planet[], b: Ball, ms: number): Step {
   if (b.mode === 'orbit') return { ball: b, caught: false, lost: false };
   if (b.mode === 'lost') {
     if (ms < b.until) return { ball: b, caught: false, lost: false };
-    return { ball: { mode: 'orbit', planet: b.planet, theta: -Math.PI / 2, at: ms }, caught: false, lost: false };
+    return { ball: { mode: 'orbit', planet: b.planet, theta: -Math.PI / 2, dir: 1, at: ms }, caught: false, lost: false };
   }
-  const next = chain[b.from + 1];
-  const pos = ballAt(chain, b, ms);
-  if (next) {
-    const c = centreAt(next, ms);
-    const dx = pos.x - c.x;
-    const dy = pos.y - c.y;
-    if (Math.hypot(dx, dy) <= next.orbit) return { ball: { mode: 'orbit', planet: b.from + 1, theta: Math.atan2(dy, dx), at: ms }, caught: true, lost: false };
+  let { x, y, vx, vy, at } = b;
+  const dt = STEP_MS / 1000;
+  const lowest = (chain[b.from] as Planet).y - VIEW;
+  while (at + STEP_MS <= ms) {
+    at += STEP_MS;
+    let ax = 0;
+    let ay = 0;
+    for (const i of inView(chain, y)) {
+      const p = chain[i] as Planet;
+      const c = centreAt(p, at);
+      const dx = c.x - x;
+      const dy = c.y - y;
+      const d2 = dx * dx + dy * dy;
+      const d = Math.sqrt(d2);
+      if (d <= p.orbit && (i !== b.from || at - b.left > HOME_MS)) {
+        const dir = (x - c.x) * vy - (y - c.y) * vx >= 0 ? 1 : -1;
+        return { ball: { mode: 'orbit', planet: i, theta: Math.atan2(y - c.y, x - c.x), dir, at }, caught: true, lost: false };
+      }
+      const g = pullOf(p) / Math.max(d2, p.r * p.r) / d;
+      ax += dx * g;
+      ay += dy * g;
+    }
+    vx += ax * dt;
+    vy += ay * dt;
+    x += vx * dt;
+    y += vy * dt;
+    if (at - b.left > FLIGHT_MS || x < -0.15 || x > 1.15 || y < lowest) {
+      return { ball: { mode: 'lost', planet: b.from, until: at + LOST_MS }, caught: false, lost: true };
+    }
   }
-  const from = chain[b.from] as Planet;
-  const gone = ms - b.at > FLIGHT_MS || pos.x < -0.15 || pos.x > 1.15 || pos.y < from.y - 0.6;
-  if (gone) return { ball: { mode: 'lost', planet: b.from, x: b.x, y: b.y, vx: b.vx, vy: b.vy, at: b.at, until: ms + LOST_MS }, caught: false, lost: true };
-  return { ball: b, caught: false, lost: false };
+  return { ball: { ...b, x, y, vx, vy, at }, caught: false, lost: false };
 }
 
-/** Fly a launch out frame by frame (60 fps) until it is caught or lost. */
+/** Fly a launch out until it is caught or lost. */
 export function flyOut(chain: readonly Planet[], b: Ball, from: number): Step {
-  let ball = b;
-  for (let ms = from; ms < from + FLIGHT_MS + 100; ms += 1000 / 60) {
-    const s = advance(chain, ball, ms);
-    if (s.caught || s.lost) return s;
-    ball = s.ball;
-  }
-  return { ball, caught: false, lost: true };
+  const s = advance(chain, b, from + FLIGHT_MS + STEP_MS * 2);
+  return s.caught || s.lost ? s : { ball: { mode: 'lost', planet: planetOf(b), until: from + FLIGHT_MS + LOST_MS }, caught: false, lost: true };
 }

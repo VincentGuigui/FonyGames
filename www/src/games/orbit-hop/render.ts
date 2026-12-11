@@ -1,11 +1,12 @@
-import { ballAt, centreAt, rng, type Ball, type Planet } from '../../../../shared/orbitHop';
+import { ballAt, centreAt, planetOf, rng, type Ball, type Planet } from '../../../../shared/orbitHop';
 
 /**
  * Orbit Hop's canvas. Spec: docs/specs/games/orbit-hop.md §4
  *
  * World units across the screen's width, `y` upwards; the camera follows the
  * ball's planet up the chain. Stars at two depths, planets as glowing discs
- * with their orbit ring, the next one pulsing, the ball with its trail.
+ * with their orbit ring, the next one pulsing, the player's avatar as the
+ * satellite, with its trail.
  */
 
 export type Scene = {
@@ -16,6 +17,8 @@ export type Scene = {
   camY: number;
   trail: readonly { x: number; y: number }[];
   colour: string;
+  /** The player's avatar: it is the satellite. */
+  avatar: string;
   /** 0..1 since the last miss, for the red flash. */
   flash: number;
   reduced: boolean;
@@ -46,7 +49,7 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
   }
   ctx.globalAlpha = 1;
 
-  const current = s.ball.mode === 'fly' ? s.ball.from : s.ball.planet;
+  const current = planetOf(s.ball);
   const viewTop = s.camY + h / w + 0.3;
   for (let i = 0; i < s.chain.length; i++) {
     const p = s.chain[i] as Planet;
@@ -89,17 +92,21 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
   }
   if (s.ball.mode !== 'lost') {
     const b = ballAt(s.chain, s.ball, s.ms);
-    ctx.fillStyle = '#fff';
-    ctx.shadowColor = s.colour;
-    ctx.shadowBlur = 16;
-    ctx.beginPath();
-    ctx.arc(toX(b.x), toY(b.y), 0.018 * w, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.shadowBlur = 0;
+    const bx = toX(b.x);
+    const by = toY(b.y);
     ctx.fillStyle = s.colour;
+    ctx.globalAlpha = 0.35;
+    ctx.shadowColor = s.colour;
+    ctx.shadowBlur = 18;
     ctx.beginPath();
-    ctx.arc(toX(b.x), toY(b.y), 0.011 * w, 0, Math.PI * 2);
+    ctx.arc(bx, by, 0.032 * w, 0, Math.PI * 2);
     ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+    ctx.font = `${Math.round(0.055 * w)}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(s.avatar, bx, by);
   }
 
   if (s.flash > 0 && !s.reduced) {
