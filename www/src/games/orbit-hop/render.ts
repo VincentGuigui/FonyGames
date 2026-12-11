@@ -6,8 +6,10 @@ import { MOON_R, ballAt, centreAt, moonAt, planetOf, rng, type Ball, type Planet
  * World units across the screen's width, `y` upwards; the camera follows the
  * ball's planet up the chain. Stars at two depths, planets as glowing discs
  * (some with a guard moon),
- * the player's avatar as the satellite, with its trail.
+ * the other players' satellites, then mine, the player's avatar, with its trail.
  */
+
+const EMOJI_FONT = 'system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
 
 /** How far behind the avatar its trail reaches, in CSS pixels. */
 const TRAIL_PX = 100;
@@ -22,6 +24,8 @@ export type Scene = {
   colour: string;
   /** The player's avatar: it is the satellite. */
   avatar: string;
+  /** The other players' satellites, drawn smaller and fainter. */
+  others: readonly { x: number; y: number; avatar: string; colour: string }[];
   /** 0..1 since the last miss, for the red flash. */
   flash: number;
   reduced: boolean;
@@ -71,9 +75,9 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
     ctx.arc(x, y, p.r * w, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
-    // The guard moon: a grey rock with a red warning glow.
-    const m = moonAt(p, s.ms);
-    if (m) {
+    // The guard moons: grey rocks with a red warning glow.
+    for (const moon of p.moons) {
+      const m = moonAt(p, moon, s.ms);
       const mx = toX(m.x);
       const my = toY(m.y);
       const rock = ctx.createRadialGradient(mx - MOON_R * w * 0.35, my - MOON_R * w * 0.35, MOON_R * w * 0.1, mx, my, MOON_R * w);
@@ -91,6 +95,20 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
       ctx.stroke();
     }
   }
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `${Math.round(0.045 * w)}px ${EMOJI_FONT}`;
+  for (const o of s.others) {
+    ctx.globalAlpha = 0.3;
+    ctx.fillStyle = o.colour;
+    ctx.beginPath();
+    ctx.arc(toX(o.x), toY(o.y), 0.026 * w, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 0.75;
+    ctx.fillText(o.avatar, toX(o.x), toY(o.y));
+  }
+  ctx.globalAlpha = 1;
 
   // The trail, then the ball: a streak in the player's colour, fading and
   // thinning over its last TRAIL_PX on screen.
@@ -129,7 +147,7 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
     ctx.fill();
     ctx.globalAlpha = 1;
     ctx.shadowBlur = 0;
-    ctx.font = `${Math.round(0.055 * w)}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+    ctx.font = `${Math.round(0.055 * w)}px ${EMOJI_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(s.avatar, bx, by);

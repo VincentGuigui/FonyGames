@@ -16,8 +16,8 @@ export type Planet = {
   omega: number;
   /** A drifting planet slides sideways on a sine. */
   drift: { amp: number; periodMs: number; phase: number } | null;
-  /** A guard moon circling wide of the orbit: touching it loses the flight. */
-  moon: Moon | null;
+  /** Guard moons circling wide of the orbit — none, one, or two higher up: touching one loses the flight. */
+  moons: Moon[];
   /** Its colour's hue, for the drawing. */
   hue: number;
 };
@@ -50,9 +50,10 @@ export const LOST_MS = 150;
 export const MIN_HOP_MS = 250;
 /** Planets past this one start to drift. */
 const DRIFT_FROM = 25;
-/** Planets past this one may have a guard moon; past the second, more of them. */
+/** Planets past this one may have a guard moon; past the second, more of them; past the third, some have two. */
 const MOONS_FROM = 15;
 const MORE_MOONS_FROM = 50;
+const TWO_MOONS_FROM = 60;
 /** Difficulty reaches its top at this planet. */
 const HARDEST = 40;
 
@@ -91,19 +92,28 @@ export function buildChain(seed: number, length = CHAIN_LENGTH): Planet[] {
       orbit,
       omega: (2.8 + 3.2 * d) * (r() < 0.5 ? -1 : 1),
       drift: drifts ? { amp: Math.min(0.14, x - 0.12, 0.88 - x), periodMs: 2600 + r() * 1800, phase: r() * Math.PI * 2 } : null,
-      moon: guarded ? { ring: orbit * 1.75, omega: (1.6 + 1.2 * r()) * (r() < 0.5 ? -1 : 1), phase: r() * Math.PI * 2 } : null,
+      moons: guarded ? guards(r, orbit, n >= TWO_MOONS_FROM && n % 2 === 0) : [],
       hue: Math.floor(r() * 360),
     });
   }
   return out;
 }
 
+/** A planet's guard moons: one, or a pair — opposite on one ring, crossing on one ring, or on two rings. */
+function guards(r: () => number, orbit: number, two: boolean): Moon[] {
+  const first: Moon = { ring: orbit * 1.75, omega: (1.6 + 1.2 * r()) * (r() < 0.5 ? -1 : 1), phase: r() * Math.PI * 2 };
+  if (!two) return [first];
+  const kind = Math.floor(r() * 3);
+  if (kind === 0) return [first, { ...first, phase: first.phase + Math.PI }];
+  if (kind === 1) return [first, { ...first, omega: -first.omega, phase: r() * Math.PI * 2 }];
+  return [first, { ring: orbit * 2.4, omega: (1.2 + 1.0 * r()) * (r() < 0.5 ? -1 : 1), phase: r() * Math.PI * 2 }];
+}
+
 /** Where a planet's guard moon is at `ms`. */
-export function moonAt(p: Planet, ms: number): { x: number; y: number } | null {
-  if (!p.moon) return null;
+export function moonAt(p: Planet, m: Moon, ms: number): { x: number; y: number } {
   const c = centreAt(p, ms);
-  const a = p.moon.phase + (p.moon.omega * ms) / 1000;
-  return { x: c.x + p.moon.ring * Math.cos(a), y: c.y + p.moon.ring * Math.sin(a) };
+  const a = m.phase + (m.omega * ms) / 1000;
+  return { x: c.x + m.ring * Math.cos(a), y: c.y + m.ring * Math.sin(a) };
 }
 
 /** Where a planet's centre is at `ms`. */
@@ -119,6 +129,22 @@ export type Ball =
   | { mode: 'fly'; from: number; x: number; y: number; vx: number; vy: number; at: number; left: number; dir: number }
   /** Lost in space: back round `planet` at `until`, turning `dir`. */
   | { mode: 'lost'; planet: number; until: number; dir: number };
+
+const finite = (...v: unknown[]): boolean => v.every((n) => typeof n === 'number' && Number.isFinite(n));
+
+/** A ball from the wire, or null if it is not one on this chain. */
+export function cleanBall(raw: unknown, chainLength = CHAIN_LENGTH): Ball | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const b = raw as Record<string, unknown>;
+  const onChain = (n: unknown): boolean => Number.isInteger(n) && (n as number) >= 0 && (n as number) < chainLength;
+  const dir = b.dir === -1 ? -1 : 1;
+  if (b.mode === 'orbit' && onChain(b.planet) && finite(b.theta, b.at)) return { mode: 'orbit', planet: b.planet as number, theta: b.theta as number, dir, at: b.at as number };
+  if (b.mode === 'fly' && onChain(b.from) && finite(b.x, b.y, b.vx, b.vy, b.at, b.left)) {
+    return { mode: 'fly', from: b.from as number, x: b.x as number, y: b.y as number, vx: b.vx as number, vy: b.vy as number, at: b.at as number, left: b.left as number, dir };
+  }
+  if (b.mode === 'lost' && onChain(b.planet) && finite(b.until)) return { mode: 'lost', planet: b.planet as number, until: b.until as number, dir };
+  return null;
+}
 
 export const startBall = (): Ball => ({ mode: 'orbit', planet: 0, theta: -Math.PI / 2, dir: 1, at: 0 });
 
@@ -201,8 +227,7 @@ export function advance(chain: readonly Planet[], b: Ball, ms: number, view?: Vi
     let ay = 0;
     for (const i of inView(chain, y)) {
       const p = chain[i] as Planet;
-      const m = moonAt(p, at);
-      if (m && Math.hypot(m.x - x, m.y - y) <= MOON_R + BALL_R) {
+      if (p.moons.some((moon) => { const m = moonAt(p, moon, at); return Math.hypot(m.x - x, m.y - y) <= MOON_R + BALL_R; })) {
         return { ball: { mode: 'lost', planet: b.from, until: at + LOST_MS, dir: -b.dir }, caught: false, lost: true };
       }
       const c = centreAt(p, at);

@@ -198,6 +198,7 @@ import {
 } from './popcorn';
 import {
   nextDeadline as orbitDeadline,
+  onBall as onOrbitBall,
   onHeight as onOrbitHeight,
   startOrbitHop,
   tick as orbitTick,
@@ -800,6 +801,11 @@ export class Room extends DurableObject<Env> {
       case 'orbit-height': {
         const id = this.#idOf(ws);
         if (id) await onOrbitHeight(this.#orbitCtx(), id, msg.d.roundId, msg.d.height);
+        return;
+      }
+      case 'orbit-ball': {
+        const id = this.#idOf(ws);
+        if (id) await onOrbitBall(this.#orbitCtx(), id, msg.d.roundId, msg.d.ball);
         return;
       }
       case 'popcorn-count': {

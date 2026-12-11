@@ -1,6 +1,6 @@
 import { ORBIT_COUNTDOWN_MS, ORBIT_ROUND_MS, type ServerMessage } from '../shared/protocol';
 import { MIN_HOP_MS } from '../shared/orbitHop';
-import { nextDeadline, onHeight, startOrbitHop, tick, type Ctx, type OrbitHop } from './orbitHop';
+import { nextDeadline, onBall, onHeight, startOrbitHop, tick, type Ctx, type OrbitHop } from './orbitHop';
 
 /** Orbit Hop's referee. Spec: docs/specs/games/orbit-hop.md §6–§8 */
 
@@ -55,6 +55,18 @@ await onHeight(h.ctx, 'stranger', 1, 3);
 await onHeight(h.ctx, A, 9, 9);
 await onHeight(h.ctx, A, 1, Number.NaN);
 check('strangers, stale rounds and junk are ignored', !('stranger' in h.s().heights) && h.s().heights[A] === 4);
+
+console.log('\nballs (§6)');
+const ball = { mode: 'orbit', planet: 2, theta: 1, dir: -1, at: 3000 };
+h.sent.length = 0;
+await onBall(h.ctx, A, 1, ball);
+const relayed = h.sent[0];
+check('a ball is relayed to the room, with who it is', relayed?.t === 'orbit-ball' && relayed.d.id === A && JSON.stringify(relayed.d.ball) === JSON.stringify(ball));
+h.sent.length = 0;
+await onBall(h.ctx, A, 1, { mode: 'orbit', planet: -1 });
+await onBall(h.ctx, 'stranger', 1, ball);
+await onBall(h.ctx, A, 9, ball);
+check('junk, strangers and stale rounds are not', h.sent.length === 0);
 
 console.log('\nthe end (§2)');
 check('nothing ends early', !(await tick(h.ctx)));

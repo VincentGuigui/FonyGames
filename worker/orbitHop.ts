@@ -8,13 +8,14 @@ import {
   type ServerMessage,
 } from '../shared/protocol';
 import { enoughToStart } from '../shared/players';
-import { CHAIN_LENGTH, MIN_HOP_MS } from '../shared/orbitHop';
+import { CHAIN_LENGTH, MIN_HOP_MS, cleanBall } from '../shared/orbitHop';
 
 /**
  * Orbit Hop's referee. Spec: docs/specs/games/orbit-hop.md §6–§8
  *
  * It draws the seed and the start, keeps each player's height — only ever up,
- * never faster than the quickest honest hop — and ends the round on the clock.
+ * never faster than the quickest honest hop — relays each ball for the others
+ * to draw, and ends the round on the clock.
  */
 
 export type OrbitHop = OrbitState;
@@ -74,6 +75,14 @@ export async function onHeight(ctx: Ctx, playerId: PlayerId, roundId: number, ra
   s.reachedAt[playerId] = elapsed;
   await ctx.save(s);
   broadcast(ctx, s);
+}
+
+/** Relay a player's ball to the room, so every phone can draw it. Nothing is kept. */
+export async function onBall(ctx: Ctx, playerId: PlayerId, roundId: number, raw: unknown): Promise<void> {
+  const s = await ctx.load();
+  if (!s || s.roundId !== roundId || s.phase !== 'playing' || !(playerId in s.heights)) return;
+  const ball = cleanBall(raw);
+  if (ball) ctx.broadcast({ t: 'orbit-ball', s: ctx.nextSeq(), d: { roundId, id: playerId, ball } });
 }
 
 export async function tick(ctx: Ctx): Promise<boolean> {

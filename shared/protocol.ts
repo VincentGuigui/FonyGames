@@ -1,5 +1,6 @@
 import { PLAYERS } from './players';
 import type { FighterAction, FighterBeat, FighterSeat } from './tapFighter';
+import type { Ball as OrbitBall } from './orbitHop';
 
 /**
  * The wire protocol, shared verbatim by the browser and the Durable Object.
@@ -425,6 +426,8 @@ export type ClientMessage =
   | { t: 'tale-pick'; d: { roundId: number; turn: number; hero: string } }
   /** Orbit Hop: my height after a catch (orbit-hop.md §6). */
   | { t: 'orbit-height'; d: { roundId: number; height: number } }
+  /** Orbit Hop: my ball after a launch, a catch or a loss, for the others to draw. */
+  | { t: 'orbit-ball'; d: { roundId: number; ball: OrbitBall } }
   /** Popcorn: how many I have caught so far (popcorn.md §6). */
   | { t: 'popcorn-count'; d: { roundId: number; caught: number } }
   | { t: 'tentacules-let-go'; d: { roundId: number; arms: number[] } }
@@ -1454,6 +1457,8 @@ export type ServerMessage =
   | { t: 'brick-pong-ball'; s: number; d: { roundId: number; to: PlayerId; ball: PongBall } }
   | { t: 'popcorn'; s: number; d: PopcornState }
   | { t: 'orbit-hop'; s: number; d: OrbitState }
+  /** A player's ball, relayed as they sent it: the phones fly it on from there. */
+  | { t: 'orbit-ball'; s: number; d: { roundId: number; id: PlayerId; ball: OrbitBall } }
   | { t: 'tale-clash'; s: number; d: TaleState }
   | { t: 'beach-hunt'; s: number; d: BeachState }
   /** Every dig the referee has applied, in order: `from` is the first's number. */
@@ -2222,6 +2227,7 @@ const CLIENT_TYPES = new Set([
   'pong-miss',
   'popcorn-count',
   'orbit-height',
+  'orbit-ball',
   'tale-pick',
   'beach-dig',
   'beach-act',

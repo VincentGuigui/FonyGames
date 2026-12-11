@@ -40,14 +40,19 @@ function OrbitRoomInner({ game: card, code }: { game: GameCard; code: string }):
   const text = useGameText();
   const solo = useSoloTesting();
   const [state, setState] = useState<OrbitState | null>(null);
+  /** The other players' balls, as last relayed: the sky flies them on. */
+  const others = useRef(new Map<string, Ball>());
+  const meRef = useRef<string | undefined>(undefined);
   const onGame = useCallback((msg: ServerMessage) => {
     if (msg.t === 'orbit-hop') setState(msg.d);
+    if (msg.t === 'orbit-ball' && msg.d.id !== meRef.current) others.current.set(msg.d.id, msg.d.ball);
   }, []);
   const { room, joinUrl, copied, showQr, share, toggleQr } = useGameRoom(code, card, onGame);
   useEffect(() => prepareSounds(), []);
   const clientRef = useRef(room.client);
   clientRef.current = room.client;
   const myId = room.me?.id;
+  meRef.current = myId;
   const players = room.room?.players ?? [];
   const nameOf = (id: string): string => players.find((p) => p.id === id)?.name ?? text({ en: 'Someone', fr: 'Quelqu’un' });
   const avatarOf = (id: string): string => players.find((p) => p.id === id)?.avatar ?? '🙂';
@@ -86,8 +91,10 @@ function OrbitRoomInner({ game: card, code }: { game: GameCard; code: string }):
         state={state}
         me={myId}
         avatarOf={avatarOf}
+        others={others.current}
         now={() => clientRef.current?.now() ?? Date.now()}
         report={(height) => clientRef.current?.send({ t: 'orbit-height', d: { roundId: state.roundId, height } })}
+        sendBall={(ball) => clientRef.current?.send({ t: 'orbit-ball', d: { roundId: state.roundId, ball } })}
       />
     );
   }
@@ -114,11 +121,13 @@ type SkyProps = {
   state: OrbitState;
   me: string;
   avatarOf: (id: string) => string;
+  others: Map<string, Ball>;
   now: () => number;
   report: (height: number) => void;
+  sendBall: (ball: Ball) => void;
 };
 
-function Sky({ card, state, me, avatarOf, now, report }: SkyProps): JSX.Element {
+function Sky({ card, state, me, avatarOf, others, now, report, sendBall }: SkyProps): JSX.Element {
   const text = useGameText();
   const canvas = useRef<HTMLCanvasElement>(null);
   const chain = useMemo(() => buildChain(state.seed), [state.seed]);
@@ -135,6 +144,10 @@ function Sky({ card, state, me, avatarOf, now, report }: SkyProps): JSX.Element 
   nowRef.current = now;
   const reportRef = useRef(report);
   reportRef.current = report;
+  const sendRef = useRef(sendBall);
+  sendRef.current = sendBall;
+  const avatarRef = useRef(avatarOf);
+  avatarRef.current = avatarOf;
   const reduced = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, []);
   const avatar = avatarOf(me);
   const colour = colorFor(avatar) ?? card.accent;
@@ -145,6 +158,9 @@ function Sky({ card, state, me, avatarOf, now, report }: SkyProps): JSX.Element 
     trail.current = [];
     camY.current = 0;
     best.current = 0;
+    others.clear();
+    // Everyone starts on planet 0, the way this phone does.
+    for (const id of Object.keys(stateRef.current.heights)) if (id !== me) others.set(id, startBall());
     setHeight(0);
   }, [state.roundId]);
 
@@ -155,6 +171,7 @@ function Sky({ card, state, me, avatarOf, now, report }: SkyProps): JSX.Element 
     const ms = nowRef.current() - stateRef.current.startsAt;
     if (!live(ms) || ball.current.mode !== 'orbit') return;
     ball.current = launch(chain, ball.current, ms);
+    sendRef.current(ball.current);
     whoosh();
   };
 
@@ -183,6 +200,7 @@ function Sky({ card, state, me, avatarOf, now, report }: SkyProps): JSX.Element 
       // Leaving the screen, any side, loses the flight.
       const step = advance(chain, ball.current, ms, { bottom: camY.current, top: camY.current + h / w });
       ball.current = step.ball;
+      if (step.caught || step.lost) sendRef.current(step.ball);
       if (step.caught) {
         const hgt = planetOf(step.ball);
         if (hgt > best.current) {
@@ -209,7 +227,18 @@ function Sky({ card, state, me, avatarOf, now, report }: SkyProps): JSX.Element 
       const target = home.y - (h / w) * 0.22;
       camY.current += (target - camY.current) * Math.min(1, dt * 3);
 
+      // The others fly on from what they last sent, on the same clock.
+      const crowd: { x: number; y: number; avatar: string; colour: string }[] = [];
+      for (const [id, b] of others) {
+        const next = advance(chain, b, ms).ball;
+        others.set(id, next);
+        if (next.mode === 'lost') continue;
+        const avatar = avatarRef.current(id);
+        crowd.push({ ...ballAt(chain, next, ms), avatar, colour: colorFor(avatar) ?? card.accent });
+      }
+
       draw(ctx, w, h, {
+        others: crowd,
         chain,
         ball: ball.current,
         ms,
@@ -223,7 +252,7 @@ function Sky({ card, state, me, avatarOf, now, report }: SkyProps): JSX.Element 
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [chain, colour, avatar, reduced]);
+  }, [chain, colour, avatar, reduced, others, card.accent]);
 
   const countdown = Math.ceil((state.startsAt - clock) / 1000);
   const left = Math.max(0, Math.ceil((state.endsAt - clock) / 1000));

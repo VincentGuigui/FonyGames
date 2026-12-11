@@ -61,6 +61,9 @@ it); a tie goes to whoever got there first.
 - From planet 15 on, one planet in three has a **guard moon** (two in three from
   planet 50): a small rock circling at 1.75× the orbit radius, at its own speed.
   A flight that touches it is **lost**, like a miss. Drawn grey with a red glow.
+- From planet 60 on, one guarded planet in two has **two moons**: opposite on
+  the same ring, crossing on the same ring (opposite ways), or on two rings
+  (1.75× and 2.4× the orbit radius).
 
 ## 3. Modes / variations
 
@@ -72,7 +75,7 @@ it); a tie goes to whoever got there first.
 
 Lobby → 3·2·1 → round → results, portrait. The round is one canvas: a starry
 sky scrolling up with me, the planets as glowing discs (no orbit ring),
-my avatar as the satellite, glowing in its colour, with a trail in its colour that fades out over about 100 px. A **height bar** on
+the other players' satellites, smaller and fainter, my avatar as the satellite, glowing in its colour, with a trail in its colour that fades out over about 100 px. A **height bar** on
 the right shows every player's avatar at their height. The status bar shows the
 time and my height. A miss flashes the screen edge red.
 
@@ -85,10 +88,14 @@ One tap anywhere on the canvas. Nothing else.
 | Message | Direction | Payload | Meaning |
 | --- | --- | --- | --- |
 | `orbit-height` | client → server | `{roundId, height}` | My height after a catch |
+| `orbit-ball` | client → server | `{roundId, ball}` | My ball after a launch, a catch or a loss |
 | `orbit-hop` | server → all | state | Seed, clock, every player's height and when they reached it, phase, winner |
+| `orbit-ball` | server → all | `{roundId, id, ball}` | A player's ball, checked and relayed |
 
 Everything about the chain is built on every phone from the seed; flights are
-the phone's own. The referee only keeps heights.
+the phone's own. Each phone flies the others' balls on from the last one they
+sent, on the room's clock, so they are seen orbiting and flying; their next
+message corrects any drift. The referee keeps only heights.
 
 ## 7. Failure & edge cases
 
