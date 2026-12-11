@@ -9,6 +9,14 @@ import { HOLE_R, MOON_R, ballAt, centreAt, holeAt, moonAt, planetOf, rng, type B
  * the other players' satellites, then mine, the player's avatar, with its trail.
  */
 
+/** A moon's cracks, in units of its radius from its centre. */
+const CRACKS: readonly (readonly [number, number])[][] = [
+  [[-0.75, -0.35], [-0.35, -0.2], [-0.15, 0.15], [0.2, 0.25], [0.55, 0.6]],
+  [[-0.15, 0.15], [-0.3, 0.55]],
+  [[0.2, 0.25], [0.45, -0.1], [0.7, -0.3]],
+  [[-0.1, -0.75], [0.05, -0.45], [-0.05, -0.25]],
+];
+
 const EMOJI_FONT = 'system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
 
 /** How far behind the avatar its trail reaches, in CSS pixels. */
@@ -108,24 +116,27 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
     ctx.arc(x, y, p.r * w, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
-    // The guard moons: grey rocks with a red warning glow.
+    // The guard moons: barren grey rocks, cracked.
     for (const moon of p.moons) {
       const m = moonAt(p, moon, s.ms);
       const mx = toX(m.x);
       const my = toY(m.y);
-      const rock = ctx.createRadialGradient(mx - MOON_R * w * 0.35, my - MOON_R * w * 0.35, MOON_R * w * 0.1, mx, my, MOON_R * w);
-      rock.addColorStop(0, '#E8E4EC');
-      rock.addColorStop(1, '#6E6878');
+      const R = MOON_R * w;
+      const rock = ctx.createRadialGradient(mx - R * 0.35, my - R * 0.35, R * 0.1, mx, my, R);
+      rock.addColorStop(0, '#C9C6CC');
+      rock.addColorStop(1, '#5E5B63');
       ctx.fillStyle = rock;
-      ctx.shadowColor = 'rgba(255, 60, 60, 0.9)';
-      ctx.shadowBlur = 16;
       ctx.beginPath();
-      ctx.arc(mx, my, MOON_R * w, 0, Math.PI * 2);
+      ctx.arc(mx, my, R, 0, Math.PI * 2);
       ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = 'rgba(255, 80, 80, 0.85)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
+      ctx.strokeStyle = 'rgba(40, 38, 44, 0.85)';
+      ctx.lineWidth = Math.max(1, R * 0.09);
+      ctx.lineJoin = 'round';
+      for (const crack of CRACKS) {
+        ctx.beginPath();
+        crack.forEach(([cx, cy], k) => (k === 0 ? ctx.moveTo(mx + cx * R, my + cy * R) : ctx.lineTo(mx + cx * R, my + cy * R)));
+        ctx.stroke();
+      }
     }
   }
 
