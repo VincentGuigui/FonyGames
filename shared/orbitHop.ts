@@ -34,7 +34,7 @@ const STEP_MS = 4;
 /** The planet just left cannot catch the ball back straight away. */
 const HOME_MS = 300;
 /** A lost ball is back on its planet after this. */
-export const LOST_MS = 1000;
+export const LOST_MS = 150;
 /** The quickest honest hop: the referee's bound on a claimed height. */
 export const MIN_HOP_MS = 250;
 /** Planets past this one start to drift. */
@@ -177,7 +177,7 @@ export function advance(chain: readonly Planet[], b: Ball, ms: number): Step {
     vy += ay * dt;
     x += vx * dt;
     y += vy * dt;
-    if (at - b.left > FLIGHT_MS || x < -0.15 || x > 1.15 || y < lowest) {
+    if (at - b.left > FLIGHT_MS || x < -0.05 || x > 1.05 || y < lowest) {
       return { ball: { mode: 'lost', planet: b.from, until: at + LOST_MS }, caught: false, lost: true };
     }
   }

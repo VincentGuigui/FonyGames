@@ -17,10 +17,10 @@ Your avatar circles a planet. Tap, and it lets go along the line it was
 travelling — then every planet on the screen pulls on it, bending its flight.
 Cross a planet's orbit and you are caught: higher up if you aimed well, two
 planets higher on a lucky slingshot, back down if you fell short. Lost in space,
-you are back on your last planet a second later. Everyone climbs the same chain
+you are back on your last planet at once. Everyone climbs the same chain
 of planets, which tightens and speeds up the higher it goes; the bar on the
 side shows who is where. Sixty seconds, highest wins. One gesture, one
-decision — *when* — and a miss costs a second, never the round.
+decision — *when* — and a miss costs a moment, never the round.
 
 ## 2. Core loop
 
@@ -41,8 +41,8 @@ than the others.
    can skip one, or fall back onto a lower one or the one it left (not within
    0.3 s of leaving). It then orbits that planet from where it arrived, turning
    the way it came in.
-6. If the flight ends without a catch (it leaves the view, or flies 2.4 s), the
-   ball is **lost**: 1 s later it is back orbiting the planet it left.
+6. If the flight ends without a catch (it leaves the screen sideways or falls out of view, or flies 2.4 s), the
+   ball is **lost**: 0.15 s later it is back orbiting the planet it left.
 7. At 60 s the round ends.
 
 **Win condition:** highest planet reached at 60 s (falling back does not lower
