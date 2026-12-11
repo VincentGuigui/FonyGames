@@ -26,7 +26,7 @@ decision — *when* — and a miss costs a moment, never the round.
 
 How to play (`card.ts`, [game-chrome.md](../../design/game-chrome.md) §2):
 concept *"Hop from planet to planet, to infinity and beyond."* — one tap to
-take off; planets pull you in; watch out for barren moons, satellites and black
+take off; planets pull you in; watch out for barren moons and black
 holes.
 
 1. The host starts; the referee draws **one seed**. Every phone builds the same
