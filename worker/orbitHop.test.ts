@@ -40,7 +40,7 @@ function harness() {
 console.log('\nstarting (§2)');
 const h = harness();
 await startOrbitHop(h.ctx, 1, [A, B]);
-check('a seed, 60 s after the countdown, everyone on planet 0', h.s().heights[A] === 0 && h.s().endsAt - h.s().startsAt === ORBIT_ROUND_MS && h.s().startsAt === h.now() + ORBIT_COUNTDOWN_MS && nextDeadline(h.s()) === h.s().endsAt);
+check('a seed, 2 min after the countdown, everyone on planet 0', h.s().heights[A] === 0 && h.s().endsAt - h.s().startsAt === ORBIT_ROUND_MS && h.s().startsAt === h.now() + ORBIT_COUNTDOWN_MS && nextDeadline(h.s()) === h.s().endsAt);
 check('one player can play alone', await startOrbitHop(harness().ctx, 1, [A]));
 
 console.log('\nheights (§6, §8)');

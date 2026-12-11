@@ -6,7 +6,7 @@
 | **Catchy sentence** | *Tap to let go. Catch the next planet. Climb* |
 | **Illustration** | `www/src/games/orbit-hop/art/card.svg` — a column of glowing planets climbing into a starry sky, a bright ball leaving one orbit on a dotted straight line towards the next |
 | **Players** | 1–8 |
-| **Round length** | 60 s |
+| **Round length** | 2 min |
 | **Inputs** | touch (one tap) |
 | **Accent colour** | `#7C5CFF` |
 | **Status** | building |
@@ -19,7 +19,7 @@ Cross a planet's orbit and you are caught: higher up if you aimed well, two
 planets higher on a lucky slingshot, back down if you fell short. Lost in space,
 you are back on your last planet at once. Everyone climbs the same chain
 of planets, which tightens and speeds up the higher it goes; the bar on the
-side shows who is where. Sixty seconds, highest wins. One gesture, one
+side shows who is where. Two minutes, highest wins. One gesture, one
 decision — *when* — and a miss costs a moment, never the round.
 
 ## 2. Core loop
@@ -30,22 +30,22 @@ let go of your planet; planets pull you in, get caught higher up; climb higher
 than the others.
 
 1. The host starts; the referee draws **one seed**. Every phone builds the same
-   chain of planets from it (`shared/orbitHop.ts`). 3·2·1, then **60 s**.
+   chain of planets from it (`shared/orbitHop.ts`). 3·2·1, then **2 min**.
 2. My satellite — **my avatar** — **orbits** my current planet at its orbit
-   radius, at the planet's own speed.
+   radius, at the planet's own speed, sped up over the round (×1.7 by the end).
+   Its turning direction flips after every try, caught or lost.
 3. **Tap**: it leaves along its tangent at a fixed speed.
 4. In flight, **every planet within about a screen's height pulls on it**
    (`G·M = 0.8 × orbit radius`, inverse square, integrated in 4 ms steps), so the
    path is ballistic, never a straight line.
 5. The first planet whose orbit radius it crosses **catches** it — any planet: it
    can skip one, or fall back onto a lower one or the one it left (not within
-   0.3 s of leaving). It then orbits that planet from where it arrived, turning
-   the way it came in.
-6. If the flight ends without a catch (it leaves the screen sideways or falls out of view, or flies 2.4 s), the
+   0.3 s of leaving). It then orbits that planet from where it arrived.
+6. If the flight ends without a catch (it leaves the screen on any side — top included — or flies 2.4 s), the
    ball is **lost**: 0.15 s later it is back orbiting the planet it left.
-7. At 60 s the round ends.
+7. At 2 min the round ends.
 
-**Win condition:** highest planet reached at 60 s (falling back does not lower
+**Win condition:** highest planet reached at 2 min (falling back does not lower
 it); a tie goes to whoever got there first.
 **Scoring:** planets reached.
 
@@ -63,7 +63,7 @@ it); a tie goes to whoever got there first.
 
 | Mode | Blurb | Difference from core |
 | --- | --- | --- |
-| `classic` | *Highest planet in a minute* | baseline, the only mode |
+| `classic` | *Highest planet in two minutes* | baseline, the only mode |
 
 ## 4. Screens
 

@@ -24,7 +24,7 @@ export const CARD: GameCard = {
   },
   accent: '#7C5CFF',
   players: PLAYERS['orbit-hop'],
-  duration: '1 min',
+  duration: '2 min',
   inputs: ['touch'],
   tags: ['party', 'arcade'],
   modes: [],

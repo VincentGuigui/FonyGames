@@ -180,7 +180,8 @@ function Sky({ card, state, me, avatarOf, now, report }: SkyProps): JSX.Element 
       const ms = Math.max(0, nowRef.current() - stateRef.current.startsAt);
       setClock(nowRef.current());
 
-      const step = advance(chain, ball.current, ms);
+      // Leaving the screen, any side, loses the flight.
+      const step = advance(chain, ball.current, ms, { bottom: camY.current, top: camY.current + h / w });
       ball.current = step.ball;
       if (step.caught) {
         const hgt = planetOf(step.ball);

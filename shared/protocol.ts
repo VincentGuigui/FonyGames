@@ -4456,7 +4456,7 @@ export type BeachState = {
 export const ORBIT_MIN_PLAYERS = PLAYERS['orbit-hop'][0];
 export const ORBIT_MAX_PLAYERS = PLAYERS['orbit-hop'][1];
 export const ORBIT_COUNTDOWN_MS = 3000;
-export const ORBIT_ROUND_MS = 60_000;
+export const ORBIT_ROUND_MS = 120_000;
 
 export type OrbitState = {
   roundId: number;

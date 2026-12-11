@@ -33,18 +33,23 @@ check('gravity bends the flight', later.mode === 'fly' && fly.mode === 'fly' && 
 
 console.log('\ngravity (§2)');
 const lone: Planet[] = [{ x: 0.5, y: 0, r: 0.05, orbit: 0.1, omega: 3, drift: null, hue: 0 }, { x: 0.5, y: 0.6, r: 0.05, orbit: 0.1, omega: 3, drift: null, hue: 0 }];
-const drop: Ball = { mode: 'fly', from: 0, x: 0.5, y: 0.35, vx: 0, vy: 0, at: 0, left: -1000 };
+const drop: Ball = { mode: 'fly', from: 0, x: 0.5, y: 0.35, vx: 0, vy: 0, at: 0, left: -1000, dir: 1 };
 const dropped = advance(lone, drop, 300).ball;
 check('a ball at rest falls towards the nearer planet', dropped.mode === 'fly' && dropped.y > 0.35);
-const passing: Ball = { mode: 'fly', from: 0, x: 0.2, y: 0.3, vx: 1.6, vy: 0, at: 0, left: -1000 };
+const passing: Ball = { mode: 'fly', from: 0, x: 0.2, y: 0.3, vx: 1.6, vy: 0, at: 0, left: -1000, dir: 1 };
 const passed = advance(lone, passing, 150).ball;
 check('a flight between two planets is pulled by both', passed.mode === 'fly' && Math.abs(passed.vy) < 1e-6 && passed.vx > 1.6);
 const skip = lone.concat([{ x: 0.5, y: 1.2, r: 0.05, orbit: 0.1, omega: 3, drift: null, hue: 0 }]);
-const past: Ball = { mode: 'fly', from: 0, x: 0.5, y: 0.75, vx: 0, vy: 1.6, at: 0, left: -1000 };
+const past: Ball = { mode: 'fly', from: 0, x: 0.5, y: 0.75, vx: 0, vy: 1.6, at: 0, left: -1000, dir: 1 };
 const skipped = flyOut(skip.map((p, i) => (i === 1 ? { ...p, x: 0.8 } : p)), past, 0);
 check('any planet catches, not only the next', skipped.caught && planetOf(skipped.ball) === 2);
-const home = flyOut(lone, { mode: 'fly', from: 0, x: 0.5, y: 0.25, vx: 0, vy: -0.2, at: 0, left: -1000 }, 0);
+const home = flyOut(lone, { mode: 'fly', from: 0, x: 0.5, y: 0.25, vx: 0, vy: -0.2, at: 0, left: -1000, dir: 1 }, 0);
 check('a ball that falls back is caught by the planet it left', home.caught && planetOf(home.ball) === 0);
+check('each try turns the other way', skipped.ball.mode === 'orbit' && skipped.ball.dir === -1 && home.ball.mode === 'orbit' && home.ball.dir === -1);
+const up = flyOut(lone, { mode: 'fly', from: 0, x: 0.1, y: 0.2, vx: 0, vy: 1.6, at: 0, left: -1000, dir: -1 }, 0);
+check('leaving the view upwards is lost, and comes back turning the other way', up.lost && up.ball.mode === 'lost' && up.ball.dir === 1);
+const turnIn10ms = (at: number): number => { const a = ballAt(chain, { mode: 'orbit', planet: 0, theta: 0, dir: 1, at }, at + 10); return Math.atan2(a.y - p0.y, a.x - p0.x); };
+check('the orbits spin faster as the round goes on', turnIn10ms(100_000) > turnIn10ms(0) * 1.4);
 
 /** The first launch, scanning from `from`, that catches the next planet. */
 function firstCatch(ball: Ball, from: number): number | null {

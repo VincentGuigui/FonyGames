@@ -29,6 +29,9 @@ export const FLIGHT_MS = 2400;
 export const GRAVITY = 0.8;
 /** Planets within this height of the ball pull it: about the screen. */
 const VIEW = 1.2;
+/** How much faster the orbits spin by the end of the round, and over how long. */
+const SPIN_UP = 0.7;
+const SPIN_RAMP_MS = 120_000;
 /** The flight's integration step. */
 const STEP_MS = 4;
 /** The planet just left cannot catch the ball back straight away. */
@@ -91,22 +94,31 @@ export function centreAt(p: Planet, ms: number): { x: number; y: number } {
 export type Ball =
   /** Round planet `planet`, at angle `theta` at time `at`, turning `dir` (±1). */
   | { mode: 'orbit'; planet: number; theta: number; dir: number; at: number }
-  /** Flying, at (`x`, `y`) with velocity (`vx`, `vy`) at `at`; left `from` at `left`. */
-  | { mode: 'fly'; from: number; x: number; y: number; vx: number; vy: number; at: number; left: number }
-  /** Lost in space: back round `planet` at `until`. */
-  | { mode: 'lost'; planet: number; until: number };
+  /** Flying, at (`x`, `y`) with velocity (`vx`, `vy`) at `at`; left `from` at `left`, having turned `dir`. */
+  | { mode: 'fly'; from: number; x: number; y: number; vx: number; vy: number; at: number; left: number; dir: number }
+  /** Lost in space: back round `planet` at `until`, turning `dir`. */
+  | { mode: 'lost'; planet: number; until: number; dir: number };
 
 export const startBall = (): Ball => ({ mode: 'orbit', planet: 0, theta: -Math.PI / 2, dir: 1, at: 0 });
 
 /** The planet the ball circles, or last left. */
 export const planetOf = (b: Ball): number => (b.mode === 'fly' ? b.from : b.planet);
 
+/**
+ * Turning time: the round's clock, sped up as it runs — the orbits spin
+ * `1 + SPIN_UP` times as fast at the end as at the start.
+ */
+const spinAt = (ms: number): number => ms + (SPIN_UP * ms * ms) / (2 * SPIN_RAMP_MS);
+
+const angleAt = (p: Planet, b: { theta: number; dir: number; at: number }, ms: number): number =>
+  b.theta + (b.dir * Math.abs(p.omega) * (spinAt(ms) - spinAt(b.at))) / 1000;
+
 /** Where the ball is at `ms` (a flight: where it was at its last step). */
 export function ballAt(chain: readonly Planet[], b: Ball, ms: number): { x: number; y: number } {
   if (b.mode === 'orbit') {
     const p = chain[b.planet] as Planet;
     const c = centreAt(p, ms);
-    const a = b.theta + (b.dir * Math.abs(p.omega) * (ms - b.at)) / 1000;
+    const a = angleAt(p, b, ms);
     return { x: c.x + p.orbit * Math.cos(a), y: c.y + p.orbit * Math.sin(a) };
   }
   if (b.mode === 'fly') return { x: b.x, y: b.y };
@@ -118,9 +130,9 @@ export function ballAt(chain: readonly Planet[], b: Ball, ms: number): { x: numb
 export function launch(chain: readonly Planet[], b: Ball, ms: number): Ball {
   if (b.mode !== 'orbit') return b;
   const p = chain[b.planet] as Planet;
-  const a = b.theta + (b.dir * Math.abs(p.omega) * (ms - b.at)) / 1000;
+  const a = angleAt(p, b, ms);
   const pos = ballAt(chain, b, ms);
-  return { mode: 'fly', from: b.planet, x: pos.x, y: pos.y, vx: -Math.sin(a) * b.dir * BALL_SPEED, vy: Math.cos(a) * b.dir * BALL_SPEED, at: ms, left: ms };
+  return { mode: 'fly', from: b.planet, x: pos.x, y: pos.y, vx: -Math.sin(a) * b.dir * BALL_SPEED, vy: Math.cos(a) * b.dir * BALL_SPEED, at: ms, left: ms, dir: b.dir };
 }
 
 /** A planet's pull, as G·M: heavier for a wider orbit. */
@@ -140,20 +152,27 @@ function inView(chain: readonly Planet[], y: number): number[] {
 
 export type Step = { ball: Ball; caught: boolean; lost: boolean };
 
+/** The world's visible band, bottom to top: a flight leaving it is lost. */
+export type View = { bottom: number; top: number };
+
+/** The usual band round the planet left, for the tests and when no screen says otherwise. */
+export const viewFrom = (p: Planet): View => ({ bottom: p.y - 0.45, top: p.y + 1.5 });
+
 /**
  * Move the ball on to `ms`. A flight is integrated in fixed steps under the
  * pull of every planet in view; the first orbit it crosses catches it — any
- * planet, so a strong throw can skip one, and a weak one can fall back.
+ * planet, so a strong throw can skip one, and a weak one can fall back. Each
+ * try turns the other way round from the last.
  */
-export function advance(chain: readonly Planet[], b: Ball, ms: number): Step {
+export function advance(chain: readonly Planet[], b: Ball, ms: number, view?: View): Step {
   if (b.mode === 'orbit') return { ball: b, caught: false, lost: false };
   if (b.mode === 'lost') {
     if (ms < b.until) return { ball: b, caught: false, lost: false };
-    return { ball: { mode: 'orbit', planet: b.planet, theta: -Math.PI / 2, dir: 1, at: ms }, caught: false, lost: false };
+    return { ball: { mode: 'orbit', planet: b.planet, theta: -Math.PI / 2, dir: b.dir, at: ms }, caught: false, lost: false };
   }
   let { x, y, vx, vy, at } = b;
   const dt = STEP_MS / 1000;
-  const lowest = (chain[b.from] as Planet).y - VIEW;
+  const { bottom, top } = view ?? viewFrom(chain[b.from] as Planet);
   while (at + STEP_MS <= ms) {
     at += STEP_MS;
     let ax = 0;
@@ -166,8 +185,7 @@ export function advance(chain: readonly Planet[], b: Ball, ms: number): Step {
       const d2 = dx * dx + dy * dy;
       const d = Math.sqrt(d2);
       if (d <= p.orbit && (i !== b.from || at - b.left > HOME_MS)) {
-        const dir = (x - c.x) * vy - (y - c.y) * vx >= 0 ? 1 : -1;
-        return { ball: { mode: 'orbit', planet: i, theta: Math.atan2(y - c.y, x - c.x), dir, at }, caught: true, lost: false };
+        return { ball: { mode: 'orbit', planet: i, theta: Math.atan2(y - c.y, x - c.x), dir: -b.dir, at }, caught: true, lost: false };
       }
       const g = pullOf(p) / Math.max(d2, p.r * p.r) / d;
       ax += dx * g;
@@ -177,8 +195,8 @@ export function advance(chain: readonly Planet[], b: Ball, ms: number): Step {
     vy += ay * dt;
     x += vx * dt;
     y += vy * dt;
-    if (at - b.left > FLIGHT_MS || x < -0.05 || x > 1.05 || y < lowest) {
-      return { ball: { mode: 'lost', planet: b.from, until: at + LOST_MS }, caught: false, lost: true };
+    if (at - b.left > FLIGHT_MS || x < -0.05 || x > 1.05 || y < bottom || y > top) {
+      return { ball: { mode: 'lost', planet: b.from, until: at + LOST_MS, dir: -b.dir }, caught: false, lost: true };
     }
   }
   return { ball: { ...b, x, y, vx, vy, at }, caught: false, lost: false };
@@ -187,5 +205,5 @@ export function advance(chain: readonly Planet[], b: Ball, ms: number): Step {
 /** Fly a launch out until it is caught or lost. */
 export function flyOut(chain: readonly Planet[], b: Ball, from: number): Step {
   const s = advance(chain, b, from + FLIGHT_MS + STEP_MS * 2);
-  return s.caught || s.lost ? s : { ball: { mode: 'lost', planet: planetOf(b), until: from + FLIGHT_MS + LOST_MS }, caught: false, lost: true };
+  return s.caught || s.lost ? s : { ball: { mode: 'lost', planet: planetOf(b), until: from + FLIGHT_MS + LOST_MS, dir: b.mode === 'fly' ? -b.dir : 1 }, caught: false, lost: true };
 }
