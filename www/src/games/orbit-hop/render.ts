@@ -4,9 +4,8 @@ import { ballAt, centreAt, planetOf, rng, type Ball, type Planet } from '../../.
  * Orbit Hop's canvas. Spec: docs/specs/games/orbit-hop.md §4
  *
  * World units across the screen's width, `y` upwards; the camera follows the
- * ball's planet up the chain. Stars at two depths, planets as glowing discs
- * with their orbit ring, the next one pulsing, the player's avatar as the
- * satellite, with its trail.
+ * ball's planet up the chain. Stars at two depths, planets as glowing discs,
+ * the player's avatar as the satellite, with its trail.
  */
 
 export type Scene = {
@@ -58,15 +57,6 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
     const c = centreAt(p, s.ms);
     const x = toX(c.x);
     const y = toY(c.y);
-    // The orbit ring: a faint dashed circle, bright on the next target.
-    const target = i === current + 1;
-    ctx.setLineDash([4, 6]);
-    ctx.lineWidth = target ? 2 : 1;
-    ctx.strokeStyle = target ? `hsla(${p.hue}, 90%, 75%, ${0.55 + 0.35 * Math.sin(s.ms / 160)})` : `hsla(${p.hue}, 60%, 70%, 0.25)`;
-    ctx.beginPath();
-    ctx.arc(x, y, p.orbit * w, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
     const body = ctx.createRadialGradient(x - p.r * w * 0.35, y - p.r * w * 0.35, p.r * w * 0.1, x, y, p.r * w);
     body.addColorStop(0, `hsl(${p.hue}, 85%, 72%)`);
     body.addColorStop(1, `hsl(${p.hue}, 70%, ${i < current ? 22 : 38}%)`);
