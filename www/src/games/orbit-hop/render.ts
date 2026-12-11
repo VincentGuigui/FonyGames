@@ -1,11 +1,11 @@
-import { MOON_R, ballAt, centreAt, moonAt, planetOf, rng, type Ball, type Planet } from '../../../../shared/orbitHop';
+import { HOLE_R, MOON_R, ballAt, centreAt, holeAt, moonAt, planetOf, rng, type Ball, type Planet } from '../../../../shared/orbitHop';
 
 /**
  * Orbit Hop's canvas. Spec: docs/specs/games/orbit-hop.md §4
  *
  * World units across the screen's width, `y` upwards; the camera follows the
  * ball's planet up the chain. Stars at two depths, planets as glowing discs
- * (some with a guard moon),
+ * (some with guard moons), black holes,
  * the other players' satellites, then mine, the player's avatar, with its trail.
  */
 
@@ -58,6 +58,39 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
 
   const current = planetOf(s.ball);
   const viewTop = s.camY + h / w + 0.3;
+  // Black holes under the planets: a dark core in a swirling accretion ring.
+  for (const p of s.chain) {
+    if (p.y < s.camY - 0.6) continue;
+    if (p.y > viewTop) break;
+    if (!p.hole) continue;
+    const k = holeAt(p.hole, s.ms);
+    const x = toX(k.x);
+    const y = toY(k.y);
+    const R = HOLE_R * w;
+    const halo = ctx.createRadialGradient(x, y, R * 0.8, x, y, R * 3.2);
+    halo.addColorStop(0, 'rgba(255, 150, 60, 0.75)');
+    halo.addColorStop(0.35, 'rgba(190, 60, 200, 0.35)');
+    halo.addColorStop(1, 'rgba(120, 40, 200, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(x, y, R * 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    if (!s.reduced) {
+      ctx.strokeStyle = 'rgba(255, 200, 120, 0.6)';
+      ctx.lineWidth = 1.5;
+      for (let arm = 0; arm < 3; arm++) {
+        const a0 = s.ms / 400 + (arm * Math.PI * 2) / 3;
+        ctx.beginPath();
+        ctx.arc(x, y, R * (1.5 + 0.4 * arm), a0, a0 + 1.6);
+        ctx.stroke();
+      }
+    }
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.arc(x, y, R, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   for (let i = 0; i < s.chain.length; i++) {
     const p = s.chain[i] as Planet;
     if (p.y < s.camY - 0.3) continue;

@@ -64,6 +64,11 @@ it); a tie goes to whoever got there first.
 - From planet 60 on, one guarded planet in two has **two moons**: opposite on
   the same ring, crossing on the same ring (opposite ways), or on two rings
   (1.75× and 2.4× the orbit radius).
+- From planet 28 on, one planet in four has a **black hole** half-way up to the
+  next, on the far side of the screen from the straight path; half of them drift
+  sideways like the drifting planets. It pulls like a planet but harder
+  (`G·M = 0.11`, above any planet's) and a flight that touches it (radius 0.03)
+  is **lost**. Drawn as a black core in an orange-to-violet swirl.
 
 ## 3. Modes / variations
 

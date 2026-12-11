@@ -1,4 +1,4 @@
-import { BALL_SPEED, CHAIN_LENGTH, FLIGHT_MS, LOST_MS, MOON_R, advance, cleanBall, ballAt, buildChain, centreAt, flyOut, moonAt, launch, planetOf, startBall, type Ball, type Planet } from './orbitHop';
+import { BALL_SPEED, CHAIN_LENGTH, FLIGHT_MS, LOST_MS, HOLE_PULL, MOON_R, advance, holeAt, pullOf, cleanBall, ballAt, buildChain, centreAt, flyOut, moonAt, launch, planetOf, startBall, type Ball, type Planet } from './orbitHop';
 
 /** Orbit Hop's chain and ball. Module: shared/orbitHop.ts · spec §2 */
 
@@ -32,14 +32,14 @@ const later = advance(chain, fly, 700).ball;
 check('gravity bends the flight', later.mode === 'fly' && fly.mode === 'fly' && Math.abs(later.x - (fly.x + fly.vx * 0.2)) + Math.abs(later.y - (fly.y + fly.vy * 0.2)) > 1e-3);
 
 console.log('\ngravity (§2)');
-const lone: Planet[] = [{ x: 0.5, y: 0, r: 0.05, orbit: 0.1, omega: 3, drift: null, moons: [], hue: 0 }, { x: 0.5, y: 0.6, r: 0.05, orbit: 0.1, omega: 3, drift: null, moons: [], hue: 0 }];
+const lone: Planet[] = [{ x: 0.5, y: 0, r: 0.05, orbit: 0.1, omega: 3, drift: null, moons: [], hole: null, hue: 0 }, { x: 0.5, y: 0.6, r: 0.05, orbit: 0.1, omega: 3, drift: null, moons: [], hole: null, hue: 0 }];
 const drop: Ball = { mode: 'fly', from: 0, x: 0.5, y: 0.35, vx: 0, vy: 0, at: 0, left: -1000, dir: 1 };
 const dropped = advance(lone, drop, 300).ball;
 check('a ball at rest falls towards the nearer planet', dropped.mode === 'fly' && dropped.y > 0.35);
 const passing: Ball = { mode: 'fly', from: 0, x: 0.2, y: 0.3, vx: 1.6, vy: 0, at: 0, left: -1000, dir: 1 };
 const passed = advance(lone, passing, 150).ball;
 check('a flight between two planets is pulled by both', passed.mode === 'fly' && Math.abs(passed.vy) < 1e-6 && passed.vx > 1.6);
-const skip = lone.concat([{ x: 0.5, y: 1.2, r: 0.05, orbit: 0.1, omega: 3, drift: null, moons: [], hue: 0 }]);
+const skip = lone.concat([{ x: 0.5, y: 1.2, r: 0.05, orbit: 0.1, omega: 3, drift: null, moons: [], hole: null, hue: 0 }]);
 const past: Ball = { mode: 'fly', from: 0, x: 0.5, y: 0.75, vx: 0, vy: 1.6, at: 0, left: -1000, dir: 1 };
 const skipped = flyOut(skip.map((p, i) => (i === 1 ? { ...p, x: 0.8 } : p)), past, 0);
 check('any planet catches, not only the next', skipped.caught && planetOf(skipped.ball) === 2);
@@ -105,6 +105,19 @@ check('a pair is opposite, crossing, or on two rings', chain.filter((p) => p.moo
 console.log('\nthe wire (§6)');
 check('a ball from the wire comes back as it went', JSON.stringify(cleanBall(fly)) === JSON.stringify(fly) && JSON.stringify(cleanBall(b0)) === JSON.stringify(b0));
 check('anything else is refused', cleanBall({ mode: 'orbit', planet: 9999, theta: 0, at: 0 }) === null && cleanBall({ mode: 'fly', from: 0, x: 'a' }) === null && cleanBall(null) === null && cleanBall({ mode: 'warp' }) === null);
+console.log('\nblack holes (§2.1)');
+check('from the middle stretch on, some black holes, never before', chain.slice(28).some((p) => p.hole) && chain.slice(0, 28).every((p) => !p.hole));
+check('some still, some moving', chain.some((p) => p.hole && !p.hole.drift) && chain.some((p) => p.hole?.drift) && (() => { const k = chain.find((p) => p.hole?.drift)!.hole!; return holeAt(k, 0).x !== holeAt(k, 900).x; })());
+check('on the screen, between a planet and the next', chain.every((p, i) => !p.hole || (p.hole.x - (p.hole.drift?.amp ?? 0) >= 0.05 && p.hole.x + (p.hole.drift?.amp ?? 0) <= 0.95 && p.hole.y > p.y && p.hole.y < chain[i + 1]!.y)));
+check('a black hole pulls harder than any planet', chain.every((p) => pullOf(p) < HOLE_PULL));
+{
+  const sky: Planet[] = [{ ...lone[0]!, hole: { x: 0.5, y: 0.3, drift: null } }, lone[1]!];
+  const fall = flyOut(sky, { mode: 'fly', from: 0, x: 0.5, y: 0.2, vx: 0, vy: 1.6, at: 0, left: -1000, dir: 1 }, 0);
+  check('touching a black hole loses the flight', fall.lost && planetOf(fall.ball) === 0);
+  const near = advance(sky, { mode: 'fly', from: 0, x: 0.35, y: 0.3, vx: 0, vy: 0, at: 0, left: -1000, dir: 1 }, 100).ball;
+  check('and it drags a flight passing by', near.mode === 'fly' && near.x > 0.35);
+}
+
 check('a drifting planet moves', (() => { const p = chain.find((q) => q.drift)!; return centreAt(p, 0).x !== centreAt(p, 700).x; })());
 
 if (failures > 0) throw new Error(`${failures} of ${checks} check(s) failed`);

@@ -18,9 +18,17 @@ export type Planet = {
   drift: { amp: number; periodMs: number; phase: number } | null;
   /** Guard moons circling wide of the orbit — none, one, or two higher up: touching one loses the flight. */
   moons: Moon[];
+  /** A black hole off the path between this planet and the next: it pulls harder, and touching it loses the flight. */
+  hole: Hole | null;
   /** Its colour's hue, for the drawing. */
   hue: number;
 };
+
+export type Hole = { x: number; y: number; drift: { amp: number; periodMs: number; phase: number } | null };
+
+/** A black hole's reach (touching it loses the flight) and its pull, a bit above the strongest planet's. */
+export const HOLE_R = 0.03;
+export const HOLE_PULL = 0.11;
 
 export type Moon = { ring: number; omega: number; phase: number };
 
@@ -54,6 +62,8 @@ const DRIFT_FROM = 25;
 const MOONS_FROM = 15;
 const MORE_MOONS_FROM = 50;
 const TWO_MOONS_FROM = 60;
+/** Planets past this one may have a black hole before the next, one in four. */
+const HOLES_FROM = 28;
 /** Difficulty reaches its top at this planet. */
 const HARDEST = 40;
 
@@ -93,10 +103,28 @@ export function buildChain(seed: number, length = CHAIN_LENGTH): Planet[] {
       omega: (2.8 + 3.2 * d) * (r() < 0.5 ? -1 : 1),
       drift: drifts ? { amp: Math.min(0.14, x - 0.12, 0.88 - x), periodMs: 2600 + r() * 1800, phase: r() * Math.PI * 2 } : null,
       moons: guarded ? guards(r, orbit, n >= TWO_MOONS_FROM && n % 2 === 0) : [],
+      hole: null,
       hue: Math.floor(r() * 360),
     });
   }
+  // Black holes, from their own draw so the planets stay as they were: half-way
+  // up to the next planet, on the far side of the screen from the straight path.
+  const h = rng(seed ^ 0x5bd1e995);
+  for (let n = HOLES_FROM; n < out.length - 1; n += 4) {
+    const a = out[n] as Planet;
+    const b = out[n + 1] as Planet;
+    const mid = (a.x + b.x) / 2;
+    const x = Math.min(0.88, Math.max(0.12, mid < 0.5 ? mid + 0.32 + h() * 0.08 : mid - 0.32 - h() * 0.08));
+    const moving = h() < 0.5;
+    a.hole = { x, y: (a.y + b.y) / 2, drift: moving ? { amp: Math.min(0.12, x - 0.08, 0.92 - x), periodMs: 3000 + h() * 2000, phase: h() * Math.PI * 2 } : null };
+  }
   return out;
+}
+
+/** Where a black hole is at `ms`. */
+export function holeAt(hole: Hole, ms: number): { x: number; y: number } {
+  if (!hole.drift) return { x: hole.x, y: hole.y };
+  return { x: hole.x + hole.drift.amp * Math.sin((ms / hole.drift.periodMs) * Math.PI * 2 + hole.drift.phase), y: hole.y };
 }
 
 /** A planet's guard moons: one, or a pair — opposite on one ring, crossing on one ring, or on two rings. */
@@ -209,7 +237,7 @@ export const viewFrom = (p: Planet): View => ({ bottom: p.y - 0.45, top: p.y + 1
  * Move the ball on to `ms`. A flight is integrated in fixed steps under the
  * pull of every planet in view; the first orbit it crosses catches it — any
  * planet, so a strong throw can skip one, and a weak one can fall back. A
- * guard moon touched loses it. Each
+ * guard moon or a black hole touched loses it. Each
  * try turns the other way round from the last.
  */
 export function advance(chain: readonly Planet[], b: Ball, ms: number, view?: View): Step {
@@ -241,6 +269,16 @@ export function advance(chain: readonly Planet[], b: Ball, ms: number, view?: Vi
       const g = pullOf(p) / Math.max(d2, p.r * p.r) / d;
       ax += dx * g;
       ay += dy * g;
+      if (p.hole) {
+        const k = holeAt(p.hole, at);
+        const hx = k.x - x;
+        const hy = k.y - y;
+        const hd = Math.hypot(hx, hy);
+        if (hd <= HOLE_R + BALL_R) return { ball: { mode: 'lost', planet: b.from, until: at + LOST_MS, dir: -b.dir }, caught: false, lost: true };
+        const hg = HOLE_PULL / (hd * hd) / hd;
+        ax += hx * hg;
+        ay += hy * hg;
+      }
     }
     vx += ax * dt;
     vy += ay * dt;
