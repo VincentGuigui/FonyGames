@@ -25,9 +25,9 @@ decision — *when* — and a miss costs a moment, never the round.
 ## 2. Core loop
 
 How to play (`card.ts`, [game-chrome.md](../../design/game-chrome.md) §2):
-concept *"Let go at the right moment and let gravity carry you up."* — tap to
-let go of your planet; planets pull you in, get caught higher up; climb higher
-than the others.
+concept *"Hop from planet to planet, to infinity and beyond."* — one tap to
+take off; planets pull you in; watch out for barren moons, satellites and black
+holes.
 
 1. The host starts; the referee draws **one seed**. Every phone builds the same
    chain of planets from it (`shared/orbitHop.ts`). 3·2·1, then **2 min**.
@@ -60,7 +60,7 @@ it); a tie goes to whoever got there first.
   the target moves.
 - From planet 15 on, one planet in three has a **guard moon** (two in three from
   planet 50): a small rock circling at 1.75× the orbit radius, at its own speed.
-  A flight that touches it is **lost**, like a miss. Drawn grey with a red glow.
+  A flight that touches it is **lost**, like a miss. Drawn as a barren grey moon, cracked.
 - From planet 60 on, one guarded planet in two has **two moons**: opposite on
   the same ring, crossing on the same ring (opposite ways), or on two rings
   (1.75× and 2.4× the orbit radius).
