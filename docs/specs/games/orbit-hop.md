@@ -58,6 +58,9 @@ it); a tie goes to whoever got there first.
 - Orbit radius `0.11 − 0.04·d`; angular speed `2.8 + 3.2·d` rad/s; ball speed 1.6 units/s.
 - From planet 25 on, one planet in three **drifts** sideways (a slow sine), so
   the target moves.
+- From planet 15 on, one planet in three has a **guard moon** (two in three from
+  planet 50): a small rock circling at 1.75× the orbit radius, at its own speed.
+  A flight that touches it is **lost**, like a miss. Drawn grey with a red glow.
 
 ## 3. Modes / variations
 

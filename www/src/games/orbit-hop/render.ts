@@ -1,10 +1,11 @@
-import { ballAt, centreAt, planetOf, rng, type Ball, type Planet } from '../../../../shared/orbitHop';
+import { MOON_R, ballAt, centreAt, moonAt, planetOf, rng, type Ball, type Planet } from '../../../../shared/orbitHop';
 
 /**
  * Orbit Hop's canvas. Spec: docs/specs/games/orbit-hop.md §4
  *
  * World units across the screen's width, `y` upwards; the camera follows the
- * ball's planet up the chain. Stars at two depths, planets as glowing discs,
+ * ball's planet up the chain. Stars at two depths, planets as glowing discs
+ * (some with a guard moon),
  * the player's avatar as the satellite, with its trail.
  */
 
@@ -70,6 +71,25 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
     ctx.arc(x, y, p.r * w, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
+    // The guard moon: a grey rock with a red warning glow.
+    const m = moonAt(p, s.ms);
+    if (m) {
+      const mx = toX(m.x);
+      const my = toY(m.y);
+      const rock = ctx.createRadialGradient(mx - MOON_R * w * 0.35, my - MOON_R * w * 0.35, MOON_R * w * 0.1, mx, my, MOON_R * w);
+      rock.addColorStop(0, '#E8E4EC');
+      rock.addColorStop(1, '#6E6878');
+      ctx.fillStyle = rock;
+      ctx.shadowColor = 'rgba(255, 60, 60, 0.9)';
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.arc(mx, my, MOON_R * w, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(255, 80, 80, 0.85)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
   }
 
   // The trail, then the ball: a streak in the player's colour, fading and
