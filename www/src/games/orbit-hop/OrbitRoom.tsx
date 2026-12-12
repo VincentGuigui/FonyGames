@@ -204,7 +204,6 @@ function OrbitRoomInner({ game: card, code }: { game: GameCard; code: string }):
         now={() => clientRef.current?.now() ?? Date.now()}
         report={(height) => clientRef.current?.send({ t: 'orbit-height', d: { roundId: state.roundId, height } })}
         sendBall={(ball) => clientRef.current?.send({ t: 'orbit-ball', d: { roundId: state.roundId, ball } })}
-        onEnd={room.isHost && state.mode === 'infinite' ? () => clientRef.current?.send({ t: 'orbit-end', d: { roundId: state.roundId } }) : null}
       />
     );
   }
@@ -238,11 +237,9 @@ type SkyProps = {
   now: () => number;
   report: (height: number) => void;
   sendBall: (ball: Ball) => void;
-  /** Infinite, for the host: end the round for everyone. */
-  onEnd: (() => void) | null;
 };
 
-function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report, sendBall, onEnd }: SkyProps): JSX.Element {
+function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report, sendBall }: SkyProps): JSX.Element {
   const text = useGameText();
   const canvas = useRef<HTMLCanvasElement>(null);
   const chain = useMemo(() => buildChain(state.seed, COURSES[state.mode]), [state.seed, state.mode]);
@@ -587,11 +584,6 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
         </p>
       )}
       {countdown > 0 && <p class="orbit__countdown" aria-live="assertive">{countdown}</p>}
-      {onEnd && countdown <= 0 && (
-        <button type="button" class="orbit__end" onClick={onEnd}>
-          {text({ en: 'End the game', fr: 'Terminer la partie' })}
-        </button>
-      )}
     </div>
   );
 }

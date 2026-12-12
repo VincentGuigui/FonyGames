@@ -1,6 +1,6 @@
 import { ORBIT_COUNTDOWN_MS, ORBIT_ROUND_MS, ORBIT_SYNC_MS, type ServerMessage } from '../shared/protocol';
 import { INFINITE_SEED, MIN_HOP_MS, PORTAL_HOPS } from '../shared/orbitHop';
-import { nextDeadline, onBall, onEnd, onHeight, toState, startOrbitHop, tick, type Ctx, type OrbitHop } from './orbitHop';
+import { nextDeadline, onBall, onHeight, onPlayerGone, toState, startOrbitHop, tick, type Ctx, type OrbitHop } from './orbitHop';
 
 /** Orbit Hop's referee. Spec: docs/specs/games/orbit-hop.md §6–§8 */
 
@@ -112,17 +112,13 @@ check('the next sync is due shortly, and nothing internal goes on the wire', (in
 inf.advance(ORBIT_SYNC_MS);
 await tick(inf.ctx);
 check('a milestone is sent once', inf.synced.at(-1)?.reached.length === 0 && inf.synced.length >= 2);
-await onEnd(inf.ctx, 1);
-check('the host ends it, and the highest wins', inf.s().phase === 'done' && inf.s().winner === A);
-const early = harness();
-await startOrbitHop(early.ctx, 1, [A, B], false, { mode: 'infinite' });
-await onEnd(early.ctx, 1);
-check('not during the countdown', early.s().phase === 'playing');
+await onPlayerGone(inf.ctx, B);
+inf.advance(ORBIT_SYNC_MS);
+await tick(inf.ctx);
+check('a player gone for good leaves the crowd, and the round goes on', JSON.stringify(inf.synced.at(-1)?.places) === JSON.stringify([0]) && inf.s().phase === 'playing');
 const norm = harness();
 await startOrbitHop(norm.ctx, 1, [A, B], false, { mode: 'nonsense' });
-norm.advance(ORBIT_COUNTDOWN_MS + 1000);
-await onEnd(norm.ctx, 1);
-check('junk is Normal, and Normal cannot be ended early', norm.s().mode === 'classic' && norm.s().phase === 'playing');
+check('junk is Normal', norm.s().mode === 'classic');
 
 if (failures > 0) throw new Error(`${failures} of ${checks} check(s) failed`);
 console.log(`\nall passed (${checks} checks)`);

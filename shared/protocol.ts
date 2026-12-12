@@ -428,8 +428,6 @@ export type ClientMessage =
   | { t: 'tale-pick'; d: { roundId: number; turn: number; hero: string } }
   /** Orbit Hop: my height after a catch (orbit-hop.md §6). */
   | { t: 'orbit-height'; d: { roundId: number; height: number } }
-  /** Orbit Hop, Infinite: the host ends the round (orbit-hop.md §3). */
-  | { t: 'orbit-end'; d: { roundId: number } }
   /** Orbit Hop: my ball after a launch, a catch or a loss, for the others to draw. */
   | { t: 'orbit-ball'; d: { roundId: number; ball: OrbitBall } }
   /** Popcorn: how many I have caught so far (popcorn.md §6). */
@@ -2234,7 +2232,6 @@ const CLIENT_TYPES = new Set([
   'popcorn-count',
   'orbit-height',
   'orbit-ball',
-  'orbit-end',
   'tale-pick',
   'beach-dig',
   'beach-act',
@@ -4481,7 +4478,7 @@ export type OrbitState = {
   phase: 'playing' | 'done';
   seed: number;
   startsAt: number;
-  /** Null in Infinite: no clock, the host ends it. */
+  /** Null in Infinite: no clock — each player leaves when they like. */
   endsAt: number | null;
   heights: Record<PlayerId, number>;
   /** When each reached their height (ms after the start): the earlier wins a tie. */

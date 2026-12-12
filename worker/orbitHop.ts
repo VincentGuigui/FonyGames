@@ -16,7 +16,8 @@ import { COURSES, INFINITE_SEED, MILESTONE, MIN_HOP_MS, PORTAL_HOPS, cleanBall, 
  *
  * It draws the seed and the start, keeps each player's height — only ever up,
  * never faster than the quickest honest hop — relays each ball for the others
- * to draw, and ends the round on the clock — or, in Infinite, when the host says.
+ * to draw, and ends the round on the clock. Infinite has none: each player
+ * leaves when they like, and the room goes when the last one has.
  * In Infinite it also syncs with Boards every `ORBIT_SYNC_MS`: its players'
  * places and the milestones they crossed go out, the other rooms' crowd and the
  * milestone tally come back and are relayed (§3.1).
@@ -146,11 +147,12 @@ async function syncNow(ctx: Ctx, s: OrbitHop): Promise<void> {
   await ctx.setAlarm(nextDeadline(s));
 }
 
-/** Infinite has no clock: the host ends it, once the countdown is over. */
-export async function onEnd(ctx: Ctx, roundId: number): Promise<void> {
+/** A player gone for good: no longer counted in the crowd other rooms see. */
+export async function onPlayerGone(ctx: Ctx, playerId: PlayerId): Promise<void> {
   const s = await ctx.load();
-  if (!s || s.roundId !== roundId || s.phase === 'done' || s.mode !== 'infinite' || ctx.now() < s.startsAt) return;
-  await finish(ctx, s);
+  if (!s?.places || !(playerId in s.places)) return;
+  delete s.places[playerId];
+  await ctx.save(s);
 }
 
 async function finish(ctx: Ctx, s: OrbitHop): Promise<void> {

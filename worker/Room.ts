@@ -199,7 +199,7 @@ import {
 import {
   nextDeadline as orbitDeadline,
   onBall as onOrbitBall,
-  onEnd as onOrbitEnd,
+  onPlayerGone as orbitPlayerGone,
   onHeight as onOrbitHeight,
   startOrbitHop,
   tick as orbitTick,
@@ -804,12 +804,6 @@ export class Room extends DurableObject<Env> {
         if (id) await onOrbitHeight(this.#orbitCtx(), id, msg.d.roundId, msg.d.height);
         return;
       }
-      case 'orbit-end': {
-        const id = this.#idOf(ws);
-        const hostId = (await this.ctx.storage.get<PlayerId>('hostId')) ?? null;
-        if (id && id === hostId) await onOrbitEnd(this.#orbitCtx(), msg.d.roundId);
-        return;
-      }
       case 'orbit-ball': {
         const id = this.#idOf(ws);
         if (id) await onOrbitBall(this.#orbitCtx(), id, msg.d.roundId, msg.d.ball);
@@ -1195,6 +1189,7 @@ export class Room extends DurableObject<Env> {
         await siegePlayerGone(this.#siegeCtx(), id);
         await slingPlayerGone(this.#slingCtx(), id);
         await cmPlayerGone(this.#cmCtx(), id);
+        await orbitPlayerGone(this.#orbitCtx(), id);
       }
     }
     if (changed) await this.#savePlayers(players);

@@ -120,21 +120,6 @@
   100% { opacity: 0; }
 }
 
-/* Infinite has no clock: the host ends it, from the bottom left, clear of the bar. */
-.orbit__end {
-  position: absolute;
-  left: calc(var(--space-3) + env(safe-area-inset-left));
-  bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
-  padding: var(--space-2) var(--space-3);
-  font: inherit;
-  font-size: var(--font-small);
-  color: #fff;
-  background: color-mix(in srgb, #fff 14%, transparent);
-  border: 1px solid color-mix(in srgb, #fff 30%, transparent);
-  border-radius: 999px;
-  cursor: pointer;
-}
-
 .orbit-options {
   display: flex;
   flex-direction: column;

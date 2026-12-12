@@ -43,7 +43,8 @@ holes.
    0.3 s of leaving). It then orbits that planet from where it arrived.
 6. If the flight ends without a catch (it leaves the screen on any side — top included — or flies 2.4 s), the
    ball is **lost**: 0.15 s later it is back orbiting the planet it left.
-7. At 3 min the round ends; in Infinite, when the host taps **End the game**.
+7. At 3 min the round ends. Infinite never ends: each player leaves with
+   Settings → Quit, and the room clears once the last one has gone.
 
 **Win condition:** highest planet reached when the round ends (falling back does not lower
 it); a tie goes to whoever got there first.
@@ -100,7 +101,7 @@ of the quickest honest climb (§8).
 | Mode | Blurb | Difference from core |
 | --- | --- | --- |
 | `classic` (Normal) | *3 minutes to get as high as you can.* | baseline: a random seed, 3 min |
-| `infinite` (Infinite) | *An endless map. Beat the world record.* | the fixed seed `INFINITE_SEED` — every room, every game is the same map; 5 000 planets; every difficulty threshold (in planets) ×3, so it hardens three times slower; orbits start half as fast again (4.2 rad/s, rising to the same 6 rad/s); no spin-up with time; no clock — the host's **End the game** button ends it for everyone, the highest wins |
+| `infinite` (Infinite) | *An endless map. Beat the world record.* | the fixed seed `INFINITE_SEED` — every room, every game is the same map; 5 000 planets; every difficulty threshold (in planets) ×3, so it hardens three times slower; orbits start half as fast again (4.2 rad/s, rising to the same 6 rad/s); no spin-up with time; no clock and no end — each player leaves with Settings → Quit; a player gone for good drops out of the crowd other rooms see |
 
 ### 3.1 Infinite: the crowd and the milestones
 
@@ -164,7 +165,6 @@ One tap anywhere on the canvas. Nothing else.
 | --- | --- | --- | --- |
 | `orbit-height` | client → server | `{roundId, height}` | My height after a catch |
 | `orbit-ball` | client → server | `{roundId, ball}` | My ball after a launch, a catch or a loss |
-| `orbit-end` | client → server | `{roundId}` | Infinite: the host ends the round |
 | `orbit-crowd` | server → all | `{roundId, crowd, milestones}` | Infinite, every 2 s: `[planet, players]` from other rooms, `[level, players]` ever |
 | `orbit-hop` | server → all | state | Seed, clock, every player's height and when they reached it, phase, winner |
 | `orbit-ball` | server → all | `{roundId, id, ball}` | A player's ball, checked and relayed |
