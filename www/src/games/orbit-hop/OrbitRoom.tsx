@@ -93,7 +93,16 @@ function Options({ value, onChange, editable }: { value: Options; onChange: (o: 
 type Effects = { grapples: number; autopilot: number; spinUntil: number; heavyUntil: number; moonUntil: number };
 const noEffects = (): Effects => ({ grapples: 0, autopilot: 0, spinUntil: 0, heavyUntil: 0, moonUntil: 0 });
 /** A trip that ignores gravity: the rocket up the chain, or the grapple's beam. */
-type Travel = { kind: 'rocket'; from: number; to: number; start: number } | { kind: 'grapple'; from: number; target: number; x: number; y: number };
+type Travel =
+  | { kind: 'rocket'; from: number; to: number; start: number }
+  | { kind: 'grapple'; from: number; target: number; x: number; y: number }
+  /** The portal: the satellite scatters, the sky scrolls up to the far planet, it gathers again there. */
+  | { kind: 'portal'; from: number; to: number; start: number; x: number; y: number };
+/** The portal's three beats: scatter, scroll, gather. */
+const PORTAL_OUT_MS = 600;
+const PORTAL_SCROLL_MS = 3000;
+const PORTAL_IN_MS = 600;
+const smooth = (t: number): number => t * t * (3 - 2 * t);
 /** How long a bonus or malus is announced. */
 const TOAST_MS = 1600;
 
@@ -332,8 +341,8 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
     else if (kind === 'moon') f.moonUntil = ms + MOON_MS;
     else if (kind === 'rocket') travel.current = { kind: 'rocket', from: n, to: Math.min(last, n + ROCKET_HOPS), start: ms };
     else if (kind === 'portal') {
-      placeAt(Math.min(last, n + PORTAL_HOPS), ms);
-      arrive(Math.min(last, n + PORTAL_HOPS), ms);
+      const at = ballAt(chain, ball.current, ms);
+      travel.current = { kind: 'portal', from: n, to: Math.min(last, n + PORTAL_HOPS), start: ms, ...at };
     } else if (kind === 'fall') placeAt(Math.max(0, n - FALL_HOPS), ms);
   };
 
@@ -394,6 +403,10 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
       // Leaving the screen, any side, loses the flight.
       const view = { bottom: camY.current, top: camY.current + h / w };
       let beam: { x: number; y: number } | null = null;
+      let burst: { x: number; y: number; k: number; out: boolean } | null = null;
+      let hidden = false;
+      /** Where the camera looks, when a trip says so rather than the ball's planet. */
+      let focusY: number | null = null;
 
       const trip = travel.current;
       if (trip?.kind === 'rocket') {
@@ -411,6 +424,27 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
           climbTo(trip.from + k);
           ball.current = { mode: 'fly', from: trip.from + k, x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, vx: 0, vy: 0, at: ms, left: ms, dir: ball.current.mode === 'orbit' ? ball.current.dir : 1 };
         }
+      } else if (trip?.kind === 'portal') {
+        const t = ms - trip.start;
+        const fromY = (chain[trip.from] as Planet).y;
+        const to = chain[trip.to] as Planet;
+        hidden = true;
+        if (t < PORTAL_OUT_MS) {
+          burst = { x: trip.x, y: trip.y, k: t / PORTAL_OUT_MS, out: true };
+          focusY = fromY;
+        } else if (t < PORTAL_OUT_MS + PORTAL_SCROLL_MS) {
+          focusY = fromY + (to.y - fromY) * smooth((t - PORTAL_OUT_MS) / PORTAL_SCROLL_MS);
+        } else if (t < PORTAL_OUT_MS + PORTAL_SCROLL_MS + PORTAL_IN_MS) {
+          const c = centreAt(to, ms);
+          burst = { x: c.x, y: c.y - to.orbit, k: (t - PORTAL_OUT_MS - PORTAL_SCROLL_MS) / PORTAL_IN_MS, out: false };
+          focusY = to.y;
+        } else {
+          travel.current = null;
+          hidden = false;
+          placeAt(trip.to, ms);
+          arrive(trip.to, ms);
+        }
+        if (travel.current) trail.current = [];
       } else if (trip?.kind === 'grapple') {
         // Reeled in along the beam: gravity, moons and holes ignored.
         const target = chain[trip.target] as Planet;
@@ -460,15 +494,16 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
         }
       }
 
-      if (ball.current.mode !== 'lost') {
+      if (ball.current.mode !== 'lost' && !hidden) {
         trail.current.push(ballAt(world, ball.current, ms));
         if (trail.current.length > TRAIL) trail.current.shift();
       } else trail.current = [];
 
       // The camera keeps the ball's planet low on the screen, gliding up as it climbs.
       const home = chain[planetOf(ball.current)] as Planet;
-      const target = home.y - (h / w) * 0.22;
-      camY.current += (target - camY.current) * Math.min(1, dt * 3);
+      const target = (focusY ?? home.y) - (h / w) * 0.22;
+      // A portal's scroll is paced by the trip itself, not eased after it.
+      camY.current = focusY !== null ? target : camY.current + (target - camY.current) * Math.min(1, dt * 3);
 
       // The others fly on from what they last sent, on the same clock.
       const flock: { x: number; y: number; avatar: string; colour: string }[] = [];
@@ -487,6 +522,8 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
         chain: world,
         used: used.current,
         beam,
+        burst,
+        hidden,
         aiming: f.grapples > 0 && !travel.current,
         ball: ball.current,
         ms,

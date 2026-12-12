@@ -62,6 +62,9 @@ function drawCrowd(ctx: CanvasRenderingContext2D, cx: number, cy: number, r0: nu
   ctx.fill();
 }
 
+/** How many sparks a portal scatters the satellite into. */
+const PORTAL_SPARKS = 18;
+
 const EMOJI_FONT = 'system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
 
 /** How far behind the avatar its trail reaches, in CSS pixels. */
@@ -85,6 +88,10 @@ export type Scene = {
   used: ReadonlySet<number>;
   /** The grapple's beam, to this point, while it reels the ball in. */
   beam: { x: number; y: number } | null;
+  /** The portal: the satellite scattering (`out`) or gathering, `k` 0..1 through it. */
+  burst: { x: number; y: number; k: number; out: boolean } | null;
+  /** The satellite is between portals: not drawn. */
+  hidden: boolean;
   /** Holding a grapple: the planets glow as targets. */
   aiming: boolean;
   /** The other players' satellites, drawn smaller and fainter. */
@@ -283,6 +290,29 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
     }
     ctx.globalAlpha = 1;
   }
+  if (s.burst) {
+    // Sparks in the player's colour flying out from the satellite, or in to where it reappears.
+    const spread = s.burst.out ? s.burst.k : 1 - s.burst.k;
+    const cx = toX(s.burst.x);
+    const cy = toY(s.burst.y);
+    ctx.fillStyle = s.colour;
+    for (let k = 0; k < PORTAL_SPARKS; k++) {
+      const a = (k / PORTAL_SPARKS) * Math.PI * 2 + spread * 2;
+      const r = (8 + spread * 0.18 * w) * (0.7 + 0.3 * ((k * 7) % 5) / 4);
+      ctx.globalAlpha = s.burst.out ? 1 - s.burst.k : s.burst.k;
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 2.5 + 2 * (1 - spread), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    // The avatar itself fades out as it scatters, in as it gathers.
+    ctx.globalAlpha = s.burst.out ? Math.max(0, 1 - s.burst.k * 2) : Math.max(0, s.burst.k * 2 - 1);
+    ctx.font = `${Math.round(0.055 * w)}px ${EMOJI_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(s.avatar, cx, cy);
+    ctx.globalAlpha = 1;
+  }
   if (s.beam && s.ball.mode !== 'lost') {
     const b = ballAt(s.chain, s.ball, s.ms);
     ctx.strokeStyle = 'rgba(120, 230, 255, 0.8)';
@@ -294,7 +324,7 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
     ctx.stroke();
     ctx.setLineDash([]);
   }
-  if (s.ball.mode !== 'lost') {
+  if (s.ball.mode !== 'lost' && !s.hidden) {
     const b = ballAt(s.chain, s.ball, s.ms);
     const bx = toX(b.x);
     const by = toY(b.y);

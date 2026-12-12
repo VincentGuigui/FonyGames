@@ -85,7 +85,7 @@ shows under the status bar.
 | 🪝 | Grapple (bonus) | until used, one charge | My next tap **on a planet** — any one on screen, higher or lower — fires a beam that reels my satellite straight to it at 2.4 units/s, ignoring gravity, moons, black holes and other planets. A tap elsewhere is a normal let-go. | charges add up |
 | 🤖 | Autopilot (bonus) | 10 hops | Lets go by itself, only when the flight lands higher. My own taps still work. | +10 hops |
 | 🚀 | Rocket (bonus) | 4.5 s (15 planets × 0.3 s) | +15 planets, straight up, ignoring everything. | — |
-| 🌀 | Portal (bonus) | instant | +20 planets. | — |
+| 🌀 | Portal (bonus) | 4.2 s | +20 planets: the satellite bursts into sparks (0.6 s), the sky scrolls up to the far planet (3 s), the sparks gather and it reappears in orbit there (0.6 s). | — |
 | ⬇️ | Fall (malus) | instant | −5 planets; the best height is kept, only time is lost. | — |
 | 🌪️ | Spin (malus) | 5 s | My orbit turns twice as fast: half the window to let go. | the end restarts, no stacking |
 | 🧲 | Heavy (malus) | 5 s | Gravity (planets and black holes) ×1.8 on my flights. | the end restarts |
