@@ -121,14 +121,13 @@ host, `worker/` → Cloudflare. Nothing else ships; nothing outside `docs/` docu
    timing or win rule gets a test in the same commit series.
 5. **Document.** Update the spec and any affected doc in the same commit series.
 6. **Push & ship.** Work on a `feat/` · `fix/` · `docs/` · `chore/` branch, push
-   it, then merge into **`main`** (trunk, deploys nothing). To publish,
-   fast-forward `dev` from `main`, and `prod` from `main` to release. Never
-   commit to `main`/`dev`/`prod` directly; open a PR only when asked
-   ([commits.md](./docs/conventions/commits.md) ·
-   [deployment.md](./docs/deployment.md)). **Merging into `dev` or `prod` —
-   deploying — happens only when the maintainer asks, explicitly, in that
-   message.** Landing on `main` is not a request to publish, however finished it
-   looks or however routine the last few deploys were. In doubt, ask.
+   it, merge into **`main`** (trunk, deploys nothing), **then check out `dev`
+   locally and merge `main` into it — without pushing.** Publishing is pushing
+   `main` to `dev`, then to `prod`. Never commit to `main`/`dev`/`prod`
+   directly; PRs only when asked ([commits.md](./docs/conventions/commits.md) ·
+   [deployment.md](./docs/deployment.md)). **Deploying happens only when the
+   maintainer asks, explicitly, in that message** — landing on `main` is not a
+   request to publish, however routine the last deploys were. In doubt, ask.
 
 ### Reporting what you verified
 

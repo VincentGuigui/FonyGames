@@ -39,6 +39,10 @@ Publishing is a separate, deliberate act: fast-forward `dev` from `main` to put
 it on the dev host, and `prod` from `main` to release. Neither `dev` nor `prod`
 is ever developed on directly.
 
+After a merge into `main`, the working copy goes back to a **local** `dev`
+with `main` merged in — the maintainer's resting point. That local merge is not
+pushed: pushing `dev` is the deploy, and it waits to be asked for.
+
 The workflow can also be run manually (`workflow_dispatch`) — useful after
 rotating a credential — but a job guard makes it a no-op unless it is run from
 `dev` or `prod`.
