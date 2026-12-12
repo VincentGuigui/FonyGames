@@ -99,7 +99,7 @@ type Travel =
   /** The portal: the satellite scatters, the sky scrolls up to the far planet, it gathers again there. */
   | { kind: 'portal'; from: number; to: number; start: number; x: number; y: number };
 /** The portal's three beats: scatter, scroll, gather. */
-const PORTAL_OUT_MS = 600;
+const PORTAL_OUT_MS = 900;
 const PORTAL_SCROLL_MS = 3000;
 const PORTAL_IN_MS = 600;
 const smooth = (t: number): number => t * t * (3 - 2 * t);
