@@ -6,7 +6,7 @@
 | **Catchy sentence** | *Tap to let go. Catch the next planet. Climb* |
 | **Illustration** | `www/src/games/orbit-hop/art/card.svg` — a column of glowing planets climbing into a starry sky, a bright ball leaving one orbit on a dotted straight line towards the next |
 | **Players** | 1–8 |
-| **Round length** | 2 min |
+| **Round length** | 3 min (Normal) · open-ended (Infinite) |
 | **Inputs** | touch (one tap) |
 | **Accent colour** | `#7C5CFF` |
 | **Status** | building |
@@ -19,7 +19,7 @@ Cross a planet's orbit and you are caught: higher up if you aimed well, two
 planets higher on a lucky slingshot, back down if you fell short. Lost in space,
 you are back on your last planet at once. Everyone climbs the same chain
 of planets, which tightens and speeds up the higher it goes; the bar on the
-side shows who is where. Two minutes, highest wins. One gesture, one
+side shows who is where. Three minutes, highest wins — or the endless Infinite map. One gesture, one
 decision — *when* — and a miss costs a moment, never the round.
 
 ## 2. Core loop
@@ -30,9 +30,9 @@ take off; planets pull you in; watch out for barren moons and black
 holes.
 
 1. The host starts; the referee draws **one seed**. Every phone builds the same
-   chain of planets from it (`shared/orbitHop.ts`). 3·2·1, then **2 min**.
+   chain of planets from it (`shared/orbitHop.ts`). 3·2·1, then **3 min** (Infinite: no clock).
 2. My satellite — **my avatar** — **orbits** my current planet at its orbit
-   radius, at the planet's own speed, sped up over the round (×1.7 by the end).
+   radius, at the planet's own speed, sped up over the round (×1.7 after 3 min; Infinite does not speed up with time).
    Its turning direction flips after every try, caught or lost.
 3. **Tap**: it leaves along its tangent at a fixed speed.
 4. In flight, **every planet within about a screen's height pulls on it**
@@ -43,9 +43,9 @@ holes.
    0.3 s of leaving). It then orbits that planet from where it arrived.
 6. If the flight ends without a catch (it leaves the screen on any side — top included — or flies 2.4 s), the
    ball is **lost**: 0.15 s later it is back orbiting the planet it left.
-7. At 2 min the round ends.
+7. At 3 min the round ends; in Infinite, when the host taps **End the game**.
 
-**Win condition:** highest planet reached at 2 min (falling back does not lower
+**Win condition:** highest planet reached when the round ends (falling back does not lower
 it); a tie goes to whoever got there first.
 **Scoring:** planets reached.
 
@@ -74,7 +74,8 @@ it); a tie goes to whoever got there first.
 
 | Mode | Blurb | Difference from core |
 | --- | --- | --- |
-| `classic` | *Highest planet in two minutes* | baseline, the only mode |
+| `classic` (Normal) | *Highest planet in three minutes* | baseline: a random seed, 3 min |
+| `infinite` (Infinite) | *One endless map, always the same, no clock* | the fixed seed `INFINITE_SEED` — every room, every game is the same map; 5 000 planets; every difficulty threshold (in planets) ×3, so it hardens three times slower; no spin-up with time; no clock — the host's **End the game** button ends it for everyone, the highest wins |
 
 ## 4. Screens
 
@@ -99,6 +100,7 @@ One tap anywhere on the canvas. Nothing else.
 | --- | --- | --- | --- |
 | `orbit-height` | client → server | `{roundId, height}` | My height after a catch |
 | `orbit-ball` | client → server | `{roundId, ball}` | My ball after a launch, a catch or a loss |
+| `orbit-end` | client → server | `{roundId}` | Infinite: the host ends the round |
 | `orbit-hop` | server → all | state | Seed, clock, every player's height and when they reached it, phase, winner |
 | `orbit-ball` | server → all | `{roundId, id, ball}` | A player's ball, checked and relayed |
 

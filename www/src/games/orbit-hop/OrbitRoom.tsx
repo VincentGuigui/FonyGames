@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
-import { ORBIT_MAX_PLAYERS, ORBIT_MIN_PLAYERS, type OrbitState, type ServerMessage } from '../../../../shared/protocol';
+import { ORBIT_MAX_PLAYERS, ORBIT_MIN_PLAYERS, ORBIT_MODES, type OrbitMode, type OrbitState, type ServerMessage } from '../../../../shared/protocol';
 import { enoughToStart } from '../../../../shared/players';
-import { advance, ballAt, buildChain, launch, planetOf, startBall, type Ball, type Planet } from '../../../../shared/orbitHop';
+import { COURSES, advance, ballAt, buildChain, launch, normaliseOrbitMode, planetOf, startBall, type Ball, type Planet } from '../../../../shared/orbitHop';
+import { useLobbyOptions } from '../../core/room/useLobbyOptions';
 import { useGameRoom } from '../../core/room/useRoom';
 import { useSoloTesting } from '../../core/useSolo';
 import { RoomGate } from '../../lobby/RoomGate';
@@ -25,6 +26,39 @@ import './orbit-hop.css';
  */
 
 loadAvatarColors();
+
+type Options = { mode: OrbitMode };
+const DEFAULT_OPTIONS: Options = { mode: 'classic' };
+const normaliseOptions = (raw: unknown): Options => ({ mode: normaliseOrbitMode(raw) });
+
+const MODE_TEXT: Record<OrbitMode, { name: { en: string; fr: string }; blurb: { en: string; fr: string } }> = {
+  classic: { name: { en: 'Normal', fr: 'Normal' }, blurb: { en: 'Highest planet in three minutes', fr: 'La plus haute planète en trois minutes' } },
+  infinite: { name: { en: 'Infinite', fr: 'Infini' }, blurb: { en: 'One endless map, always the same, no clock', fr: 'Une carte sans fin, toujours la même, sans chrono' } },
+};
+
+function Options({ value, onChange, editable }: { value: Options; onChange: (o: Options) => void; editable: boolean }): JSX.Element {
+  const text = useGameText();
+  return (
+    <fieldset class="orbit-options" disabled={!editable}>
+      <legend class="orbit-options__legend">{text({ en: 'Mode', fr: 'Mode' })}</legend>
+      {ORBIT_MODES.map((mode) => (
+        <button
+          key={mode}
+          type="button"
+          role="radio"
+          aria-checked={value.mode === mode}
+          class={`orbit-options__mode${value.mode === mode ? ' orbit-options__mode--on' : ''}`}
+          disabled={!editable}
+          onClick={() => onChange({ mode })}
+        >
+          <b>{text(MODE_TEXT[mode].name)}</b>
+          <span>{text(MODE_TEXT[mode].blurb)}</span>
+        </button>
+      ))}
+      {!editable && <p class="howto__aside">{text({ en: 'The host picks the mode.', fr: 'L’hôte choisit le mode.' })}</p>}
+    </fieldset>
+  );
+}
 
 /** Points kept for the trail; the drawing trims it to its length on screen. */
 const TRAIL = 120;
@@ -57,9 +91,10 @@ function OrbitRoomInner({ game: card, code }: { game: GameCard; code: string }):
   const nameOf = (id: string): string => players.find((p) => p.id === id)?.name ?? text({ en: 'Someone', fr: 'Quelqu’un' });
   const avatarOf = (id: string): string => players.find((p) => p.id === id)?.avatar ?? '🙂';
 
+  const [options, setOptions] = useLobbyOptions<Options>(room, normaliseOptions, DEFAULT_OPTIONS);
   const start = useCallback(() => {
-    clientRef.current?.send({ t: 'start', d: { mode: 'orbit', solo } });
-  }, [solo]);
+    clientRef.current?.send({ t: 'start', d: { mode: 'orbit', solo, orbit: { ...options } } });
+  }, [solo, options]);
   const canStart = room.isHost && enoughToStart(room.connected, [ORBIT_MIN_PLAYERS, ORBIT_MAX_PLAYERS], solo);
 
   if (state && state.phase === 'done') {
@@ -95,6 +130,7 @@ function OrbitRoomInner({ game: card, code }: { game: GameCard; code: string }):
         now={() => clientRef.current?.now() ?? Date.now()}
         report={(height) => clientRef.current?.send({ t: 'orbit-height', d: { roundId: state.roundId, height } })}
         sendBall={(ball) => clientRef.current?.send({ t: 'orbit-ball', d: { roundId: state.roundId, ball } })}
+        onEnd={room.isHost && state.mode === 'infinite' ? () => clientRef.current?.send({ t: 'orbit-end', d: { roundId: state.roundId } }) : null}
       />
     );
   }
@@ -112,6 +148,7 @@ function OrbitRoomInner({ game: card, code }: { game: GameCard; code: string }):
       canStart={canStart}
       startLabel={t.common.startRound}
       onStart={start}
+      extras={<Options value={options} onChange={setOptions} editable={room.isHost} />}
     />
   );
 }
@@ -125,12 +162,14 @@ type SkyProps = {
   now: () => number;
   report: (height: number) => void;
   sendBall: (ball: Ball) => void;
+  /** Infinite, for the host: end the round for everyone. */
+  onEnd: (() => void) | null;
 };
 
-function Sky({ card, state, me, avatarOf, others, now, report, sendBall }: SkyProps): JSX.Element {
+function Sky({ card, state, me, avatarOf, others, now, report, sendBall, onEnd }: SkyProps): JSX.Element {
   const text = useGameText();
   const canvas = useRef<HTMLCanvasElement>(null);
-  const chain = useMemo(() => buildChain(state.seed), [state.seed]);
+  const chain = useMemo(() => buildChain(state.seed, COURSES[state.mode]), [state.seed, state.mode]);
   const ball = useRef<Ball>(startBall());
   const trail = useRef<{ x: number; y: number }[]>([]);
   const camY = useRef(0);
@@ -164,7 +203,7 @@ function Sky({ card, state, me, avatarOf, others, now, report, sendBall }: SkyPr
     setHeight(0);
   }, [state.roundId]);
 
-  const live = (ms: number): boolean => ms >= 0 && ms < stateRef.current.endsAt - stateRef.current.startsAt;
+  const live = (ms: number): boolean => ms >= 0 && ms < (stateRef.current.endsAt ?? Infinity) - stateRef.current.startsAt;
 
   const onDown = (e: PointerEvent): void => {
     e.preventDefault();
@@ -255,7 +294,9 @@ function Sky({ card, state, me, avatarOf, others, now, report, sendBall }: SkyPr
   }, [chain, colour, avatar, reduced, others, card.accent]);
 
   const countdown = Math.ceil((state.startsAt - clock) / 1000);
-  const left = Math.max(0, Math.ceil((state.endsAt - clock) / 1000));
+  // Normal counts down; Infinite counts up.
+  const secs = state.endsAt === null ? Math.max(0, Math.floor((clock - state.startsAt) / 1000)) : Math.max(0, Math.ceil((state.endsAt - clock) / 1000));
+  const shown = state.endsAt === null ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` : `${secs} s`;
   // The height bar: everyone's avatar at their height.
   const heights = { ...state.heights, [me]: Math.max(height, state.heights[me] ?? 0) };
   const top = Math.max(5, ...Object.values(heights)) + 2;
@@ -263,7 +304,7 @@ function Sky({ card, state, me, avatarOf, others, now, report, sendBall }: SkyPr
   return (
     <div class="orbit" style={{ '--game-accent': card.accent } as JSX.CSSProperties}>
       <StatusBar
-        status={text({ en: `⏱ ${left} s · 🪐 ${heights[me]}`, fr: `⏱ ${left} s · 🪐 ${heights[me]}` })}
+        status={text({ en: `⏱ ${shown} · 🪐 ${heights[me]}`, fr: `⏱ ${shown} · 🪐 ${heights[me]}` })}
         title={card.title}
         concept={card.concept}
         rules={card.rules}
@@ -279,6 +320,11 @@ function Sky({ card, state, me, avatarOf, others, now, report, sendBall }: SkyPr
         ))}
       </ol>
       {countdown > 0 && <p class="orbit__countdown" aria-live="assertive">{countdown}</p>}
+      {onEnd && countdown <= 0 && (
+        <button type="button" class="orbit__end" onClick={onEnd}>
+          {text({ en: 'End the game', fr: 'Terminer la partie' })}
+        </button>
+      )}
     </div>
   );
 }

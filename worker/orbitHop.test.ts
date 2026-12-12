@@ -1,6 +1,6 @@
 import { ORBIT_COUNTDOWN_MS, ORBIT_ROUND_MS, type ServerMessage } from '../shared/protocol';
-import { MIN_HOP_MS } from '../shared/orbitHop';
-import { nextDeadline, onBall, onHeight, startOrbitHop, tick, type Ctx, type OrbitHop } from './orbitHop';
+import { INFINITE_SEED, MIN_HOP_MS } from '../shared/orbitHop';
+import { nextDeadline, onBall, onEnd, onHeight, startOrbitHop, tick, type Ctx, type OrbitHop } from './orbitHop';
 
 /** Orbit Hop's referee. Spec: docs/specs/games/orbit-hop.md §6–§8 */
 
@@ -40,7 +40,7 @@ function harness() {
 console.log('\nstarting (§2)');
 const h = harness();
 await startOrbitHop(h.ctx, 1, [A, B]);
-check('a seed, 2 min after the countdown, everyone on planet 0', h.s().heights[A] === 0 && h.s().endsAt - h.s().startsAt === ORBIT_ROUND_MS && h.s().startsAt === h.now() + ORBIT_COUNTDOWN_MS && nextDeadline(h.s()) === h.s().endsAt);
+check('Normal: a random seed, 3 min after the countdown, everyone on planet 0', h.s().heights[A] === 0 && (h.s().endsAt ?? 0) - h.s().startsAt === ORBIT_ROUND_MS && h.s().mode === 'classic' && h.s().startsAt === h.now() + ORBIT_COUNTDOWN_MS && nextDeadline(h.s()) === h.s().endsAt);
 check('one player can play alone', await startOrbitHop(harness().ctx, 1, [A]));
 
 console.log('\nheights (§6, §8)');
@@ -84,6 +84,26 @@ await onHeight(t.ctx, A, 1, 6);
 t.advance(ORBIT_ROUND_MS);
 await tick(t.ctx);
 check('level, the one who got there first', t.s().winner === B);
+
+console.log('\ninfinite (§3)');
+const inf = harness();
+await startOrbitHop(inf.ctx, 1, [A, B], false, { mode: 'infinite' });
+check('the fixed seed, every time, and no clock', inf.s().mode === 'infinite' && inf.s().seed === INFINITE_SEED && inf.s().endsAt === null && nextDeadline(inf.s()) === Infinity);
+inf.advance(ORBIT_COUNTDOWN_MS + 10 * 60_000);
+check('it never ends by itself', !(await tick(inf.ctx)) && inf.s().phase === 'playing');
+await onHeight(inf.ctx, A, 1, 400);
+check('heights still count, past the classic chain', inf.s().heights[A] === 400);
+await onEnd(inf.ctx, 1);
+check('the host ends it, and the highest wins', inf.s().phase === 'done' && inf.s().winner === A);
+const early = harness();
+await startOrbitHop(early.ctx, 1, [A, B], false, { mode: 'infinite' });
+await onEnd(early.ctx, 1);
+check('not during the countdown', early.s().phase === 'playing');
+const norm = harness();
+await startOrbitHop(norm.ctx, 1, [A, B], false, { mode: 'nonsense' });
+norm.advance(ORBIT_COUNTDOWN_MS + 1000);
+await onEnd(norm.ctx, 1);
+check('junk is Normal, and Normal cannot be ended early', norm.s().mode === 'classic' && norm.s().phase === 'playing');
 
 if (failures > 0) throw new Error(`${failures} of ${checks} check(s) failed`);
 console.log(`\nall passed (${checks} checks)`);

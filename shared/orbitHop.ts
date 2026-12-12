@@ -2,9 +2,11 @@
  * Orbit Hop's chain of planets and its ball. Spec: docs/specs/games/orbit-hop.md §2
  *
  * Pure, shared by the phones (which fly) and the tests. The chain comes from the
- * round's seed, the same on every phone. Units: `x` 0..1 across the screen, `y`
+ * round's seed (Infinite's is fixed), the same on every phone. Units: `x` 0..1 across the screen, `y`
  * upwards, one unit being the screen's width; time in ms since the start.
  */
+
+import type { OrbitMode } from './protocol';
 
 export type Planet = {
   x: number;
@@ -36,7 +38,23 @@ export type Moon = { ring: number; omega: number; phase: number };
 export const MOON_R = 0.022;
 export const BALL_R = 0.02;
 
-export const CHAIN_LENGTH = 300;
+/**
+ * A course: how long the chain is, how slowly it hardens (every threshold, in
+ * planets, multiplied by `pace`) and how much faster the orbits spin by the end
+ * of a timed round.
+ */
+export type Course = { length: number; pace: number; spinUp: number };
+export const COURSES: Record<OrbitMode, Course> = {
+  classic: { length: 300, pace: 1, spinUp: 0.7 },
+  // Endless in practice; hardens three times slower; no clock to spin up with.
+  infinite: { length: 5000, pace: 3, spinUp: 0 },
+};
+/** Infinite's one map: the same on every phone, in every room, every time. */
+export const INFINITE_SEED = 20261212;
+export const CHAIN_LENGTH = COURSES.classic.length;
+
+/** A built chain, carrying its course's spin-up. */
+export type Chain = readonly Planet[] & { readonly spinUp?: number };
 /** How fast the ball flies, units a second. */
 export const BALL_SPEED = 1.6;
 /** A flight that has caught nothing by then is lost. */
@@ -45,9 +63,8 @@ export const FLIGHT_MS = 2400;
 export const GRAVITY = 0.8;
 /** Planets within this height of the ball pull it: about the screen. */
 const VIEW = 1.2;
-/** How much faster the orbits spin by the end of the round, and over how long. */
-const SPIN_UP = 0.7;
-const SPIN_RAMP_MS = 120_000;
+/** Over how long the orbits spin up, then hold that speed. */
+const SPIN_RAMP_MS = 180_000;
 /** The flight's integration step. */
 const STEP_MS = 4;
 /** The planet just left cannot catch the ball back straight away. */
@@ -56,16 +73,6 @@ const HOME_MS = 300;
 export const LOST_MS = 150;
 /** The quickest honest hop: the referee's bound on a claimed height. */
 export const MIN_HOP_MS = 250;
-/** Planets past this one start to drift. */
-const DRIFT_FROM = 25;
-/** Planets past this one may have a guard moon; past the second, more of them; past the third, some have two. */
-const MOONS_FROM = 15;
-const MORE_MOONS_FROM = 50;
-const TWO_MOONS_FROM = 60;
-/** Planets past this one may have a black hole before the next, one in four. */
-const HOLES_FROM = 28;
-/** Difficulty reaches its top at this planet. */
-const HARDEST = 40;
 
 export function rng(seed: number): () => number {
   let a = seed >>> 0;
@@ -78,7 +85,16 @@ export function rng(seed: number): () => number {
   };
 }
 
-export function buildChain(seed: number, length = CHAIN_LENGTH): Planet[] {
+export function buildChain(seed: number, course: Course = COURSES.classic): Chain {
+  const { length, pace } = course;
+  // Where things start, in planets: drift, guard moons (more, then pairs), black
+  // holes, and where the difficulty tops out.
+  const DRIFT_FROM = 25 * pace;
+  const MOONS_FROM = 15 * pace;
+  const MORE_MOONS_FROM = 50 * pace;
+  const TWO_MOONS_FROM = 60 * pace;
+  const HOLES_FROM = 28 * pace;
+  const HARDEST = 40 * pace;
   const r = rng(seed);
   const out: Planet[] = [];
   let y = 0;
@@ -118,7 +134,7 @@ export function buildChain(seed: number, length = CHAIN_LENGTH): Planet[] {
     const moving = h() < 0.5;
     a.hole = { x, y: (a.y + b.y) / 2, drift: moving ? { amp: Math.min(0.12, x - 0.08, 0.92 - x), periodMs: 3000 + h() * 2000, phase: h() * Math.PI * 2 } : null };
   }
-  return out;
+  return Object.assign(out, { spinUp: course.spinUp });
 }
 
 /** Where a black hole is at `ms`. */
@@ -181,19 +197,24 @@ export const planetOf = (b: Ball): number => (b.mode === 'fly' ? b.from : b.plan
 
 /**
  * Turning time: the round's clock, sped up as it runs — the orbits spin
- * `1 + SPIN_UP` times as fast at the end as at the start.
+ * `1 + up` times as fast after `SPIN_RAMP_MS`, and hold there.
  */
-const spinAt = (ms: number): number => ms + (SPIN_UP * ms * ms) / (2 * SPIN_RAMP_MS);
+function spinAt(ms: number, up: number): number {
+  if (ms <= SPIN_RAMP_MS) return ms + (up * ms * ms) / (2 * SPIN_RAMP_MS);
+  return SPIN_RAMP_MS * (1 + up / 2) + (1 + up) * (ms - SPIN_RAMP_MS);
+}
 
-const angleAt = (p: Planet, b: { theta: number; dir: number; at: number }, ms: number): number =>
-  b.theta + (b.dir * Math.abs(p.omega) * (spinAt(ms) - spinAt(b.at))) / 1000;
+const angleAt = (chain: Chain, p: Planet, b: { theta: number; dir: number; at: number }, ms: number): number => {
+  const up = chain.spinUp ?? COURSES.classic.spinUp;
+  return b.theta + (b.dir * Math.abs(p.omega) * (spinAt(ms, up) - spinAt(b.at, up))) / 1000;
+};
 
 /** Where the ball is at `ms` (a flight: where it was at its last step). */
-export function ballAt(chain: readonly Planet[], b: Ball, ms: number): { x: number; y: number } {
+export function ballAt(chain: Chain, b: Ball, ms: number): { x: number; y: number } {
   if (b.mode === 'orbit') {
     const p = chain[b.planet] as Planet;
     const c = centreAt(p, ms);
-    const a = angleAt(p, b, ms);
+    const a = angleAt(chain, p, b, ms);
     return { x: c.x + p.orbit * Math.cos(a), y: c.y + p.orbit * Math.sin(a) };
   }
   if (b.mode === 'fly') return { x: b.x, y: b.y };
@@ -202,10 +223,10 @@ export function ballAt(chain: readonly Planet[], b: Ball, ms: number): { x: numb
 }
 
 /** Let go at `ms`: off along the orbit's tangent. */
-export function launch(chain: readonly Planet[], b: Ball, ms: number): Ball {
+export function launch(chain: Chain, b: Ball, ms: number): Ball {
   if (b.mode !== 'orbit') return b;
   const p = chain[b.planet] as Planet;
-  const a = angleAt(p, b, ms);
+  const a = angleAt(chain, p, b, ms);
   const pos = ballAt(chain, b, ms);
   return { mode: 'fly', from: b.planet, x: pos.x, y: pos.y, vx: -Math.sin(a) * b.dir * BALL_SPEED, vy: Math.cos(a) * b.dir * BALL_SPEED, at: ms, left: ms, dir: b.dir };
 }
@@ -216,7 +237,15 @@ export const pullOf = (p: Planet): number => GRAVITY * p.orbit;
 /** The planets that pull: every one on the screen around the ball. */
 function inView(chain: readonly Planet[], y: number): number[] {
   const out: number[] = [];
-  for (let i = 0; i < chain.length; i++) {
+  // The chain climbs: find the first planet in view by halving, not by walking.
+  let lo = 0;
+  let hi = chain.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if ((chain[mid] as Planet).y < y - VIEW) lo = mid + 1;
+    else hi = mid;
+  }
+  for (let i = lo; i < chain.length; i++) {
     const p = chain[i] as Planet;
     if (p.y < y - VIEW) continue;
     if (p.y > y + VIEW) break;
@@ -296,3 +325,9 @@ export function flyOut(chain: readonly Planet[], b: Ball, from: number): Step {
   const s = advance(chain, b, from + FLIGHT_MS + STEP_MS * 2);
   return s.caught || s.lost ? s : { ball: { mode: 'lost', planet: planetOf(b), until: from + FLIGHT_MS + LOST_MS, dir: b.mode === 'fly' ? -b.dir : 1 }, caught: false, lost: true };
 }
+
+/** A mode from the lobby, or Normal. */
+export const normaliseOrbitMode = (raw: unknown): OrbitMode => {
+  const mode = raw && typeof raw === 'object' ? (raw as { mode?: unknown }).mode : raw;
+  return mode === 'infinite' ? 'infinite' : 'classic';
+};

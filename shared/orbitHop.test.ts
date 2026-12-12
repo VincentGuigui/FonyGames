@@ -1,4 +1,4 @@
-import { BALL_SPEED, CHAIN_LENGTH, FLIGHT_MS, LOST_MS, HOLE_PULL, MOON_R, advance, holeAt, pullOf, cleanBall, ballAt, buildChain, centreAt, flyOut, moonAt, launch, planetOf, startBall, type Ball, type Planet } from './orbitHop';
+import { BALL_SPEED, CHAIN_LENGTH, FLIGHT_MS, LOST_MS, COURSES, HOLE_PULL, INFINITE_SEED, MOON_R, advance, holeAt, pullOf, cleanBall, ballAt, buildChain, centreAt, flyOut, moonAt, launch, planetOf, startBall, type Ball, type Planet } from './orbitHop';
 
 /** Orbit Hop's chain and ball. Module: shared/orbitHop.ts · spec §2 */
 
@@ -49,7 +49,7 @@ check('each try turns the other way', skipped.ball.mode === 'orbit' && skipped.b
 const up = flyOut(lone, { mode: 'fly', from: 0, x: 0.1, y: 0.2, vx: 0, vy: 1.6, at: 0, left: -1000, dir: -1 }, 0);
 check('leaving the view upwards is lost, and comes back turning the other way', up.lost && up.ball.mode === 'lost' && up.ball.dir === 1);
 const turnIn10ms = (at: number): number => { const a = ballAt(chain, { mode: 'orbit', planet: 0, theta: 0, dir: 1, at }, at + 10); return Math.atan2(a.y - p0.y, a.x - p0.x); };
-check('the orbits spin faster as the round goes on', turnIn10ms(100_000) > turnIn10ms(0) * 1.4);
+check('the orbits spin faster as the round goes on', turnIn10ms(170_000) > turnIn10ms(0) * 1.6 && Math.abs(turnIn10ms(400_000) - turnIn10ms(200_000)) < 1e-9);
 
 /** The first launch, scanning from `from`, that catches the next planet. */
 function firstCatch(ball: Ball, from: number): number | null {
@@ -119,6 +119,26 @@ check('a black hole pulls harder than any planet', chain.every((p) => pullOf(p) 
 }
 
 check('a drifting planet moves', (() => { const p = chain.find((q) => q.drift)!; return centreAt(p, 0).x !== centreAt(p, 700).x; })());
+
+console.log('\ninfinite (§3)');
+const endless = buildChain(INFINITE_SEED, COURSES.infinite);
+check('one long map, the same every time', endless.length === COURSES.infinite.length && JSON.stringify(buildChain(INFINITE_SEED, COURSES.infinite).slice(0, 50)) === JSON.stringify(endless.slice(0, 50)));
+check('it hardens three times slower', endless.slice(0, 45).every((p) => p.moons.length === 0) && endless.slice(0, 84).every((p) => !p.hole) && endless.slice(45).some((p) => p.moons.length > 0) && Math.abs((endless[60]?.omega ?? 0)) < Math.abs(chain[60]?.omega ?? 0));
+check('and its orbits do not spin up with the clock', endless.spinUp === 0 && (() => {
+  const turn = (at: number): number => { const a = ballAt(endless, { mode: 'orbit', planet: 0, theta: 0, dir: 1, at }, at + 10); return Math.atan2(a.y - endless[0]!.y, a.x - endless[0]!.x); };
+  return Math.abs(turn(500_000) - turn(0)) < 1e-9;
+})());
+let endlessStuck = -1;
+for (let n = 0; n < 150 && endlessStuck < 0; n++) {
+  const ball: Ball = { mode: 'orbit', planet: n, theta: 0, dir: 1, at: n * 3000 };
+  let ok = false;
+  for (let t = n * 3000; t < n * 3000 + 5000 && !ok; t += 10) {
+    const s = flyOut(endless, launch(endless, ball, t), t);
+    ok = s.caught && planetOf(s.ball) > n;
+  }
+  if (!ok) endlessStuck = n;
+}
+check('from each of its first 150 planets, some tap climbs', endlessStuck < 0, { endlessStuck });
 
 if (failures > 0) throw new Error(`${failures} of ${checks} check(s) failed`);
 console.log(`\nall passed (${checks} checks)`);

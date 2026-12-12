@@ -24,9 +24,12 @@ export const CARD: GameCard = {
   },
   accent: '#7C5CFF',
   players: PLAYERS['orbit-hop'],
-  duration: '2 min',
+  duration: '3 min',
   inputs: ['touch'],
   tags: ['party', 'arcade'],
-  modes: [],
+  modes: [
+    { id: 'classic', name: 'Normal', blurb: 'Highest planet in three minutes' },
+    { id: 'infinite', name: 'Infinite', blurb: 'One endless map, always the same, no clock' },
+  ],
   status: 'live',
 };

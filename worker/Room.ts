@@ -199,6 +199,7 @@ import {
 import {
   nextDeadline as orbitDeadline,
   onBall as onOrbitBall,
+  onEnd as onOrbitEnd,
   onHeight as onOrbitHeight,
   startOrbitHop,
   tick as orbitTick,
@@ -594,7 +595,7 @@ export class Room extends DurableObject<Env> {
         });
         return;
       case 'start':
-        await this.#onStart(ws, msg.d.mode, msg.d.drag, msg.d.roles, msg.d.symbols, msg.d.math, msg.d.blink, msg.d.merge, msg.d.tentacules, msg.d.solo === true);
+        await this.#onStart(ws, msg.d.mode, msg.d.drag, msg.d.roles, msg.d.symbols, msg.d.math, msg.d.blink, msg.d.merge, msg.d.tentacules, msg.d.solo === true, msg.d.orbit);
         return;
       case 'tap':
         await this.#onTap(ws, msg.d);
@@ -801,6 +802,12 @@ export class Room extends DurableObject<Env> {
       case 'orbit-height': {
         const id = this.#idOf(ws);
         if (id) await onOrbitHeight(this.#orbitCtx(), id, msg.d.roundId, msg.d.height);
+        return;
+      }
+      case 'orbit-end': {
+        const id = this.#idOf(ws);
+        const hostId = (await this.ctx.storage.get<PlayerId>('hostId')) ?? null;
+        if (id && id === hostId) await onOrbitEnd(this.#orbitCtx(), msg.d.roundId);
         return;
       }
       case 'orbit-ball': {
@@ -1249,6 +1256,8 @@ export class Room extends DurableObject<Env> {
      * both and says why it is not a permission.
      */
     solo = false,
+    /** Orbit Hop's mode, sanitised by `normaliseOrbitMode`. */
+    orbit?: unknown,
   ): Promise<void> {
     const id = this.#idOf(ws);
     const hostId = (await this.ctx.storage.get<PlayerId>('hostId')) ?? null;
@@ -1424,7 +1433,7 @@ export class Room extends DurableObject<Env> {
       else if (mode === 'vortex') started = await startVortex(this.#vortexCtx(), roundId, ids, solo);
       else if (mode === 'pong') started = await startBrickPong(this.#pongCtx(), roundId, ids, solo);
       else if (mode === 'popcorn') started = await startPopcorn(this.#popcornCtx(), roundId, ids, solo);
-      else if (mode === 'orbit') started = await startOrbitHop(this.#orbitCtx(), roundId, ids, solo);
+      else if (mode === 'orbit') started = await startOrbitHop(this.#orbitCtx(), roundId, ids, solo, orbit);
       else if (mode === 'tale') started = await startTaleClash(this.#taleCtx(), roundId, ids, solo);
       else if (mode === 'beach') started = await startBeachHunt(this.#beachCtx(), roundId, ids, solo);
       // `direct` is the default because it needs no explanation: grab your icon
