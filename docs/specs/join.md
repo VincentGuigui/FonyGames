@@ -52,7 +52,7 @@ Every game offers all three, always. They need no sensor and no permission.
 
 | Method | How |
 | --- | --- |
-| **Share link** | `/<slug>/#<CODE>` via `navigator.share`, clipboard copy as fallback |
+| **Share link** | `/<slug>/#<CODE>` via `navigator.share`, with a message in the sender's language (`parts.shareInvite`); clipboard copy as fallback. The link's preview stays English ([seo.md](seo.md) §7) |
 | **4-char code** | Typed on the hub or in a game's chooser — the same field in both (§Landing on a game page). Alphabet excludes `O`/`0`/`I`/`1` so a code shouted across a noisy room survives — `www/src/core/room/code.ts` |
 | **QR code** | The host shows it big; everyone else scans with the OS camera app. We never ask for camera permission ourselves |
 

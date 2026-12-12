@@ -145,6 +145,8 @@ export interface UiStrings {
     roomCode: string;
     linkCopied: string;
     shareLink: string;
+    /** The share sheet's message, in the sender's language: the friend reads it before the link. */
+    shareInvite: (title: string, code: string) => string;
     hideQr: string;
     showQr: string;
     host: string;
@@ -264,6 +266,7 @@ const en: UiStrings = {
     roomCode: 'Room code',
     linkCopied: 'Link copied',
     shareLink: 'Share link',
+    shareInvite: (title, code) => `Join my ${title} room: ${code}`,
     hideQr: 'Hide QR',
     showQr: 'Show QR',
     host: 'host',
@@ -384,6 +387,7 @@ const fr: UiStrings = {
     roomCode: 'Code de la salle',
     linkCopied: 'Lien copié',
     shareLink: 'Partager le lien',
+    shareInvite: (title, code) => `Venez jouer à ${title} avec moi ! Code : ${code}`,
     hideQr: 'Masquer le QR',
     showQr: 'Afficher le QR',
     host: 'hôte',

@@ -7,6 +7,7 @@ import { generateRoomCode, isRoomCode, ROOM_CODE_GROUP, ROOM_CODE_LENGTH } from 
 import { loadProfile, saveProfile } from '../profile';
 import { clearActiveRoom, setActiveRoom, updateActiveSnapshot } from './active';
 import { checkSlugPlayable } from './flagGate';
+import { useT } from '../i18n/strings';
 
 /**
  * What the URL hash says about which room we are in.
@@ -212,6 +213,7 @@ export function useShareRoom(
 } {
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
+  const t = useT();
 
   // From `location`, not from config: the link has to point at the host the player is
   // actually on, which is how one code works on dev and prod without knowing which it is.
@@ -223,7 +225,7 @@ export function useShareRoom(
     showQr,
     toggleQr: () => setShowQr((v) => !v),
     share: async () => {
-      const outcome = await shareRoom(title, code, joinUrl);
+      const outcome = await shareRoom(title, t.parts.shareInvite(title, code), joinUrl);
       if (outcome === 'copied') {
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
@@ -247,15 +249,15 @@ export function useGameRoom(
   return { room, ...sharing };
 }
 
-/** Share the join link, falling back to the clipboard when there is no share sheet. */
+/** Share the join link with its message, falling back to the clipboard when there is no share sheet. */
 export async function shareRoom(
   title: string,
-  code: string,
+  text: string,
   joinUrl: string,
 ): Promise<'shared' | 'copied' | 'failed'> {
   if (navigator.share) {
     try {
-      await navigator.share({ title: `FonyGames — ${title}`, text: `Join my ${title} room: ${code}`, url: joinUrl });
+      await navigator.share({ title: `FonyGames — ${title}`, text, url: joinUrl });
       return 'shared';
     } catch {
       // Cancelled, or the browser refused. Fall through to copying.
