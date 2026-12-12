@@ -26,7 +26,9 @@ import {
   normaliseOrbitMode,
   planetOf,
   startBall,
-  withExtraMoon,
+  reshape,
+  ASTEROID_MS,
+  LIFT_MS,
   type Ball,
   type Chain,
   type Perk,
@@ -43,7 +45,7 @@ import { useT } from '../../core/i18n/strings';
 import { useGameText } from '../../core/i18n/gameText';
 import { colorFor, loadAvatarColors } from '../../core/avatarColor';
 import { draw } from './render';
-import { caught, lost, perkSound, prepareSounds, tractor, weee } from './sfx';
+import { caught, crash, lost, perkSound, prepareSounds, tractor, weee } from './sfx';
 import { PERK_LOOK } from './perks';
 import './orbit-hop.css';
 
@@ -90,8 +92,25 @@ function Options({ value, onChange, editable }: { value: Options; onChange: (o: 
 }
 
 /** What a player holds or suffers: grapple charges, autopilot hops, and when each malus wears off (round ms). */
-type Effects = { grapples: number; autopilot: number; spinUntil: number; heavyUntil: number; moonUntil: number };
-const noEffects = (): Effects => ({ grapples: 0, autopilot: 0, spinUntil: 0, heavyUntil: 0, moonUntil: 0 });
+type Effects = {
+  grapples: number;
+  autopilot: number;
+  spinUntil: number;
+  heavyUntil: number;
+  moonUntil: number;
+  /** Gravity+: until when, and the planet it was taken on. */
+  liftUntil: number;
+  liftHome: number;
+  /** The asteroid on its way: the planet it will break, and when. */
+  asteroid: { target: number; from: number; hitAt: number } | null;
+  /** When the last asteroid struck, and where, for the debris. */
+  impact: { at: number; x: number; y: number } | null;
+  /** Planets an asteroid has broken, for this player. */
+  broken: Set<number>;
+};
+const noEffects = (): Effects => ({ grapples: 0, autopilot: 0, spinUntil: 0, heavyUntil: 0, moonUntil: 0, liftUntil: 0, liftHome: -1, asteroid: null, impact: null, broken: new Set() });
+/** How long an asteroid's debris flies. */
+const IMPACT_MS = 700;
 /** A trip that ignores gravity: the rocket up the chain, or the grapple's beam. */
 type Travel =
   | { kind: 'rocket'; from: number; to: number; start: number }
@@ -282,11 +301,16 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
   const avatar = avatarOf(me);
   const colour = colorFor(avatar) ?? card.accent;
   /** The chain with the extra-moon malus on: built once, the first time it is needed. */
-  const mooned = useRef<{ base: Chain; plus: Chain } | null>(null);
+  /** The map as this player sees it right now, rebuilt only when what shapes it changes. */
+  const shaped = useRef<{ key: string; world: Chain } | null>(null);
   const chainAt = (ms: number): Chain => {
-    if (ms >= fx.current.moonUntil) return chain;
-    if (mooned.current?.base !== chain) mooned.current = { base: chain, plus: withExtraMoon(chain) };
-    return mooned.current.plus;
+    const f = fx.current;
+    const moon = ms < f.moonUntil;
+    const lift = ms < f.liftUntil ? f.liftHome : null;
+    if (!moon && lift === null && f.broken.size === 0) return chain;
+    const key = `${state.seed}|${moon}|${lift}|${[...f.broken].join(',')}`;
+    if (shaped.current?.key !== key) shaped.current = { key, world: reshape(chain, { moon, broken: f.broken, lift }) };
+    return shaped.current.world;
   };
 
   // A fresh round, a fresh ball.
@@ -336,6 +360,10 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
     else if (kind === 'spin') f.spinUntil = ms + SPIN_MS;
     else if (kind === 'heavy') f.heavyUntil = ms + HEAVY_MS;
     else if (kind === 'moon') f.moonUntil = ms + MOON_MS;
+    else if (kind === 'lift') {
+      f.liftUntil = ms + LIFT_MS;
+      f.liftHome = n;
+    } else if (kind === 'asteroid') f.asteroid = { target: n, from: ms, hitAt: ms + ASTEROID_MS };
     else if (kind === 'rocket') travel.current = { kind: 'rocket', from: n, to: Math.min(last, n + ROCKET_HOPS), start: ms };
     else if (kind === 'portal') {
       const at = ballAt(chain, ball.current, ms);
@@ -395,6 +423,22 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
       const ms = Math.max(0, nowRef.current() - stateRef.current.startsAt);
       setClock(nowRef.current());
       const f = fx.current;
+      // The asteroid strikes: the planet breaks; still on it, the ball drops one planet.
+      if (f.asteroid && ms >= f.asteroid.hitAt) {
+        const target = f.asteroid.target;
+        const c = centreAt(chain[target] as Planet, ms);
+        f.asteroid = null;
+        f.broken = new Set(f.broken).add(target);
+        f.impact = { at: ms, x: c.x, y: c.y };
+        crash();
+        if (ball.current.mode === 'orbit' && ball.current.planet === target && !travel.current) placeAt(Math.max(0, target - 1), ms);
+      }
+      // A ball on a broken planet (back from a loss, or dropped there) moves down to a whole one.
+      if (ball.current.mode !== 'fly' && f.broken.has(ball.current.planet) && !travel.current) {
+        let n = ball.current.planet;
+        while (n > 0 && f.broken.has(n)) n--;
+        placeAt(n, ms);
+      }
       const world = chainAt(ms);
       const pull = ms < f.heavyUntil ? HEAVY_PULL : 1;
       // Leaving the screen, any side, loses the flight.
@@ -521,6 +565,8 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
         beam,
         burst,
         hidden,
+        asteroid: f.asteroid ? { target: f.asteroid.target, k: (ms - f.asteroid.from) / ASTEROID_MS } : null,
+        impact: f.impact && ms - f.impact.at < IMPACT_MS ? { x: f.impact.x, y: f.impact.y, k: (ms - f.impact.at) / IMPACT_MS } : null,
         aiming: f.grapples > 0 && !travel.current,
         ball: ball.current,
         ms,
@@ -552,7 +598,9 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
     ...(f.autopilot > 0 ? [`🤖 ${f.autopilot}`] : []),
     ...(msNow < f.spinUntil ? [`🌪️ ${left(f.spinUntil)} s`] : []),
     ...(msNow < f.heavyUntil ? [`🧲 ${left(f.heavyUntil)} s`] : []),
-    ...(msNow < f.moonUntil ? [`🌑 ${left(f.moonUntil)} s`] : []),
+    ...(msNow < f.moonUntil ? [`🌚 ${left(f.moonUntil)} s`] : []),
+    ...(msNow < f.liftUntil ? [`💫 ${left(f.liftUntil)} s`] : []),
+    ...(f.asteroid ? [`☄️ ${left(f.asteroid.hitAt)} s`] : []),
   ];
   const toastMs = toast ? msNow - toast.at : Infinity;
 

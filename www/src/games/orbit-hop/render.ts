@@ -90,6 +90,10 @@ export type Scene = {
   beam: { x: number; y: number } | null;
   /** The portal: the satellite scattering (`out`) or gathering, `k` 0..1 through it. */
   burst: { x: number; y: number; k: number; out: boolean } | null;
+  /** An asteroid on its way to planet `target`, `k` 0..1 of the way. */
+  asteroid: { target: number; k: number } | null;
+  /** Debris where a planet broke, `k` 0..1 through it. */
+  impact: { x: number; y: number; k: number } | null;
   /** The satellite is between portals: not drawn. */
   hidden: boolean;
   /** Holding a grapple: the planets glow as targets. */
@@ -192,6 +196,18 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
     const c = centreAt(p, s.ms);
     const x = toX(c.x);
     const y = toY(c.y);
+    if (p.broken) {
+      // What an asteroid left: a few fragments drifting where the planet was.
+      ctx.fillStyle = `hsl(${p.hue}, 25%, 40%)`;
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2 + s.ms / 3000;
+        const r = 0.03 * w * (1 + (k % 3) * 0.4);
+        ctx.beginPath();
+        ctx.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, 2 + (k % 3), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      continue;
+    }
     const body = ctx.createRadialGradient(x - p.r * w * 0.35, y - p.r * w * 0.35, p.r * w * 0.1, x, y, p.r * w);
     body.addColorStop(0, `hsl(${p.hue}, 85%, 72%)`);
     body.addColorStop(1, `hsl(${p.hue}, 70%, ${i < current ? 22 : 38}%)`);
@@ -287,6 +303,32 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
       ctx.moveTo(ax, ay);
       ctx.lineTo(bx, by);
       ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+  if (s.asteroid) {
+    // From off the top left, slowly, growing as it closes in.
+    const p = s.chain[s.asteroid.target];
+    if (p) {
+      const c = centreAt(p, s.ms);
+      const k = Math.min(1, s.asteroid.k);
+      const x = toX(c.x - 0.7 * (1 - k));
+      const y = toY(c.y + 1.1 * (1 - k));
+      ctx.font = `${Math.round((0.05 + 0.05 * k) * w)}px ${EMOJI_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('☄️', x, y);
+    }
+  }
+  if (s.impact) {
+    const cx = toX(s.impact.x);
+    const cy = toY(s.impact.y);
+    ctx.fillStyle = '#B8B2C0';
+    ctx.globalAlpha = 1 - s.impact.k;
+    for (let k = 0; k < 14; k++) {
+      const a = (k / 14) * Math.PI * 2;
+      const r = 6 + s.impact.k * 0.22 * w * (0.6 + 0.4 * ((k * 5) % 3) / 2);
+      ctx.fillRect(cx + Math.cos(a) * r - 2, cy + Math.sin(a) * r - 2, 4, 4);
     }
     ctx.globalAlpha = 1;
   }

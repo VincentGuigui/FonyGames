@@ -153,5 +153,11 @@ export const perkSound = (good: boolean): void => {
   else tone('sawtooth', 300, 110, 0.4, 0.07);
 };
 
+/** An asteroid breaking a planet: a low, falling rumble. */
+export const crash = (): void => {
+  tone('sawtooth', 160, 40, 0.6, 0.12);
+  tone('square', 90, 30, 0.5, 0.06, 0.03);
+};
+
 /** The grapple's beam locking on. */
 export const tractor = (): void => tone('sine', 900, 300, 0.35, 0.09);

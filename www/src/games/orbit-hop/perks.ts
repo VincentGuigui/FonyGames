@@ -9,5 +9,7 @@ export const PERK_LOOK: Record<Perk, { emoji: string; name: { en: string; fr: st
   fall: { emoji: '⬇️', name: { en: 'Fall', fr: 'Chute' }, hint: { en: 'Back down a few planets', fr: 'Quelques planètes plus bas' } },
   spin: { emoji: '🌪️', name: { en: 'Spin', fr: 'Tournis' }, hint: { en: 'Your orbit spins faster', fr: 'Votre orbite tourne plus vite' } },
   heavy: { emoji: '🧲', name: { en: 'Heavy', fr: 'Gravité forte' }, hint: { en: 'Gravity pulls harder', fr: 'La gravité tire plus fort' } },
-  moon: { emoji: '🌑', name: { en: 'Moons', fr: 'Lunes' }, hint: { en: 'An extra moon on every planet', fr: 'Une lune de plus sur chaque planète' } },
+  moon: { emoji: '🌚', name: { en: 'Moons', fr: 'Lunes' }, hint: { en: 'An extra moon on every planet', fr: 'Une lune de plus sur chaque planète' } },
+  asteroid: { emoji: '☄️', name: { en: 'Asteroid', fr: 'Astéroïde' }, hint: { en: 'Leave this planet before it hits!', fr: 'Quittez cette planète avant l’impact !' } },
+  lift: { emoji: '💫', name: { en: 'Gravity+', fr: 'Gravité+' }, hint: { en: 'The other planets pull you on', fr: 'Les autres planètes vous attirent' } },
 };

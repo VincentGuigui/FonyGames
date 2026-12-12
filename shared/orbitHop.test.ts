@@ -1,4 +1,4 @@
-import { BALL_SPEED, CHAIN_LENGTH, FLIGHT_MS, LOST_MS, BONUSES, COURSES, HEAVY_PULL, HOLE_PULL, MALUSES, PORTAL_HOPS, withExtraMoon, INFINITE_SEED, MOON_R, advance, holeAt, pullOf, cleanBall, ballAt, buildChain, centreAt, flyOut, moonAt, launch, planetOf, startBall, type Ball, type Planet } from './orbitHop';
+import { BALL_SPEED, CHAIN_LENGTH, FLIGHT_MS, LOST_MS, BONUSES, COURSES, HEAVY_PULL, HOLE_PULL, MALUSES, PORTAL_HOPS, LIFT_HOME, LIFT_PULL, reshape, INFINITE_SEED, MOON_R, advance, holeAt, pullOf, cleanBall, ballAt, buildChain, centreAt, flyOut, moonAt, launch, planetOf, startBall, type Ball, type Planet } from './orbitHop';
 
 /** Orbit Hop's chain and ball. Module: shared/orbitHop.ts · spec §2 */
 
@@ -131,8 +131,17 @@ check('the same seed, the same perks', JSON.stringify(buildChain(77).map((p) => 
   const light = advance(lone, drop, 200).ball;
   const heavy = advance(lone, drop, 200, undefined, HEAVY_PULL).ball;
   check('heavy: gravity pulls harder', light.mode === 'fly' && heavy.mode === 'fly' && heavy.vy > light.vy * 1.5);
-  const more = withExtraMoon(chain);
+  const none = new Set<number>();
+  const more = reshape(chain, { moon: true, broken: none, lift: null });
   check('moon: one more guard moon on every planet, outside the others', more.every((p, i) => p.moons.length === chain[i]!.moons.length + 1 && p.moons.at(-1)!.ring > p.orbit * 2) && more.spinUp === chain.spinUp);
+  const smashed = reshape(chain, { moon: true, broken: new Set([3]), lift: null });
+  check('asteroid: a broken planet neither pulls nor catches, and has no moons', smashed[3]!.broken === true && pullOf(smashed[3]!) === 0 && smashed[3]!.orbit === 0 && smashed[3]!.moons.length === 0 && !smashed[4]!.broken);
+  const past: Ball = { mode: 'fly', from: 0, x: chain[1]!.x, y: chain[1]!.y - 0.01, vx: 0, vy: 0.5, at: 0, left: -1000, dir: 1 };
+  const through = advance(reshape(chain, { moon: false, broken: new Set([1]), lift: null }), past, 40);
+  check('a flight passes straight through where it was', !through.caught);
+  const lifted = reshape(chain, { moon: false, broken: none, lift: 30 });
+  check('Gravity+: the home planet barely pulls, the others twice as hard', Math.abs(pullOf(lifted[30]!) - LIFT_HOME * pullOf(chain[30]!)) < 1e-12 && Math.abs(pullOf(lifted[31]!) - LIFT_PULL * pullOf(chain[31]!)) < 1e-12);
+  check('and the moons and black holes are gone', lifted.every((p) => p.moons.length === 0 && p.hole === null) && chain.some((p) => p.hole));
   check('a spun-up ball crosses the wire', JSON.stringify(cleanBall({ mode: 'orbit', planet: 1, theta: 0, dir: 1, at: 5, fast: 900 })) === JSON.stringify({ mode: 'orbit', planet: 1, theta: 0, dir: 1, at: 5, fast: 900 }));
 }
 

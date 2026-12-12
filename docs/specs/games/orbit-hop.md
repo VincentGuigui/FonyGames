@@ -85,12 +85,14 @@ shows under the status bar.
 | --- | --- | --- | --- | --- |
 | 🪝 | Grapple (bonus) | until used, one charge | My next tap **on a planet** — any one on screen, higher or lower — fires a beam that reels my satellite straight to it at 2.4 units/s, ignoring gravity, moons, black holes and other planets. A tap elsewhere is a normal let-go. | charges add up |
 | 🤖 | Autopilot (bonus) | 10 hops | Lets go by itself, only when the flight lands higher. My own taps still work. | +10 hops |
+| 💫 | Gravity+ (bonus) | 7 s | The planet it was taken on barely pulls (5 %), every other pulls twice as hard, and the moons and black holes disappear. | the end restarts |
 | 🚀 | Rocket (bonus) | 4.5 s (15 planets × 0.3 s) | +15 planets, straight up, ignoring everything. | — |
 | 🌀 | Portal (bonus) | 4.5 s | +20 planets: the satellite bursts into sparks (0.9 s), the sky scrolls up to the far planet (3 s), the sparks gather and it reappears in orbit there (0.6 s). | — |
 | ⬇️ | Fall (malus) | instant | −5 planets; the best height is kept, only time is lost. | — |
 | 🌪️ | Spin (malus) | 5 s | My orbit turns twice as fast: half the window to let go. | the end restarts, no stacking |
 | 🧲 | Heavy (malus) | 5 s | Gravity (planets and black holes) ×1.8 on my flights. | the end restarts |
-| 🌑 | Moons (malus) | 10 s | One extra guard moon on every planet, 2.1× the orbit radius. | the end restarts |
+| 🌚 | Moons (malus) | 10 s | One extra guard moon on every planet, 2.1× the orbit radius. | the end restarts |
+| ☄️ | Asteroid (malus) | 3 s | An asteroid closes in slowly on the planet it was taken on, then breaks it: for me it is gone — no pull, no catch, a few fragments. Still orbiting it at impact, I drop to the planet below. | — |
 
 Effects are the player's own and played on their phone; the others see the
 result through the ball messages. The referee allows one portal's jump on top
