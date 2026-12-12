@@ -96,6 +96,21 @@ rooms — anonymously, as counts.
   (there are no accounts, so the same person in two games counts twice). The
   map draws a **dashed line** across the screen at that planet's height,
   labelled `🏁 50 · 37 players`.
+- **Data flow** (sizes are JSON as sent, for a full 8-player room):
+
+  | # | Step | From → to | Transport | When | Content | Size |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | 1 | New height | phone → room | WebSocket | each catch that beats my best | `orbit-height {roundId, height}` | ~50 B |
+  | 2 | Where I am | phone → room → room's phones | WebSocket | each launch, catch, loss | `orbit-ball {roundId, ball}` | ~150 B |
+  | 3 | Milestone crossed | kept in the room's state | Room DO storage | with step 1, when the height passes a multiple of 50 | one level per player per milestone, until the next sync | ~4 B per level |
+  | 4 | Sync | room → Boards | Durable Object RPC, inside Cloudflare | every 2 s while an Infinite round plays | game slug, room code, each player's planet, levels just crossed | ~60–120 B |
+  | 5 | Tally | Boards | Boards' storage (SQLite, Cloudflare), one record per game | only when a sync brings levels | `{50: n, 100: n, …}` | ~10 B per level |
+  | 6 | Live places | Boards | memory only, dropped after 6 s of silence | every sync | each room's player planets | ~8 B per player |
+  | 7 | Answer | Boards → room | RPC return | every sync | `[planet, players]` from other rooms, `[level, players]` | ~8 B per occupied planet + ~10 B per level |
+  | 8 | Shown | room → each of its phones | WebSocket | every 2 s | `orbit-crowd {roundId, crowd, milestones}` | ~0.1–2 KB |
+
+  A milestone reached is on every map within about 4 s: up to 2 s for the
+  player's room to sync, up to 2 s for each other room's next sync.
 - Boards is generic, keyed by game slug, for leaderboards other games will
   share. A named leaderboard waits for accounts: without one, attaching a name
   to a score would be wrong.
