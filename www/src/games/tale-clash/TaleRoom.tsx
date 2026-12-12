@@ -224,9 +224,10 @@ function Board({ card, state, me, avatarOf, nameOf, now, pick }: BoardProps): JS
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, size, size);
     const accent = getComputedStyle(el).getPropertyValue('--game-accent').trim() || '#A78BFA';
+    // The arrows stay put through a reveal: only the circles move.
     const arrow = (a: Hero, b: Hero, color: string, width: number): void => {
-      const p = spotOf(a);
-      const q = spotOf(b);
+      const p = SPOT[a];
+      const q = SPOT[b];
       const x0 = p.x * size;
       const y0 = p.y * size;
       const dx = (q.x - p.x) * size;
@@ -235,8 +236,8 @@ function Board({ card, state, me, avatarOf, nameOf, now, pick }: BoardProps): JS
       if (len < 1) return;
       const ux = dx / len;
       const uy = dy / len;
-      const r0 = (CIRCLE / 2) * scaleOf(a) * size;
-      const r1 = (CIRCLE / 2) * scaleOf(b) * size;
+      const r0 = (CIRCLE / 2) * size;
+      const r1 = (CIRCLE / 2) * size;
       const sx = x0 + ux * r0;
       const sy = y0 + uy * r0;
       const ex = x0 + ux * (len - r1);
@@ -310,6 +311,16 @@ function Board({ card, state, me, avatarOf, nameOf, now, pick }: BoardProps): JS
         {text({ en: `${myPoints} pts`, fr: `${myPoints} pts` })}
         {gained !== undefined && gained > 0 && <span class="tale__gain"> +{gained}</span>}
       </p>
+      {/* One fixed-height slot above the board: the timer while picking, the duellists while revealing — so the board never moves. */}
+      <div class="tale__top" aria-live="polite">
+        {versus !== null ? (
+          <p class="tale__versus">{versus}</p>
+        ) : (
+          <div class="tale__timer" aria-hidden="true">
+            {timer !== null && <span style={{ width: `${timer * 100}%` }} />}
+          </div>
+        )}
+      </div>
       <div class="tale__board">
         {HEROES.map((h) => {
           const who = showing ? Object.entries(showing.picks).filter(([, x]) => x === h).map(([id]) => id) : [];
@@ -348,11 +359,7 @@ function Board({ card, state, me, avatarOf, nameOf, now, pick }: BoardProps): JS
           </>
         )}
       </div>
-      <div class="tale__timer" aria-hidden="true">
-        {timer !== null && <span style={{ width: `${timer * 100}%` }} />}
-      </div>
       <div class="tale__caption" aria-live="polite">
-        <p class="tale__versus">{versus ?? BLANK}</p>
         <p key={attack ? `l${duel?.index}` : 'l'} class="tale__line">{caption ?? BLANK}</p>
       </div>
       <ul class="tale__players" aria-label={text({ en: 'Players', fr: 'Joueurs' })}>

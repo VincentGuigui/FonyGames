@@ -120,9 +120,13 @@ Lobby → countdown → turns → results, the standard flow
   victims, the in-game cheat sheet.
 - **The arrows** — the ten matchups — are always drawn in violet with their
   heads, **over** the heroes' circles; the duel in play is a thick white one.
-- **Timer**: under the pentacle, a bar shrinks over the 5 s to pick.
-- **Reveal**: avatars on the heroes, the duels one by one (§2.2), *"Alice vs
-  Bob"* and the line under the pentacle.
+  They never move: during a duel only the circles slide and grow.
+- **Above the pentacle**, one slot of fixed height: the **timer** bar shrinking
+  over the 5 s to pick, replaced during the reveal by *"Alice vs Bob"*. The
+  line under the pentacle always keeps two lines' room. Nothing above or around
+  the pentacle changes height, so it never moves.
+- **Reveal**: avatars on the heroes, the duels one by one (§2.2), the line
+  under the pentacle.
 - **Spacing**: clear room between the score, the pentacle, the duel's names,
   the line and the players.
 - **Between turns** a strip shows how many played each hero last turn — the

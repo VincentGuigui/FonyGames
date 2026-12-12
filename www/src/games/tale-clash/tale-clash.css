@@ -10,7 +10,7 @@
 }
 
 .tale__me {
-  margin: var(--space-2) 0 var(--space-4);
+  margin: var(--space-2) 0;
   font-size: 1.25rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -145,10 +145,19 @@
   white-space: nowrap;
 }
 
+/* Fixed height whatever it holds: the timer or the duellists' names. */
+.tale__top {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(94vw, 58dvh);
+  height: 2rem;
+  margin-bottom: var(--space-2);
+}
+
 .tale__timer {
   width: min(70vw, 40dvh);
   height: 6px;
-  margin-top: var(--space-3);
   border-radius: 3px;
   background: color-mix(in srgb, #fff 12%, transparent);
   overflow: hidden;
@@ -170,9 +179,6 @@
   margin: 0;
 }
 
-.tale__versus {
-  margin-bottom: var(--space-2) !important;
-}
 
 .tale__line {
   animation: tale-line 0.3s ease-out both;
@@ -184,14 +190,20 @@
 }
 
 .tale__versus {
-  font-size: 0.95rem;
-  font-weight: 700;
-  opacity: 0.85;
+  margin: 0;
+  overflow: hidden;
+  font-size: 1.05rem;
+  font-weight: 800;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .tale__line {
+  /* Two lines' room, always, so nothing below jumps. */
+  min-height: 2.6em;
   font-size: 1.1rem;
   font-weight: 800;
+  line-height: 1.3;
 }
 
 .tale__players {
