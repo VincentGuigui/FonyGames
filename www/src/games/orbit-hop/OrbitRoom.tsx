@@ -14,7 +14,7 @@ import { useT } from '../../core/i18n/strings';
 import { useGameText } from '../../core/i18n/gameText';
 import { colorFor, loadAvatarColors } from '../../core/avatarColor';
 import { draw } from './render';
-import { caught, lost, prepareSounds, whoosh } from './sfx';
+import { caught, lost, prepareSounds, weee } from './sfx';
 import './orbit-hop.css';
 
 /**
@@ -172,7 +172,7 @@ function Sky({ card, state, me, avatarOf, others, now, report, sendBall }: SkyPr
     if (!live(ms) || ball.current.mode !== 'orbit') return;
     ball.current = launch(chain, ball.current, ms);
     sendRef.current(ball.current);
-    whoosh();
+    weee();
   };
 
   useEffect(() => {

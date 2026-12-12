@@ -84,6 +84,11 @@ the other players' satellites, smaller and fainter, my avatar as the satellite, 
 the right shows every player's avatar at their height. The status bar shows the
 time and my height. A miss flashes the screen edge red.
 
+Sounds, synthesised: a voice-like **"weee"** over 2 s at each take-off (a
+rising pitch through the "oo" then "ee" vowels); a chime when a planet catches
+(higher the higher you are); on a loss, the weee is cut and its **echo** fades
+away.
+
 ## 5. Inputs & sensors
 
 One tap anywhere on the canvas. Nothing else.
