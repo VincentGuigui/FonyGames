@@ -75,7 +75,7 @@ it); a tie goes to whoever got there first.
 | Mode | Blurb | Difference from core |
 | --- | --- | --- |
 | `classic` (Normal) | *Highest planet in three minutes* | baseline: a random seed, 3 min |
-| `infinite` (Infinite) | *One endless map, always the same, no clock* | the fixed seed `INFINITE_SEED` — every room, every game is the same map; 5 000 planets; every difficulty threshold (in planets) ×3, so it hardens three times slower; no spin-up with time; no clock — the host's **End the game** button ends it for everyone, the highest wins |
+| `infinite` (Infinite) | *One endless map, always the same, no clock* | the fixed seed `INFINITE_SEED` — every room, every game is the same map; 5 000 planets; every difficulty threshold (in planets) ×3, so it hardens three times slower; orbits start half as fast again (4.2 rad/s, rising to the same 6 rad/s); no spin-up with time; no clock — the host's **End the game** button ends it for everyone, the highest wins |
 
 ### 3.1 Infinite: the crowd and the milestones
 
@@ -119,7 +119,7 @@ rooms — anonymously, as counts.
 
 Lobby → 3·2·1 → round → results, portrait. The round is one canvas: a starry
 sky scrolling up with me, the planets as glowing discs (no orbit ring),
-the other players' satellites, smaller and fainter, my avatar as the satellite, glowing in its colour, with a trail in its colour that fades out over about 100 px. A **height bar** on
+the other players' satellites, smaller and fainter, my avatar as the satellite, glowing in its colour, with a trail in its colour that fades out over about 100 px. A **height bar** (in Infinite, the whole map, bottom to top) on
 the right shows every player's avatar at their height. The status bar shows the
 time and my height. A miss flashes the screen edge red.
 

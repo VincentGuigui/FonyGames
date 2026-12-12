@@ -324,7 +324,8 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
   const shown = state.endsAt === null ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` : `${secs} s`;
   // The height bar: everyone's avatar at their height.
   const heights = { ...state.heights, [me]: Math.max(height, state.heights[me] ?? 0) };
-  const top = Math.max(5, ...Object.values(heights)) + 2;
+  // Infinite: the bar is the whole map, so it shows how far into it everyone is.
+  const top = state.mode === 'infinite' ? COURSES.infinite.length - 1 : Math.max(5, ...Object.values(heights)) + 2;
 
   return (
     <div class="orbit" style={{ '--game-accent': card.accent } as JSX.CSSProperties}>

@@ -123,7 +123,8 @@ check('a drifting planet moves', (() => { const p = chain.find((q) => q.drift)!;
 console.log('\ninfinite (§3)');
 const endless = buildChain(INFINITE_SEED, COURSES.infinite);
 check('one long map, the same every time', endless.length === COURSES.infinite.length && JSON.stringify(buildChain(INFINITE_SEED, COURSES.infinite).slice(0, 50)) === JSON.stringify(endless.slice(0, 50)));
-check('it hardens three times slower', endless.slice(0, 45).every((p) => p.moons.length === 0) && endless.slice(0, 84).every((p) => !p.hole) && endless.slice(45).some((p) => p.moons.length > 0) && Math.abs((endless[60]?.omega ?? 0)) < Math.abs(chain[60]?.omega ?? 0));
+check('it hardens three times slower', endless.slice(0, 45).every((p) => p.moons.length === 0) && endless.slice(0, 84).every((p) => !p.hole) && endless.slice(45).some((p) => p.moons.length > 0) && Math.abs(endless[100]?.moons.length ?? 0) <= 2 && !endless.slice(0, 45).some((p) => p.drift));
+check('its first planet spins half as fast again as Normal\'s', Math.abs(Math.abs(endless[0]!.omega) - 1.5 * Math.abs(chain[0]!.omega)) < 1e-9);
 check('and its orbits do not spin up with the clock', endless.spinUp === 0 && (() => {
   const turn = (at: number): number => { const a = ballAt(endless, { mode: 'orbit', planet: 0, theta: 0, dir: 1, at }, at + 10); return Math.atan2(a.y - endless[0]!.y, a.x - endless[0]!.x); };
   return Math.abs(turn(500_000) - turn(0)) < 1e-9;

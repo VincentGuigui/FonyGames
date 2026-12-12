@@ -40,14 +40,14 @@ export const BALL_R = 0.02;
 
 /**
  * A course: how long the chain is, how slowly it hardens (every threshold, in
- * planets, multiplied by `pace`) and how much faster the orbits spin by the end
- * of a timed round.
+ * planets, multiplied by `pace`), how much faster the orbits spin by the end
+ * of a timed round, and their spin (rad/s) from the first planet to the hardest.
  */
-export type Course = { length: number; pace: number; spinUp: number };
+export type Course = { length: number; pace: number; spinUp: number; spin: [number, number] };
 export const COURSES: Record<OrbitMode, Course> = {
-  classic: { length: 300, pace: 1, spinUp: 0.7 },
-  // Endless in practice; hardens three times slower; no clock to spin up with.
-  infinite: { length: 5000, pace: 3, spinUp: 0 },
+  classic: { length: 300, pace: 1, spinUp: 0.7, spin: [2.8, 6] },
+  // Endless in practice; hardens three times slower but starts spinning half as fast again; no clock to spin up with.
+  infinite: { length: 5000, pace: 3, spinUp: 0, spin: [4.2, 6] },
 };
 /** Infinite's milestones: every this many planets, the tally of players who got there. */
 export const MILESTONE = 50;
@@ -89,6 +89,7 @@ export function rng(seed: number): () => number {
 
 export function buildChain(seed: number, course: Course = COURSES.classic): Chain {
   const { length, pace } = course;
+  const [spinFrom, spinTo] = course.spin;
   // Where things start, in planets: drift, guard moons (more, then pairs), black
   // holes, and where the difficulty tops out.
   const DRIFT_FROM = 25 * pace;
@@ -118,7 +119,7 @@ export function buildChain(seed: number, course: Course = COURSES.classic): Chai
       y,
       r: orbit * 0.55,
       orbit,
-      omega: (2.8 + 3.2 * d) * (r() < 0.5 ? -1 : 1),
+      omega: (spinFrom + (spinTo - spinFrom) * d) * (r() < 0.5 ? -1 : 1),
       drift: drifts ? { amp: Math.min(0.14, x - 0.12, 0.88 - x), periodMs: 2600 + r() * 1800, phase: r() * Math.PI * 2 } : null,
       moons: guarded ? guards(r, orbit, n >= TWO_MOONS_FROM && n % 2 === 0) : [],
       hole: null,
