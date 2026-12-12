@@ -92,7 +92,7 @@ shows under the status bar.
 | 🌪️ | Spin (malus) | 5 s | My orbit turns twice as fast: half the window to let go. | the end restarts, no stacking |
 | 🧲 | Heavy (malus) | 5 s | Gravity (planets and black holes) ×1.8 on my flights. | the end restarts |
 | 🌚 | Moons (malus) | 10 s | One extra guard moon on every planet, 2.1× the orbit radius. | the end restarts |
-| ☄️ | Asteroid (malus) | 3 s | An asteroid closes in slowly on the planet it was taken on, then breaks it: for me it is gone — no pull, no catch, a few fragments. Still orbiting it at impact, I drop to the planet below. | — |
+| ☄️ | Asteroid (malus) | 3 s, then 20 s broken | A drawn asteroid (a cratered rock with a glowing tail) closes in slowly on the planet it was taken on, then breaks it: for me it is gone — no pull, no catch, a few fragments — and it grows back 20 s later. Still orbiting it at impact, I drop to the planet below. | — |
 
 Effects are the player's own and played on their phone; the others see the
 result through the ball messages. The referee allows one portal's jump on top
@@ -154,7 +154,8 @@ time and my height. A miss flashes the screen edge red.
 Sounds, synthesised: a **hollow, spatial glide** over 2 s at each take-off
 (two soft tones sliding up through a short comb filter and a long echo, no
 vibrato); a chime when a planet catches (higher the higher you are); on a loss
-the glide fades out **while** its echo, falling, swells in and dies away; a
+the glide fades out **while** its echo, falling, swells in and dies away —
+swallowed by a black hole, a deep swirl sinks and slows instead; a
 chime up for a bonus, a buzz down for a malus, a zap for the grapple's beam.
 
 ## 5. Inputs & sensors

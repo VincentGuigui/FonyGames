@@ -28,6 +28,7 @@ import {
   startBall,
   reshape,
   ASTEROID_MS,
+  REGROW_MS,
   LIFT_MS,
   type Ball,
   type Chain,
@@ -45,7 +46,7 @@ import { useT } from '../../core/i18n/strings';
 import { useGameText } from '../../core/i18n/gameText';
 import { colorFor, loadAvatarColors } from '../../core/avatarColor';
 import { draw } from './render';
-import { caught, crash, lost, perkSound, prepareSounds, tractor, weee } from './sfx';
+import { caught, crash, lost, perkSound, prepareSounds, swallowed, tractor, weee } from './sfx';
 import { PERK_LOOK } from './perks';
 import './orbit-hop.css';
 
@@ -105,10 +106,14 @@ type Effects = {
   asteroid: { target: number; from: number; hitAt: number } | null;
   /** When the last asteroid struck, and where, for the debris. */
   impact: { at: number; x: number; y: number } | null;
-  /** Planets an asteroid has broken, for this player. */
-  broken: Set<number>;
+  /** Planets an asteroid has broken, for this player, and when: each grows back after REGROW_MS. */
+  broken: Map<number, number>;
 };
-const noEffects = (): Effects => ({ grapples: 0, autopilot: 0, spinUntil: 0, heavyUntil: 0, moonUntil: 0, liftUntil: 0, liftHome: -1, asteroid: null, impact: null, broken: new Set() });
+const noEffects = (): Effects => ({ grapples: 0, autopilot: 0, spinUntil: 0, heavyUntil: 0, moonUntil: 0, liftUntil: 0, liftHome: -1, asteroid: null, impact: null, broken: new Map() });
+/** How long a planet takes to grow back, once its time is up. */
+const REGROW_ANIM_MS = 800;
+/** The planets still broken at `ms`. */
+const brokenAt = (f: Effects, ms: number): Set<number> => new Set([...f.broken].filter(([, at]) => ms - at < REGROW_MS).map(([n]) => n));
 /** How long an asteroid's debris flies. */
 const IMPACT_MS = 700;
 /** A trip that ignores gravity: the rocket up the chain, or the grapple's beam. */
@@ -307,9 +312,10 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
     const f = fx.current;
     const moon = ms < f.moonUntil;
     const lift = ms < f.liftUntil ? f.liftHome : null;
-    if (!moon && lift === null && f.broken.size === 0) return chain;
-    const key = `${state.seed}|${moon}|${lift}|${[...f.broken].join(',')}`;
-    if (shaped.current?.key !== key) shaped.current = { key, world: reshape(chain, { moon, broken: f.broken, lift }) };
+    const broken = brokenAt(f, ms);
+    if (!moon && lift === null && broken.size === 0) return chain;
+    const key = `${state.seed}|${moon}|${lift}|${[...broken].join(',')}`;
+    if (shaped.current?.key !== key) shaped.current = { key, world: reshape(chain, { moon, broken, lift }) };
     return shaped.current.world;
   };
 
@@ -428,15 +434,16 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
         const target = f.asteroid.target;
         const c = centreAt(chain[target] as Planet, ms);
         f.asteroid = null;
-        f.broken = new Set(f.broken).add(target);
+        f.broken = new Map(f.broken).set(target, ms);
         f.impact = { at: ms, x: c.x, y: c.y };
         crash();
         if (ball.current.mode === 'orbit' && ball.current.planet === target && !travel.current) placeAt(Math.max(0, target - 1), ms);
       }
       // A ball on a broken planet (back from a loss, or dropped there) moves down to a whole one.
-      if (ball.current.mode !== 'fly' && f.broken.has(ball.current.planet) && !travel.current) {
+      const broken = brokenAt(f, ms);
+      if (ball.current.mode !== 'fly' && broken.has(ball.current.planet) && !travel.current) {
         let n = ball.current.planet;
-        while (n > 0 && f.broken.has(n)) n--;
+        while (n > 0 && broken.has(n)) n--;
         placeAt(n, ms);
       }
       const world = chainAt(ms);
@@ -530,7 +537,8 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
         }
         if (step.lost) {
           missedAt.current = ms;
-          lost();
+          if (step.cause === 'hole') swallowed();
+          else lost();
           if ('vibrate' in navigator) navigator.vibrate?.([40, 40, 40]);
         }
       }
@@ -566,6 +574,7 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
         burst,
         hidden,
         asteroid: f.asteroid ? { target: f.asteroid.target, k: (ms - f.asteroid.from) / ASTEROID_MS } : null,
+        regrow: new Map([...f.broken].filter(([, at]) => ms - at >= REGROW_MS && ms - at < REGROW_MS + REGROW_ANIM_MS).map(([n, at]) => [n, (ms - at - REGROW_MS) / REGROW_ANIM_MS])),
         impact: f.impact && ms - f.impact.at < IMPACT_MS ? { x: f.impact.x, y: f.impact.y, k: (ms - f.impact.at) / IMPACT_MS } : null,
         aiming: f.grapples > 0 && !travel.current,
         ball: ball.current,

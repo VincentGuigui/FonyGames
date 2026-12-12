@@ -67,7 +67,7 @@ check('caught: higher up, circling it', caught.caught && caught.ball.mode === 'o
 let missAt = 0;
 for (let t = 0; t < 4000; t += 10) if (flyOut(chain, launch(chain, b0, t), t).lost) { missAt = t; break; }
 const missed = flyOut(chain, launch(chain, b0, missAt), missAt);
-check('a badly timed tap is lost', missed.lost && missed.ball.mode === 'lost' && planetOf(missed.ball) === 0);
+check('a badly timed tap is lost, flying away', missed.cause === 'away' && missed.lost && missed.ball.mode === 'lost' && planetOf(missed.ball) === 0);
 const back = advance(chain, missed.ball, (missed.ball.mode === 'lost' ? missed.ball.until : 0) + 1);
 check(`and ${LOST_MS / 1000} s later it is back on its planet`, back.ball.mode === 'orbit' && planetOf(back.ball) === 0);
 check(`a flight lasts ${FLIGHT_MS / 1000} s at most`, missed.ball.mode === 'lost' && missed.ball.until - missAt <= FLIGHT_MS + LOST_MS + 40);
@@ -91,7 +91,7 @@ check('a pair is opposite, crossing, or on two rings', chain.filter((p) => p.moo
   const guarded: Planet[] = [lone[0]!, { ...lone[1]!, moons: [{ ring: 0.18, omega: 0, phase: -Math.PI / 2 }] }];
   const m = moonAt(guarded[1]!, guarded[1]!.moons[0]!, 0);
   const hit = flyOut(guarded, { mode: 'fly', from: 0, x: m.x, y: m.y - 0.15, vx: 0, vy: 1.6, at: 0, left: -1000, dir: 1 }, 0);
-  check('touching a guard moon loses the flight', hit.lost && hit.ball.mode === 'lost' && planetOf(hit.ball) === 0);
+  check('touching a guard moon loses the flight', hit.lost && hit.cause === 'moon' && hit.ball.mode === 'lost' && planetOf(hit.ball) === 0);
   const aside: Planet[] = [lone[0]!, { ...lone[1]!, moons: [{ ring: 0.18, omega: 0, phase: 0 }] }];
   const clear = flyOut(aside, { mode: 'fly', from: 0, x: 0.5, y: 0.25, vx: 0, vy: 1.6, at: 0, left: -1000, dir: 1 }, 0);
   check('with the moon elsewhere on its ring, the same flight is caught', clear.caught && planetOf(clear.ball) === 1);
@@ -113,7 +113,7 @@ check('a black hole pulls harder than any planet', chain.every((p) => pullOf(p) 
 {
   const sky: Planet[] = [{ ...lone[0]!, hole: { x: 0.5, y: 0.3, drift: null } }, lone[1]!];
   const fall = flyOut(sky, { mode: 'fly', from: 0, x: 0.5, y: 0.2, vx: 0, vy: 1.6, at: 0, left: -1000, dir: 1 }, 0);
-  check('touching a black hole loses the flight', fall.lost && planetOf(fall.ball) === 0);
+  check('touching a black hole loses the flight, swallowed', fall.lost && fall.cause === 'hole' && planetOf(fall.ball) === 0);
   const near = advance(sky, { mode: 'fly', from: 0, x: 0.35, y: 0.3, vx: 0, vy: 0, at: 0, left: -1000, dir: 1 }, 100).ball;
   check('and it drags a flight passing by', near.mode === 'fly' && near.x > 0.35);
 }

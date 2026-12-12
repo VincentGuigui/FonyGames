@@ -44,8 +44,8 @@ export const HOLE_PULL = 0.11;
  * `PORTAL_HOPS` planets on). Maluses: `fall` (drop `FALL_HOPS`), `spin` (your
  * orbit turns twice as fast for `SPIN_MS`), `heavy` (gravity ×`HEAVY_PULL` for
  * `HEAVY_MS`), `moon` (an extra guard moon on every planet for `MOON_MS`),
- * `asteroid` (after `ASTEROID_MS` it breaks the planet it was aimed at; still
- * orbiting it, you drop one planet). Bonus `lift` (Gravity+): for `LIFT_MS` the
+ * `asteroid` (after `ASTEROID_MS` it breaks the planet it was aimed at, for
+ * `REGROW_MS`; still orbiting it, you drop one planet). Bonus `lift` (Gravity+): for `LIFT_MS` the
  * planet it was taken on barely pulls, every other pulls ×`LIFT_PULL`, and the
  * moons and black holes are gone.
  */
@@ -62,6 +62,8 @@ export const HEAVY_MS = 5000;
 export const HEAVY_PULL = 1.8;
 export const MOON_MS = 10_000;
 export const ASTEROID_MS = 3000;
+/** A broken planet grows back after this. */
+export const REGROW_MS = 20_000;
 export const LIFT_MS = 7000;
 export const LIFT_PULL = 2;
 /** Under Gravity+, what is left of the home planet's pull. */
@@ -313,7 +315,8 @@ function inView(chain: readonly Planet[], y: number): number[] {
   return out;
 }
 
-export type Step = { ball: Ball; caught: boolean; lost: boolean };
+/** What happened: caught by a planet, or lost — and if lost, to what. */
+export type Step = { ball: Ball; caught: boolean; lost: boolean; cause?: 'moon' | 'hole' | 'away' };
 
 /** The world's visible band, bottom to top: a flight leaving it is lost. */
 export type View = { bottom: number; top: number };
@@ -344,7 +347,7 @@ export function advance(chain: readonly Planet[], b: Ball, ms: number, view?: Vi
     for (const i of inView(chain, y)) {
       const p = chain[i] as Planet;
       if (p.moons.some((moon) => { const m = moonAt(p, moon, at); return Math.hypot(m.x - x, m.y - y) <= MOON_R + BALL_R; })) {
-        return { ball: { mode: 'lost', planet: b.from, until: at + LOST_MS, dir: -b.dir }, caught: false, lost: true };
+        return { ball: { mode: 'lost', planet: b.from, until: at + LOST_MS, dir: -b.dir }, caught: false, lost: true, cause: 'moon' };
       }
       const c = centreAt(p, at);
       const dx = c.x - x;
@@ -362,7 +365,7 @@ export function advance(chain: readonly Planet[], b: Ball, ms: number, view?: Vi
         const hx = k.x - x;
         const hy = k.y - y;
         const hd = Math.hypot(hx, hy);
-        if (hd <= HOLE_R + BALL_R) return { ball: { mode: 'lost', planet: b.from, until: at + LOST_MS, dir: -b.dir }, caught: false, lost: true };
+        if (hd <= HOLE_R + BALL_R) return { ball: { mode: 'lost', planet: b.from, until: at + LOST_MS, dir: -b.dir }, caught: false, lost: true, cause: 'hole' };
         const hg = (pull * HOLE_PULL) / (hd * hd) / hd;
         ax += hx * hg;
         ay += hy * hg;
@@ -373,7 +376,7 @@ export function advance(chain: readonly Planet[], b: Ball, ms: number, view?: Vi
     x += vx * dt;
     y += vy * dt;
     if (at - b.left > FLIGHT_MS || x < -0.05 || x > 1.05 || y < bottom || y > top) {
-      return { ball: { mode: 'lost', planet: b.from, until: at + LOST_MS, dir: -b.dir }, caught: false, lost: true };
+      return { ball: { mode: 'lost', planet: b.from, until: at + LOST_MS, dir: -b.dir }, caught: false, lost: true, cause: 'away' };
     }
   }
   return { ball: { ...b, x, y, vx, vy, at }, caught: false, lost: false };
@@ -382,7 +385,7 @@ export function advance(chain: readonly Planet[], b: Ball, ms: number, view?: Vi
 /** Fly a launch out until it is caught or lost. */
 export function flyOut(chain: readonly Planet[], b: Ball, from: number, view?: View, pull = 1): Step {
   const s = advance(chain, b, from + FLIGHT_MS + STEP_MS * 2, view, pull);
-  return s.caught || s.lost ? s : { ball: { mode: 'lost', planet: planetOf(b), until: from + FLIGHT_MS + LOST_MS, dir: b.mode === 'fly' ? -b.dir : 1 }, caught: false, lost: true };
+  return s.caught || s.lost ? s : { ball: { mode: 'lost', planet: planetOf(b), until: from + FLIGHT_MS + LOST_MS, dir: b.mode === 'fly' ? -b.dir : 1 }, caught: false, lost: true, cause: 'away' };
 }
 
 /** A mode from the lobby, or Normal. */

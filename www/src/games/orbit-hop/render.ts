@@ -65,6 +65,50 @@ function drawCrowd(ctx: CanvasRenderingContext2D, cx: number, cy: number, r0: nu
 /** How many sparks a portal scatters the satellite into. */
 const PORTAL_SPARKS = 18;
 
+/**
+ * The asteroid: a lumpy grey rock with a few craters, trailing a glowing tail
+ * back up the way it came (it flies down and to the right).
+ */
+function drawComet(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, ms: number, reduced: boolean): void {
+  const ux = -0.537;
+  const uy = -0.844;
+  const len = r * 7;
+  const tail = ctx.createLinearGradient(x, y, x + ux * len, y + uy * len);
+  tail.addColorStop(0, 'rgba(255, 200, 120, 0.85)');
+  tail.addColorStop(0.35, 'rgba(255, 120, 60, 0.45)');
+  tail.addColorStop(1, 'rgba(160, 60, 200, 0)');
+  ctx.fillStyle = tail;
+  const flicker = reduced ? 1 : 1 + 0.08 * Math.sin(ms / 60);
+  ctx.beginPath();
+  ctx.moveTo(x - uy * r * 0.95, y + ux * r * 0.95);
+  ctx.lineTo(x + ux * len * flicker, y + uy * len * flicker);
+  ctx.lineTo(x + uy * r * 0.95, y - ux * r * 0.95);
+  ctx.closePath();
+  ctx.fill();
+  ctx.shadowColor = 'rgba(255, 160, 80, 0.9)';
+  ctx.shadowBlur = r;
+  const rock = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+  rock.addColorStop(0, '#D6CFC7');
+  rock.addColorStop(1, '#6B6259');
+  ctx.fillStyle = rock;
+  ctx.beginPath();
+  for (let k = 0; k < 9; k++) {
+    const a = (k / 9) * Math.PI * 2;
+    const rr = r * (0.85 + 0.15 * ((k * 3) % 4) / 3);
+    if (k === 0) ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+    else ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(60, 52, 46, 0.7)';
+  for (const [cx, cy, cr] of [[0.3, -0.2, 0.22], [-0.25, 0.3, 0.16], [-0.1, -0.4, 0.12]] as const) {
+    ctx.beginPath();
+    ctx.arc(x + cx * r, y + cy * r, cr * r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 const EMOJI_FONT = 'system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
 
 /** How far behind the avatar its trail reaches, in CSS pixels. */
@@ -92,6 +136,8 @@ export type Scene = {
   burst: { x: number; y: number; k: number; out: boolean } | null;
   /** An asteroid on its way to planet `target`, `k` 0..1 of the way. */
   asteroid: { target: number; k: number } | null;
+  /** Broken planets growing back, `k` 0..1 through it. */
+  regrow: ReadonlyMap<number, number>;
   /** Debris where a planet broke, `k` 0..1 through it. */
   impact: { x: number; y: number; k: number } | null;
   /** The satellite is between portals: not drawn. */
@@ -208,14 +254,17 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
       }
       continue;
     }
-    const body = ctx.createRadialGradient(x - p.r * w * 0.35, y - p.r * w * 0.35, p.r * w * 0.1, x, y, p.r * w);
+    // Growing back after an asteroid: from nothing to full size, with a little overshoot.
+    const grow = s.regrow.get(i);
+    const pr = grow === undefined ? p.r : p.r * Math.sin(grow * Math.PI * 0.6) / Math.sin(Math.PI * 0.6);
+    const body = ctx.createRadialGradient(x - pr * w * 0.35, y - pr * w * 0.35, pr * w * 0.1, x, y, pr * w);
     body.addColorStop(0, `hsl(${p.hue}, 85%, 72%)`);
     body.addColorStop(1, `hsl(${p.hue}, 70%, ${i < current ? 22 : 38}%)`);
     ctx.fillStyle = body;
     ctx.shadowColor = `hsl(${p.hue}, 90%, 60%)`;
     ctx.shadowBlur = i === current ? 18 : 8;
     ctx.beginPath();
-    ctx.arc(x, y, p.r * w, 0, Math.PI * 2);
+    ctx.arc(x, y, pr * w, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
     if (s.aiming && i !== current) {
@@ -312,12 +361,7 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
     if (p) {
       const c = centreAt(p, s.ms);
       const k = Math.min(1, s.asteroid.k);
-      const x = toX(c.x - 0.7 * (1 - k));
-      const y = toY(c.y + 1.1 * (1 - k));
-      ctx.font = `${Math.round((0.05 + 0.05 * k) * w)}px ${EMOJI_FONT}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('☄️', x, y);
+      drawComet(ctx, toX(c.x - 0.7 * (1 - k)), toY(c.y + 1.1 * (1 - k)), (0.024 + 0.02 * k) * w, s.ms, s.reduced);
     }
   }
   if (s.impact) {

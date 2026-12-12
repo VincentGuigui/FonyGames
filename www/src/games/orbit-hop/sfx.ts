@@ -1,7 +1,8 @@
 /**
  * Orbit Hop's sounds, synthesised: a hollow, spatial glide as the ball takes
  * off, a chime as a planet catches it (higher the higher you are), its echo
- * falling away when it is lost, and a sound for each bonus and malus.
+ * falling away when it is lost (or a sinking swirl, swallowed by a black hole),
+ * and a sound for each bonus and malus.
  */
 
 let context: AudioContext | null = null;
@@ -151,6 +152,53 @@ export const lost = (): void => {
 export const perkSound = (good: boolean): void => {
   if (good) [1, 1.25, 1.5, 2].forEach((m, i) => tone('triangle', 520 * m, 520 * m, 0.14, 0.1, i * 0.06));
   else tone('sawtooth', 300, 110, 0.4, 0.07);
+};
+
+/**
+ * Swallowed by a black hole: the take-off pulled down into a deep, slowing
+ * swirl — a falling tone whose wobble slows as it sinks, under a darkening hiss.
+ */
+export const swallowed = (): void => {
+  const c = audio();
+  if (!c || c.state !== 'running') return;
+  fade(c, 0.15);
+  const t = c.currentTime;
+  const len = 1.6;
+  const out = c.createGain();
+  out.gain.setValueAtTime(0.0001, t);
+  out.gain.exponentialRampToValueAtTime(0.16, t + 0.05);
+  out.gain.setValueAtTime(0.16, t + 0.5);
+  out.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  out.connect(c.destination);
+  const dark = c.createBiquadFilter();
+  dark.type = 'lowpass';
+  dark.frequency.setValueAtTime(3000, t);
+  dark.frequency.exponentialRampToValueAtTime(120, t + len);
+  dark.connect(out);
+  const o = c.createOscillator();
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(520, t);
+  o.frequency.exponentialRampToValueAtTime(35, t + len);
+  // The swirl: a wobble on the pitch, slowing as it sinks.
+  const lfo = c.createOscillator();
+  lfo.frequency.setValueAtTime(14, t);
+  lfo.frequency.exponentialRampToValueAtTime(2, t + len);
+  const depth = c.createGain();
+  depth.gain.setValueAtTime(60, t);
+  depth.gain.exponentialRampToValueAtTime(4, t + len);
+  lfo.connect(depth).connect(o.frequency);
+  o.connect(dark);
+  const noise = c.createBuffer(1, Math.floor(c.sampleRate * len), c.sampleRate);
+  const data = noise.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 0.35;
+  const hiss = c.createBufferSource();
+  hiss.buffer = noise;
+  hiss.connect(dark);
+  o.start(t);
+  lfo.start(t);
+  hiss.start(t);
+  o.stop(t + len + 0.05);
+  lfo.stop(t + len + 0.05);
 };
 
 /** An asteroid breaking a planet: a low, falling rumble. */
