@@ -49,6 +49,8 @@ export const COURSES: Record<OrbitMode, Course> = {
   // Endless in practice; hardens three times slower; no clock to spin up with.
   infinite: { length: 5000, pace: 3, spinUp: 0 },
 };
+/** Infinite's milestones: every this many planets, the tally of players who got there. */
+export const MILESTONE = 50;
 /** Infinite's one map: the same on every phone, in every room, every time. */
 export const INFINITE_SEED = 20261212;
 export const CHAIN_LENGTH = COURSES.classic.length;

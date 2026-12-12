@@ -77,6 +77,29 @@ it); a tie goes to whoever got there first.
 | `classic` (Normal) | *Highest planet in three minutes* | baseline: a random seed, 3 min |
 | `infinite` (Infinite) | *One endless map, always the same, no clock* | the fixed seed `INFINITE_SEED` — every room, every game is the same map; 5 000 planets; every difficulty threshold (in planets) ×3, so it hardens three times slower; no spin-up with time; no clock — the host's **End the game** button ends it for everyone, the highest wins |
 
+### 3.1 Infinite: the crowd and the milestones
+
+Every Infinite game is on the same map, so players can see each other across
+rooms — anonymously, as counts.
+
+- **Crowd.** Every `ORBIT_SYNC_MS` (2 s) a playing room tells **Boards** (one
+  shared object, `worker/boards.ts`) which planet each of its players is on
+  now (from their last ball), and gets back how many players **from other
+  rooms** are on each planet. Players in my own room are already drawn as
+  avatars. Each planet draws its crowd as a **spiral of dots**: white at 50 %,
+  one CSS pixel each, a pixel apart along the spiral and between turns, ten
+  turns at most (about 1 000–1 600 dots, more is drawn full), starting just
+  outside the orbit. The whole spiral turns slowly, **alternating direction
+  from one planet to the next**; it stays still under reduced motion.
+- **Milestones.** Every 50 planets (`MILESTONE`), Boards counts how many
+  players have ever reached it. A player counts once per milestone per game
+  (there are no accounts, so the same person in two games counts twice). The
+  map draws a **dashed line** across the screen at that planet's height,
+  labelled `🏁 50 · 37 players`.
+- Boards is generic, keyed by game slug, for leaderboards other games will
+  share. A named leaderboard waits for accounts: without one, attaching a name
+  to a score would be wrong.
+
 ## 4. Screens
 
 Lobby → 3·2·1 → round → results, portrait. The round is one canvas: a starry
@@ -101,6 +124,7 @@ One tap anywhere on the canvas. Nothing else.
 | `orbit-height` | client → server | `{roundId, height}` | My height after a catch |
 | `orbit-ball` | client → server | `{roundId, ball}` | My ball after a launch, a catch or a loss |
 | `orbit-end` | client → server | `{roundId}` | Infinite: the host ends the round |
+| `orbit-crowd` | server → all | `{roundId, crowd, milestones}` | Infinite, every 2 s: `[planet, players]` from other rooms, `[level, players]` ever |
 | `orbit-hop` | server → all | state | Seed, clock, every player's height and when they reached it, phase, winner |
 | `orbit-ball` | server → all | `{roundId, id, ball}` | A player's ball, checked and relayed |
 

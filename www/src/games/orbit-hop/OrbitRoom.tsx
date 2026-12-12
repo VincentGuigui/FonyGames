@@ -3,7 +3,7 @@ import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
 import { ORBIT_MAX_PLAYERS, ORBIT_MIN_PLAYERS, ORBIT_MODES, type OrbitMode, type OrbitState, type ServerMessage } from '../../../../shared/protocol';
 import { enoughToStart } from '../../../../shared/players';
-import { COURSES, advance, ballAt, buildChain, launch, normaliseOrbitMode, planetOf, startBall, type Ball, type Planet } from '../../../../shared/orbitHop';
+import { COURSES, MILESTONE, advance, ballAt, buildChain, launch, normaliseOrbitMode, planetOf, startBall, type Ball, type Planet } from '../../../../shared/orbitHop';
 import { useLobbyOptions } from '../../core/room/useLobbyOptions';
 import { useGameRoom } from '../../core/room/useRoom';
 import { useSoloTesting } from '../../core/useSolo';
@@ -76,10 +76,17 @@ function OrbitRoomInner({ game: card, code }: { game: GameCard; code: string }):
   const [state, setState] = useState<OrbitState | null>(null);
   /** The other players' balls, as last relayed: the sky flies them on. */
   const others = useRef(new Map<string, Ball>());
+  /** Infinite: other rooms' players per planet, and the milestone tally. */
+  const crowd = useRef(new Map<number, number>());
+  const [milestones, setMilestones] = useState<[number, number][]>([]);
   const meRef = useRef<string | undefined>(undefined);
   const onGame = useCallback((msg: ServerMessage) => {
     if (msg.t === 'orbit-hop') setState(msg.d);
     if (msg.t === 'orbit-ball' && msg.d.id !== meRef.current) others.current.set(msg.d.id, msg.d.ball);
+    if (msg.t === 'orbit-crowd') {
+      crowd.current = new Map(msg.d.crowd);
+      setMilestones(msg.d.milestones);
+    }
   }, []);
   const { room, joinUrl, copied, showQr, share, toggleQr } = useGameRoom(code, card, onGame);
   useEffect(() => prepareSounds(), []);
@@ -127,6 +134,8 @@ function OrbitRoomInner({ game: card, code }: { game: GameCard; code: string }):
         me={myId}
         avatarOf={avatarOf}
         others={others.current}
+        crowd={crowd}
+        milestones={milestones}
         now={() => clientRef.current?.now() ?? Date.now()}
         report={(height) => clientRef.current?.send({ t: 'orbit-height', d: { roundId: state.roundId, height } })}
         sendBall={(ball) => clientRef.current?.send({ t: 'orbit-ball', d: { roundId: state.roundId, ball } })}
@@ -159,6 +168,8 @@ type SkyProps = {
   me: string;
   avatarOf: (id: string) => string;
   others: Map<string, Ball>;
+  crowd: { current: Map<number, number> };
+  milestones: [number, number][];
   now: () => number;
   report: (height: number) => void;
   sendBall: (ball: Ball) => void;
@@ -166,7 +177,7 @@ type SkyProps = {
   onEnd: (() => void) | null;
 };
 
-function Sky({ card, state, me, avatarOf, others, now, report, sendBall, onEnd }: SkyProps): JSX.Element {
+function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report, sendBall, onEnd }: SkyProps): JSX.Element {
   const text = useGameText();
   const canvas = useRef<HTMLCanvasElement>(null);
   const chain = useMemo(() => buildChain(state.seed, COURSES[state.mode]), [state.seed, state.mode]);
@@ -187,6 +198,18 @@ function Sky({ card, state, me, avatarOf, others, now, report, sendBall, onEnd }
   sendRef.current = sendBall;
   const avatarRef = useRef(avatarOf);
   avatarRef.current = avatarOf;
+  // Infinite: a line every MILESTONE planets, with how many have ever got there.
+  const marks = useMemo(() => {
+    if (state.mode !== 'infinite') return [];
+    const tally = new Map(milestones);
+    return Array.from({ length: Math.floor((chain.length - 1) / MILESTONE) }, (_, k) => {
+      const level = (k + 1) * MILESTONE;
+      const n = tally.get(level) ?? 0;
+      return { level, label: text({ en: `🏁 ${level} · ${n} player${n === 1 ? '' : 's'}`, fr: `🏁 ${level} · ${n} joueur${n > 1 ? 's' : ''}` }) };
+    });
+  }, [state.mode, milestones, chain, text]);
+  const marksRef = useRef(marks);
+  marksRef.current = marks;
   const reduced = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, []);
   const avatar = avatarOf(me);
   const colour = colorFor(avatar) ?? card.accent;
@@ -267,17 +290,19 @@ function Sky({ card, state, me, avatarOf, others, now, report, sendBall, onEnd }
       camY.current += (target - camY.current) * Math.min(1, dt * 3);
 
       // The others fly on from what they last sent, on the same clock.
-      const crowd: { x: number; y: number; avatar: string; colour: string }[] = [];
+      const flock: { x: number; y: number; avatar: string; colour: string }[] = [];
       for (const [id, b] of others) {
         const next = advance(chain, b, ms).ball;
         others.set(id, next);
         if (next.mode === 'lost') continue;
         const avatar = avatarRef.current(id);
-        crowd.push({ ...ballAt(chain, next, ms), avatar, colour: colorFor(avatar) ?? card.accent });
+        flock.push({ ...ballAt(chain, next, ms), avatar, colour: colorFor(avatar) ?? card.accent });
       }
 
       draw(ctx, w, h, {
-        others: crowd,
+        crowd: crowd.current,
+        milestones: marksRef.current,
+        others: flock,
         chain,
         ball: ball.current,
         ms,

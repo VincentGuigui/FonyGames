@@ -1,6 +1,6 @@
-import { ORBIT_COUNTDOWN_MS, ORBIT_ROUND_MS, type ServerMessage } from '../shared/protocol';
+import { ORBIT_COUNTDOWN_MS, ORBIT_ROUND_MS, ORBIT_SYNC_MS, type ServerMessage } from '../shared/protocol';
 import { INFINITE_SEED, MIN_HOP_MS } from '../shared/orbitHop';
-import { nextDeadline, onBall, onEnd, onHeight, startOrbitHop, tick, type Ctx, type OrbitHop } from './orbitHop';
+import { nextDeadline, onBall, onEnd, onHeight, toState, startOrbitHop, tick, type Ctx, type OrbitHop } from './orbitHop';
 
 /** Orbit Hop's referee. Spec: docs/specs/games/orbit-hop.md §6–§8 */
 
@@ -23,6 +23,7 @@ function harness() {
   let seq = 0;
   let stored: OrbitHop | null = null;
   const sent: ServerMessage[] = [];
+  const synced: { places: number[]; reached: number[] }[] = [];
   const ctx: Ctx = {
     now: () => clock,
     nextSeq: () => ++seq,
@@ -33,8 +34,12 @@ function harness() {
     },
     setAlarm: async () => {},
     random: () => 0.42,
+    sync: async (places: number[], reached: number[]) => {
+      synced.push({ places, reached });
+      return { crowd: [[3, 120]], milestones: [[50, 7]] };
+    },
   };
-  return { ctx, sent, s: () => stored as OrbitHop, advance: (ms: number) => void (clock += ms), now: () => clock };
+  return { ctx, sent, synced, s: () => stored as OrbitHop, advance: (ms: number) => void (clock += ms), now: () => clock };
 }
 
 console.log('\nstarting (§2)');
@@ -88,11 +93,25 @@ check('level, the one who got there first', t.s().winner === B);
 console.log('\ninfinite (§3)');
 const inf = harness();
 await startOrbitHop(inf.ctx, 1, [A, B], false, { mode: 'infinite' });
-check('the fixed seed, every time, and no clock', inf.s().mode === 'infinite' && inf.s().seed === INFINITE_SEED && inf.s().endsAt === null && nextDeadline(inf.s()) === Infinity);
+check('the fixed seed, every time, and no clock — only a sync due', inf.s().mode === 'infinite' && inf.s().seed === INFINITE_SEED && inf.s().endsAt === null && nextDeadline(inf.s()) === inf.s().syncAt);
 inf.advance(ORBIT_COUNTDOWN_MS + 10 * 60_000);
 check('it never ends by itself', !(await tick(inf.ctx)) && inf.s().phase === 'playing');
 await onHeight(inf.ctx, A, 1, 400);
 check('heights still count, past the classic chain', inf.s().heights[A] === 400);
+await onHeight(inf.ctx, B, 1, 120);
+await onHeight(inf.ctx, B, 1, 140);
+await onBall(inf.ctx, B, 1, { mode: 'orbit', planet: 140, theta: 0, dir: 1, at: 0 });
+inf.sent.length = 0;
+inf.advance(ORBIT_SYNC_MS);
+await tick(inf.ctx);
+const sync = inf.synced.at(-1);
+check('a sync sends where everyone is, and each milestone crossed once', JSON.stringify(sync?.places) === JSON.stringify([0, 140]) && JSON.stringify([...(sync?.reached ?? [])].sort((x, y) => x - y)) === JSON.stringify([50, 50, 100, 100, 150, 200, 250, 300, 350, 400]));
+const crowd = inf.sent.find((m) => m.t === 'orbit-crowd');
+check('and relays the crowd and the tally to the room', crowd?.t === 'orbit-crowd' && crowd.d.crowd[0]?.[1] === 120 && crowd.d.milestones[0]?.[1] === 7);
+check('the next sync is due shortly, and nothing internal goes on the wire', (inf.s().syncAt ?? 0) > inf.now() && !('places' in toState(inf.s())) && !('reached' in toState(inf.s())));
+inf.advance(ORBIT_SYNC_MS);
+await tick(inf.ctx);
+check('a milestone is sent once', inf.synced.at(-1)?.reached.length === 0 && inf.synced.length >= 2);
 await onEnd(inf.ctx, 1);
 check('the host ends it, and the highest wins', inf.s().phase === 'done' && inf.s().winner === A);
 const early = harness();

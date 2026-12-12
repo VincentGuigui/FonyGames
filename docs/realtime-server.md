@@ -19,6 +19,14 @@ browser ──wss://<worker>/room?code=AB2C&game=spill──> Worker ──idFro
 The Worker itself is a thin router: validate origin, validate code, hand off.
 All state and all authority live in the object.
 
+**One exception: `Boards`** (`worker/boards.ts`), a single object named
+`global` that rooms call — never browsers — for what spans rooms: live counts
+across rooms (held in memory, a room silent for 6 s drops out) and anonymous
+milestone tallies (durable), keyed by game slug so any game can use it. Orbit
+Hop's Infinite mode is its first user ([orbit-hop.md](specs/games/orbit-hop.md)
+§3.1). One object for every room is a throughput ceiling (≈ 1 000 calls/s), far
+above a 2 s sync per playing room.
+
 ### Endpoints
 
 | Route | Method | Purpose |
@@ -54,8 +62,13 @@ from becoming an open redirect.
 `wrangler.jsonc` declares:
 
 ```jsonc
-"migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+"migrations": [
+  { "tag": "v1", "new_sqlite_classes": ["Room"] },
+  { "tag": "v2", "new_sqlite_classes": ["Boards"] }
+]
 ```
+
+A new class is a new tag, appended — never an edit to an applied one.
 
 > ⚠️ **This cannot be changed later.** The Workers Free plan only supports
 > SQLite-backed Durable Objects, and Cloudflare rejects switching the backend on

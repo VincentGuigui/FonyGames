@@ -1,13 +1,16 @@
 import { isRoomCode, normaliseRoomCode } from '../www/src/core/room/code';
 import { gameSlug, originAllowed } from './router';
 import { Room } from './Room';
+import { Boards } from './boards';
 import { flagGateDisabled, sharedFlags } from './flags';
 import { isPlayable, type FlagState } from '../shared/flags';
 
-export { Room };
+export { Boards, Room };
 
 export type Env = {
   ROOM: DurableObjectNamespace<Room>;
+  /** The single object shared by every room: live counts across rooms, milestone tallies. */
+  BOARDS: DurableObjectNamespace<Boards>;
   /**
    * Comma-separated origins allowed to open a socket. The hub is served from
    * the PHP host, so every game connection is cross-origin and we allow-list

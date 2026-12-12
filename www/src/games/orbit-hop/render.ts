@@ -17,6 +17,50 @@ const CRACKS: readonly (readonly [number, number])[][] = [
   [[-0.1, -0.75], [0.05, -0.45], [-0.05, -0.25]],
 ];
 
+/** The crowd's spiral: dots one CSS pixel wide, a pixel apart along and across, ten turns at most. */
+const CROWD_GAP_PX = 5;
+const CROWD_STEP_PX = 2;
+const CROWD_TURNS = 10;
+/** Radians a second. */
+const CROWD_SPIN = 0.5;
+const spirals = new Map<number, Float32Array>();
+
+/** Dot offsets along an Archimedean spiral from radius `r0` outwards, cached by radius. */
+function spiral(r0: number): Float32Array {
+  const key = Math.round(r0);
+  const cached = spirals.get(key);
+  if (cached) return cached;
+  const pts: number[] = [];
+  for (let a = 0; a < CROWD_TURNS * Math.PI * 2; ) {
+    const r = key + (a / (Math.PI * 2)) * CROWD_STEP_PX;
+    pts.push(r * Math.cos(a), r * Math.sin(a));
+    a += CROWD_STEP_PX / r;
+  }
+  const out = Float32Array.from(pts);
+  spirals.set(key, out);
+  return out;
+}
+
+/** How many dots a spiral from `r0` holds. */
+export const crowdRoom = (r0: number): number => spiral(r0).length / 2;
+
+/** The crowd on a planet: a train of white dots round it, turning `dir`. */
+function drawCrowd(ctx: CanvasRenderingContext2D, cx: number, cy: number, r0: number, n: number, dir: number, ms: number, reduced: boolean): void {
+  const pts = spiral(r0);
+  const count = Math.min(n, pts.length / 2);
+  const a = reduced ? 0 : (dir * CROWD_SPIN * ms) / 1000;
+  const cos = Math.cos(a);
+  const sin = Math.sin(a);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+  ctx.beginPath();
+  for (let k = 0; k < count; k++) {
+    const px = pts[2 * k] as number;
+    const py = pts[2 * k + 1] as number;
+    ctx.rect(cx + px * cos - py * sin - 0.5, cy + px * sin + py * cos - 0.5, 1, 1);
+  }
+  ctx.fill();
+}
+
 const EMOJI_FONT = 'system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
 
 /** How far behind the avatar its trail reaches, in CSS pixels. */
@@ -32,6 +76,10 @@ export type Scene = {
   colour: string;
   /** The player's avatar: it is the satellite. */
   avatar: string;
+  /** Infinite: players from other rooms on each planet, drawn as a spiral of dots. */
+  crowd: ReadonlyMap<number, number>;
+  /** Infinite: a dashed line at each milestone, labelled by this. */
+  milestones: { level: number; label: string }[];
   /** The other players' satellites, drawn smaller and fainter. */
   others: readonly { x: number; y: number; avatar: string; colour: string }[];
   /** 0..1 since the last miss, for the red flash. */
@@ -66,6 +114,30 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
 
   const current = planetOf(s.ball);
   const viewTop = s.camY + h / w + 0.3;
+  // Milestones: a dashed line across at the planet's height, its tally above it.
+  if (s.milestones.length > 0) {
+    ctx.save();
+    ctx.setLineDash([6, 6]);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.font = '600 12px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'bottom';
+    for (const m of s.milestones) {
+      const p = s.chain[m.level];
+      if (!p) continue;
+      const y = toY(p.y);
+      if (y < -20 || y > h + 20) continue;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+      ctx.fillText(m.label, 8, y - 4);
+    }
+    ctx.restore();
+  }
+
   // Black holes under the planets: a dark core in a swirling accretion ring.
   for (const p of s.chain) {
     if (p.y < s.camY - 0.6) continue;
@@ -116,6 +188,8 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
     ctx.arc(x, y, p.r * w, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
+    const crowd = s.crowd.get(i) ?? 0;
+    if (crowd > 0) drawCrowd(ctx, x, y, p.orbit * w + CROWD_GAP_PX, crowd, i % 2 === 0 ? 1 : -1, s.ms, s.reduced);
     // The guard moons: barren grey rocks, cracked.
     for (const moon of p.moons) {
       const m = moonAt(p, moon, s.ms);

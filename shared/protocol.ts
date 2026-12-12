@@ -1463,6 +1463,8 @@ export type ServerMessage =
   | { t: 'orbit-hop'; s: number; d: OrbitState }
   /** A player's ball, relayed as they sent it: the phones fly it on from there. */
   | { t: 'orbit-ball'; s: number; d: { roundId: number; id: PlayerId; ball: OrbitBall } }
+  /** Infinite: how many players from other rooms are on each planet, and how many have ever reached each milestone. */
+  | { t: 'orbit-crowd'; s: number; d: { roundId: number; crowd: [number, number][]; milestones: [number, number][] } }
   | { t: 'tale-clash'; s: number; d: TaleState }
   | { t: 'beach-hunt'; s: number; d: BeachState }
   /** Every dig the referee has applied, in order: `from` is the first's number. */
@@ -4468,6 +4470,8 @@ export const ORBIT_MIN_PLAYERS = PLAYERS['orbit-hop'][0];
 export const ORBIT_MAX_PLAYERS = PLAYERS['orbit-hop'][1];
 export const ORBIT_COUNTDOWN_MS = 3000;
 export const ORBIT_ROUND_MS = 180_000;
+/** Infinite: how often a room syncs with Boards, and so how often the crowd moves. */
+export const ORBIT_SYNC_MS = 2000;
 export const ORBIT_MODES = ['classic', 'infinite'] as const;
 export type OrbitMode = (typeof ORBIT_MODES)[number];
 

@@ -1940,6 +1940,11 @@ export class Room extends DurableObject<Env> {
       save: (s) => this.ctx.storage.put('orbit-hop', s),
       setAlarm: () => this.#rearm(),
       random: () => Math.random(),
+      sync: async (places, reached) => {
+        const code = (await this.ctx.storage.get<string>('code')) ?? this.ctx.id.toString();
+        const answer = await this.env.BOARDS.get(this.env.BOARDS.idFromName('global')).sync('orbit-hop', code, places, reached);
+        return { crowd: answer.crowd as [number, number][], milestones: answer.milestones as [number, number][] };
+      },
     };
   }
 
