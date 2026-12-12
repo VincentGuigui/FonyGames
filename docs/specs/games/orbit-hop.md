@@ -72,23 +72,24 @@ it); a tie goes to whoever got there first.
 
 ### 2.3 Bonuses and maluses
 
-From planet 8 (×3 in Infinite), about one planet in six carries a **bonus**
-(green ring) or a **malus** (red ring), drawn from the seed like everything
-else. It triggers when my ball reaches that planet — caught, or arriving by
-rocket, grapple, portal or fall — **once per player**; its badge then
-disappears for me. An announcement names it; what I hold or suffer shows
-under the status bar.
+From planet 8 (24 in Infinite), about one planet in six carries a **bonus**
+(green ring) or a **malus** (red ring) — 55 % bonuses, 45 % maluses, then a kind
+at random within the family — drawn from the seed like everything else. It
+triggers when my ball reaches that planet — caught, or arriving by rocket,
+grapple, portal or fall, so two portals can chain — **once per player**; its
+badge then disappears for me. An announcement names it; what I hold or suffer
+shows under the status bar.
 
-| | Kind | Effect |
-| --- | --- | --- |
-| 🪝 | Grapple | One charge: my next tap **on a planet** fires a beam and reels my satellite straight to it, ignoring gravity, moons, black holes and other planets. A tap elsewhere is a normal let-go. |
-| 🤖 | Autopilot | The next 10 hops let go by themselves, at a moment that lands higher. |
-| 🚀 | Rocket | Flies straight up 15 planets, 0.3 s each, ignoring everything. |
-| 🌀 | Portal | Jumps 20 planets on at once. |
-| ⬇️ | Fall | Drops 5 planets (the best height is kept). |
-| 🌪️ | Spin | My orbit turns twice as fast for 5 s. |
-| 🧲 | Heavy | Gravity (planets and black holes) ×1.8 for my flights, 5 s. |
-| 🌑 | Moons | One extra guard moon on every planet (2.1× the orbit radius) for me, 10 s. |
+| | Kind | Lasts | Effect | Taken again |
+| --- | --- | --- | --- | --- |
+| 🪝 | Grapple (bonus) | until used, one charge | My next tap **on a planet** — any one on screen, higher or lower — fires a beam that reels my satellite straight to it at 2.4 units/s, ignoring gravity, moons, black holes and other planets. A tap elsewhere is a normal let-go. | charges add up |
+| 🤖 | Autopilot (bonus) | 10 hops | Lets go by itself, only when the flight lands higher. My own taps still work. | +10 hops |
+| 🚀 | Rocket (bonus) | 4.5 s (15 planets × 0.3 s) | +15 planets, straight up, ignoring everything. | — |
+| 🌀 | Portal (bonus) | instant | +20 planets. | — |
+| ⬇️ | Fall (malus) | instant | −5 planets; the best height is kept, only time is lost. | — |
+| 🌪️ | Spin (malus) | 5 s | My orbit turns twice as fast: half the window to let go. | the end restarts, no stacking |
+| 🧲 | Heavy (malus) | 5 s | Gravity (planets and black holes) ×1.8 on my flights. | the end restarts |
+| 🌑 | Moons (malus) | 10 s | One extra guard moon on every planet, 2.1× the orbit radius. | the end restarts |
 
 Effects are the player's own and played on their phone; the others see the
 result through the ball messages. The referee allows one portal's jump on top
