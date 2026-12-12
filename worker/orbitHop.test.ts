@@ -1,5 +1,5 @@
 import { ORBIT_COUNTDOWN_MS, ORBIT_ROUND_MS, ORBIT_SYNC_MS, type ServerMessage } from '../shared/protocol';
-import { INFINITE_SEED, MIN_HOP_MS } from '../shared/orbitHop';
+import { INFINITE_SEED, MIN_HOP_MS, PORTAL_HOPS } from '../shared/orbitHop';
 import { nextDeadline, onBall, onEnd, onHeight, toState, startOrbitHop, tick, type Ctx, type OrbitHop } from './orbitHop';
 
 /** Orbit Hop's referee. Spec: docs/specs/games/orbit-hop.md §6–§8 */
@@ -55,7 +55,7 @@ check('a height is kept, with when it was reached', h.s().heights[A] === 4 && h.
 await onHeight(h.ctx, A, 1, 2);
 check('it never goes down', h.s().heights[A] === 4);
 await onHeight(h.ctx, B, 1, 500);
-check(`never faster than a planet every ${MIN_HOP_MS} ms`, h.s().heights[B] === Math.floor(3000 / MIN_HOP_MS));
+check(`never faster than a planet every ${MIN_HOP_MS} ms, plus one portal`, h.s().heights[B] === Math.floor(3000 / MIN_HOP_MS) + PORTAL_HOPS);
 await onHeight(h.ctx, 'stranger', 1, 3);
 await onHeight(h.ctx, A, 9, 9);
 await onHeight(h.ctx, A, 1, Number.NaN);

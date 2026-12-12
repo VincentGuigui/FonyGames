@@ -9,7 +9,7 @@ import {
   type ServerMessage,
 } from '../shared/protocol';
 import { enoughToStart } from '../shared/players';
-import { COURSES, INFINITE_SEED, MILESTONE, MIN_HOP_MS, cleanBall, normaliseOrbitMode, planetOf } from '../shared/orbitHop';
+import { COURSES, INFINITE_SEED, MILESTONE, MIN_HOP_MS, PORTAL_HOPS, cleanBall, normaliseOrbitMode, planetOf } from '../shared/orbitHop';
 
 /**
  * Orbit Hop's referee. Spec: docs/specs/games/orbit-hop.md §6–§8
@@ -90,7 +90,8 @@ export async function onHeight(ctx: Ctx, playerId: PlayerId, roundId: number, ra
   if (!s || s.roundId !== roundId || s.phase !== 'playing' || !(playerId in s.heights) || now >= endOf(s)) return;
   if (typeof raw !== 'number' || !Number.isFinite(raw)) return;
   const elapsed = now - s.startsAt;
-  const most = Math.min(COURSES[s.mode].length - 1, Math.max(0, Math.floor(elapsed / MIN_HOP_MS)));
+  // The quickest honest climb, plus one portal's jump.
+  const most = Math.min(COURSES[s.mode].length - 1, Math.max(0, Math.floor(elapsed / MIN_HOP_MS)) + PORTAL_HOPS);
   const h = Math.min(Math.max(0, Math.floor(raw)), most);
   const was = s.heights[playerId] ?? 0;
   if (h <= was) return;

@@ -64,6 +64,62 @@
   pointer-events: none;
 }
 
+/* What I hold or suffer, under the status bar. */
+.orbit__perks {
+  position: absolute;
+  top: 3.4rem;
+  left: 50%;
+  translate: -50% 0;
+  margin: 0;
+  padding: 2px var(--space-3);
+  font-size: var(--font-small);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  border-radius: 999px;
+  background: color-mix(in srgb, #000 45%, transparent);
+  pointer-events: none;
+}
+
+/* A bonus or malus, announced in the middle of the sky, then gone. */
+.orbit__toast {
+  position: absolute;
+  top: 32%;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  font-size: 1.6rem;
+  font-weight: 800;
+  text-align: center;
+  border: 2px solid #4ade80;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, #0d0a24 80%, transparent);
+  pointer-events: none;
+  animation: orbit-toast 1.6s ease-out both;
+}
+
+.orbit__toast small {
+  font-size: var(--font-small);
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.orbit__toast--bad {
+  border-color: #f87171;
+}
+
+@keyframes orbit-toast {
+  0% { opacity: 0; scale: 0.7; }
+  12% { opacity: 1; scale: 1.05; }
+  20% { scale: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
 /* Infinite has no clock: the host ends it, from the bottom left, clear of the bar. */
 .orbit__end {
   position: absolute;
@@ -133,5 +189,9 @@
 @media (prefers-reduced-motion: reduce) {
   .orbit__mark {
     transition: none;
+  }
+
+  .orbit__toast {
+    animation: none;
   }
 }

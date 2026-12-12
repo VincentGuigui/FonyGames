@@ -22,6 +22,8 @@ export type Planet = {
   moons: Moon[];
   /** A black hole off the path between this planet and the next: it pulls harder, and touching it loses the flight. */
   hole: Hole | null;
+  /** A bonus or a malus, triggered when a ball is caught here (once per player). */
+  perk: Perk | null;
   /** Its colour's hue, for the drawing. */
   hue: number;
 };
@@ -31,6 +33,31 @@ export type Hole = { x: number; y: number; drift: { amp: number; periodMs: numbe
 /** A black hole's reach (touching it loses the flight) and its pull, a bit above the strongest planet's. */
 export const HOLE_R = 0.03;
 export const HOLE_PULL = 0.11;
+
+/**
+ * Bonuses: `grapple` (the next tap on a planet pulls you straight to it),
+ * `autopilot` (the next `AUTOPILOT_HOPS` let go by themselves, at a moment that
+ * climbs), `rocket` (fly straight up `ROCKET_HOPS` planets), `portal` (jump
+ * `PORTAL_HOPS` planets on). Maluses: `fall` (drop `FALL_HOPS`), `spin` (your
+ * orbit turns twice as fast for `SPIN_MS`), `heavy` (gravity ×`HEAVY_PULL` for
+ * `HEAVY_MS`), `moon` (an extra guard moon on every planet for `MOON_MS`).
+ */
+export const BONUSES = ['grapple', 'autopilot', 'rocket', 'portal'] as const;
+export const MALUSES = ['fall', 'spin', 'heavy', 'moon'] as const;
+export type Perk = (typeof BONUSES)[number] | (typeof MALUSES)[number];
+export const isBonus = (k: Perk): boolean => (BONUSES as readonly string[]).includes(k);
+export const AUTOPILOT_HOPS = 10;
+export const ROCKET_HOPS = 15;
+export const PORTAL_HOPS = 20;
+export const FALL_HOPS = 5;
+export const SPIN_MS = 5000;
+export const HEAVY_MS = 5000;
+export const HEAVY_PULL = 1.8;
+export const MOON_MS = 10_000;
+/** A rocket's time per planet, above the referee's quickest honest hop. */
+export const ROCKET_HOP_MS = 300;
+/** A grapple's pull, units a second. */
+export const GRAPPLE_SPEED = 2.4;
 
 export type Moon = { ring: number; omega: number; phase: number };
 
@@ -65,6 +92,8 @@ export const FLIGHT_MS = 2400;
 export const GRAVITY = 0.8;
 /** Planets within this height of the ball pull it: about the screen. */
 const VIEW = 1.2;
+/** Bonuses and maluses start at this planet (times the course's pace). */
+const PERKS_FROM = 8;
 /** Over how long the orbits spin up, then hold that speed. */
 const SPIN_RAMP_MS = 180_000;
 /** The flight's integration step. */
@@ -123,6 +152,7 @@ export function buildChain(seed: number, course: Course = COURSES.classic): Chai
       drift: drifts ? { amp: Math.min(0.14, x - 0.12, 0.88 - x), periodMs: 2600 + r() * 1800, phase: r() * Math.PI * 2 } : null,
       moons: guarded ? guards(r, orbit, n >= TWO_MOONS_FROM && n % 2 === 0) : [],
       hole: null,
+      perk: null,
       hue: Math.floor(r() * 360),
     });
   }
@@ -136,6 +166,14 @@ export function buildChain(seed: number, course: Course = COURSES.classic): Chai
     const x = Math.min(0.88, Math.max(0.12, mid < 0.5 ? mid + 0.32 + h() * 0.08 : mid - 0.32 - h() * 0.08));
     const moving = h() < 0.5;
     a.hole = { x, y: (a.y + b.y) / 2, drift: moving ? { amp: Math.min(0.12, x - 0.08, 0.92 - x), periodMs: 3000 + h() * 2000, phase: h() * Math.PI * 2 } : null };
+  }
+  // Bonuses and maluses, from their own draw too: one planet in six or so past
+  // the first stretch, never so near the end that a jump would leave the chain.
+  const k = rng(seed ^ 0x27d4eb2f);
+  for (let n = PERKS_FROM * pace; n < out.length - PORTAL_HOPS - 1; n++) {
+    if (k() >= 1 / 6) continue;
+    const kinds = k() < 0.55 ? BONUSES : MALUSES;
+    (out[n] as Planet).perk = kinds[Math.floor(k() * kinds.length)] as Perk;
   }
   return Object.assign(out, { spinUp: course.spinUp });
 }
@@ -170,8 +208,8 @@ export function centreAt(p: Planet, ms: number): { x: number; y: number } {
 }
 
 export type Ball =
-  /** Round planet `planet`, at angle `theta` at time `at`, turning `dir` (±1). */
-  | { mode: 'orbit'; planet: number; theta: number; dir: number; at: number }
+  /** Round planet `planet`, at angle `theta` at time `at`, turning `dir` (±1) — twice as fast until `fast`, if set. */
+  | { mode: 'orbit'; planet: number; theta: number; dir: number; at: number; fast?: number }
   /** Flying, at (`x`, `y`) with velocity (`vx`, `vy`) at `at`; left `from` at `left`, having turned `dir`. */
   | { mode: 'fly'; from: number; x: number; y: number; vx: number; vy: number; at: number; left: number; dir: number }
   /** Lost in space: back round `planet` at `until`, turning `dir`. */
@@ -185,7 +223,10 @@ export function cleanBall(raw: unknown, chainLength = CHAIN_LENGTH): Ball | null
   const b = raw as Record<string, unknown>;
   const onChain = (n: unknown): boolean => Number.isInteger(n) && (n as number) >= 0 && (n as number) < chainLength;
   const dir = b.dir === -1 ? -1 : 1;
-  if (b.mode === 'orbit' && onChain(b.planet) && finite(b.theta, b.at)) return { mode: 'orbit', planet: b.planet as number, theta: b.theta as number, dir, at: b.at as number };
+  if (b.mode === 'orbit' && onChain(b.planet) && finite(b.theta, b.at)) {
+    const orbit: Ball = { mode: 'orbit', planet: b.planet as number, theta: b.theta as number, dir, at: b.at as number };
+    return finite(b.fast) ? { ...orbit, fast: b.fast as number } : orbit;
+  }
   if (b.mode === 'fly' && onChain(b.from) && finite(b.x, b.y, b.vx, b.vy, b.at, b.left)) {
     return { mode: 'fly', from: b.from as number, x: b.x as number, y: b.y as number, vx: b.vx as number, vy: b.vy as number, at: b.at as number, left: b.left as number, dir };
   }
@@ -207,9 +248,12 @@ function spinAt(ms: number, up: number): number {
   return SPIN_RAMP_MS * (1 + up / 2) + (1 + up) * (ms - SPIN_RAMP_MS);
 }
 
-const angleAt = (chain: Chain, p: Planet, b: { theta: number; dir: number; at: number }, ms: number): number => {
+const angleAt = (chain: Chain, p: Planet, b: { theta: number; dir: number; at: number; fast?: number }, ms: number): number => {
   const up = chain.spinUp ?? COURSES.classic.spinUp;
-  return b.theta + (b.dir * Math.abs(p.omega) * (spinAt(ms, up) - spinAt(b.at, up))) / 1000;
+  let turned = spinAt(ms, up) - spinAt(b.at, up);
+  // The spin malus: the stretch before `fast` counts twice.
+  if (b.fast !== undefined && b.fast > b.at) turned += spinAt(Math.min(ms, b.fast), up) - spinAt(b.at, up);
+  return b.theta + (b.dir * Math.abs(p.omega) * turned) / 1000;
 };
 
 /** Where the ball is at `ms` (a flight: where it was at its last step). */
@@ -272,7 +316,7 @@ export const viewFrom = (p: Planet): View => ({ bottom: p.y - 0.45, top: p.y + 1
  * guard moon or a black hole touched loses it. Each
  * try turns the other way round from the last.
  */
-export function advance(chain: readonly Planet[], b: Ball, ms: number, view?: View): Step {
+export function advance(chain: readonly Planet[], b: Ball, ms: number, view?: View, pull = 1): Step {
   if (b.mode === 'orbit') return { ball: b, caught: false, lost: false };
   if (b.mode === 'lost') {
     if (ms < b.until) return { ball: b, caught: false, lost: false };
@@ -298,7 +342,7 @@ export function advance(chain: readonly Planet[], b: Ball, ms: number, view?: Vi
       if (d <= p.orbit && (i !== b.from || at - b.left > HOME_MS)) {
         return { ball: { mode: 'orbit', planet: i, theta: Math.atan2(y - c.y, x - c.x), dir: -b.dir, at }, caught: true, lost: false };
       }
-      const g = pullOf(p) / Math.max(d2, p.r * p.r) / d;
+      const g = (pull * pullOf(p)) / Math.max(d2, p.r * p.r) / d;
       ax += dx * g;
       ay += dy * g;
       if (p.hole) {
@@ -307,7 +351,7 @@ export function advance(chain: readonly Planet[], b: Ball, ms: number, view?: Vi
         const hy = k.y - y;
         const hd = Math.hypot(hx, hy);
         if (hd <= HOLE_R + BALL_R) return { ball: { mode: 'lost', planet: b.from, until: at + LOST_MS, dir: -b.dir }, caught: false, lost: true };
-        const hg = HOLE_PULL / (hd * hd) / hd;
+        const hg = (pull * HOLE_PULL) / (hd * hd) / hd;
         ax += hx * hg;
         ay += hy * hg;
       }
@@ -324,8 +368,8 @@ export function advance(chain: readonly Planet[], b: Ball, ms: number, view?: Vi
 }
 
 /** Fly a launch out until it is caught or lost. */
-export function flyOut(chain: readonly Planet[], b: Ball, from: number): Step {
-  const s = advance(chain, b, from + FLIGHT_MS + STEP_MS * 2);
+export function flyOut(chain: readonly Planet[], b: Ball, from: number, view?: View, pull = 1): Step {
+  const s = advance(chain, b, from + FLIGHT_MS + STEP_MS * 2, view, pull);
   return s.caught || s.lost ? s : { ball: { mode: 'lost', planet: planetOf(b), until: from + FLIGHT_MS + LOST_MS, dir: b.mode === 'fly' ? -b.dir : 1 }, caught: false, lost: true };
 }
 
@@ -334,3 +378,9 @@ export const normaliseOrbitMode = (raw: unknown): OrbitMode => {
   const mode = raw && typeof raw === 'object' ? (raw as { mode?: unknown }).mode : raw;
   return mode === 'infinite' ? 'infinite' : 'classic';
 };
+
+/** With the `moon` malus: every planet gets one more guard moon, on a ring of its own. */
+export function withExtraMoon(chain: Chain): Chain {
+  const out = chain.map((p, i) => ({ ...p, moons: [...p.moons, { ring: p.orbit * 2.1, omega: i % 2 === 0 ? 2 : -2, phase: i }] }));
+  return Object.assign(out, { spinUp: chain.spinUp ?? COURSES.classic.spinUp });
+}

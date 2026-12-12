@@ -1,4 +1,4 @@
-import { BALL_SPEED, CHAIN_LENGTH, FLIGHT_MS, LOST_MS, COURSES, HOLE_PULL, INFINITE_SEED, MOON_R, advance, holeAt, pullOf, cleanBall, ballAt, buildChain, centreAt, flyOut, moonAt, launch, planetOf, startBall, type Ball, type Planet } from './orbitHop';
+import { BALL_SPEED, CHAIN_LENGTH, FLIGHT_MS, LOST_MS, BONUSES, COURSES, HEAVY_PULL, HOLE_PULL, MALUSES, PORTAL_HOPS, withExtraMoon, INFINITE_SEED, MOON_R, advance, holeAt, pullOf, cleanBall, ballAt, buildChain, centreAt, flyOut, moonAt, launch, planetOf, startBall, type Ball, type Planet } from './orbitHop';
 
 /** Orbit Hop's chain and ball. Module: shared/orbitHop.ts · spec §2 */
 
@@ -32,14 +32,14 @@ const later = advance(chain, fly, 700).ball;
 check('gravity bends the flight', later.mode === 'fly' && fly.mode === 'fly' && Math.abs(later.x - (fly.x + fly.vx * 0.2)) + Math.abs(later.y - (fly.y + fly.vy * 0.2)) > 1e-3);
 
 console.log('\ngravity (§2)');
-const lone: Planet[] = [{ x: 0.5, y: 0, r: 0.05, orbit: 0.1, omega: 3, drift: null, moons: [], hole: null, hue: 0 }, { x: 0.5, y: 0.6, r: 0.05, orbit: 0.1, omega: 3, drift: null, moons: [], hole: null, hue: 0 }];
+const lone: Planet[] = [{ x: 0.5, y: 0, r: 0.05, orbit: 0.1, omega: 3, drift: null, moons: [], hole: null, perk: null, hue: 0 }, { x: 0.5, y: 0.6, r: 0.05, orbit: 0.1, omega: 3, drift: null, moons: [], hole: null, perk: null, hue: 0 }];
 const drop: Ball = { mode: 'fly', from: 0, x: 0.5, y: 0.35, vx: 0, vy: 0, at: 0, left: -1000, dir: 1 };
 const dropped = advance(lone, drop, 300).ball;
 check('a ball at rest falls towards the nearer planet', dropped.mode === 'fly' && dropped.y > 0.35);
 const passing: Ball = { mode: 'fly', from: 0, x: 0.2, y: 0.3, vx: 1.6, vy: 0, at: 0, left: -1000, dir: 1 };
 const passed = advance(lone, passing, 150).ball;
 check('a flight between two planets is pulled by both', passed.mode === 'fly' && Math.abs(passed.vy) < 1e-6 && passed.vx > 1.6);
-const skip = lone.concat([{ x: 0.5, y: 1.2, r: 0.05, orbit: 0.1, omega: 3, drift: null, moons: [], hole: null, hue: 0 }]);
+const skip = lone.concat([{ x: 0.5, y: 1.2, r: 0.05, orbit: 0.1, omega: 3, drift: null, moons: [], hole: null, perk: null, hue: 0 }]);
 const past: Ball = { mode: 'fly', from: 0, x: 0.5, y: 0.75, vx: 0, vy: 1.6, at: 0, left: -1000, dir: 1 };
 const skipped = flyOut(skip.map((p, i) => (i === 1 ? { ...p, x: 0.8 } : p)), past, 0);
 check('any planet catches, not only the next', skipped.caught && planetOf(skipped.ball) === 2);
@@ -119,6 +119,22 @@ check('a black hole pulls harder than any planet', chain.every((p) => pullOf(p) 
 }
 
 check('a drifting planet moves', (() => { const p = chain.find((q) => q.drift)!; return centreAt(p, 0).x !== centreAt(p, 700).x; })());
+
+console.log('\nbonuses and maluses (§2.3)');
+check('some planets carry one, from planet 8, never too near the end', chain.slice(8).some((p) => p.perk) && chain.slice(0, 8).every((p) => !p.perk) && chain.slice(-PORTAL_HOPS - 1).every((p) => !p.perk));
+check('every kind turns up', [...BONUSES, ...MALUSES].every((k) => buildChain(INFINITE_SEED, COURSES.infinite).some((p) => p.perk === k)));
+check('the same seed, the same perks', JSON.stringify(buildChain(77).map((p) => p.perk)) === JSON.stringify(chain.map((p) => p.perk)));
+{
+  const at = (fast?: number): number => { const a = ballAt(chain, { mode: 'orbit', planet: 0, theta: 0, dir: 1, at: 0, ...(fast !== undefined ? { fast } : {}) }, 100); return Math.atan2(a.y - p0.y, a.x - p0.x); };
+  check('spin: the orbit turns twice as fast until it wears off', Math.abs(at(5000) - 2 * at()) < 1e-6 && Math.abs(at(0) - at()) < 1e-9);
+  const drop: Ball = { mode: 'fly', from: 0, x: 0.5, y: 0.35, vx: 0, vy: 0, at: 0, left: -1000, dir: 1 };
+  const light = advance(lone, drop, 200).ball;
+  const heavy = advance(lone, drop, 200, undefined, HEAVY_PULL).ball;
+  check('heavy: gravity pulls harder', light.mode === 'fly' && heavy.mode === 'fly' && heavy.vy > light.vy * 1.5);
+  const more = withExtraMoon(chain);
+  check('moon: one more guard moon on every planet, outside the others', more.every((p, i) => p.moons.length === chain[i]!.moons.length + 1 && p.moons.at(-1)!.ring > p.orbit * 2) && more.spinUp === chain.spinUp);
+  check('a spun-up ball crosses the wire', JSON.stringify(cleanBall({ mode: 'orbit', planet: 1, theta: 0, dir: 1, at: 5, fast: 900 })) === JSON.stringify({ mode: 'orbit', planet: 1, theta: 0, dir: 1, at: 5, fast: 900 }));
+}
 
 console.log('\ninfinite (§3)');
 const endless = buildChain(INFINITE_SEED, COURSES.infinite);

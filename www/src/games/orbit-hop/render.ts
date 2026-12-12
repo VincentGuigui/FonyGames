@@ -1,4 +1,5 @@
-import { HOLE_R, MOON_R, ballAt, centreAt, holeAt, moonAt, planetOf, rng, type Ball, type Planet } from '../../../../shared/orbitHop';
+import { HOLE_R, MOON_R, ballAt, centreAt, holeAt, isBonus, moonAt, planetOf, rng, type Ball, type Planet } from '../../../../shared/orbitHop';
+import { PERK_LOOK } from './perks';
 
 /**
  * Orbit Hop's canvas. Spec: docs/specs/games/orbit-hop.md §4
@@ -80,6 +81,12 @@ export type Scene = {
   crowd: ReadonlyMap<number, number>;
   /** Infinite: a dashed line at each milestone, labelled by this. */
   milestones: { level: number; label: string }[];
+  /** Planets whose bonus or malus this player has used: no badge. */
+  used: ReadonlySet<number>;
+  /** The grapple's beam, to this point, while it reels the ball in. */
+  beam: { x: number; y: number } | null;
+  /** Holding a grapple: the planets glow as targets. */
+  aiming: boolean;
   /** The other players' satellites, drawn smaller and fainter. */
   others: readonly { x: number; y: number; avatar: string; colour: string }[];
   /** 0..1 since the last miss, for the red flash. */
@@ -188,6 +195,30 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
     ctx.arc(x, y, p.r * w, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
+    if (s.aiming && i !== current) {
+      ctx.strokeStyle = `rgba(120, 230, 255, ${0.35 + 0.25 * Math.sin(s.ms / 150)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, p.orbit * w, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (p.perk && !s.used.has(i)) {
+      // The badge: the bonus or malus, ringed green or red, on the planet's shoulder.
+      const bx = x + p.r * w * 0.8;
+      const by = y - p.r * w * 0.8;
+      ctx.fillStyle = 'rgba(10, 8, 30, 0.85)';
+      ctx.strokeStyle = isBonus(p.perk) ? '#4ADE80' : '#F87171';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(bx, by, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = `13px ${EMOJI_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#fff';
+      ctx.fillText(PERK_LOOK[p.perk].emoji, bx, by + 1);
+    }
     const crowd = s.crowd.get(i) ?? 0;
     if (crowd > 0) drawCrowd(ctx, x, y, p.orbit * w + CROWD_GAP_PX, crowd, i % 2 === 0 ? 1 : -1, s.ms, s.reduced);
     // The guard moons: barren grey rocks, cracked.
@@ -251,6 +282,17 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
+  }
+  if (s.beam && s.ball.mode !== 'lost') {
+    const b = ballAt(s.chain, s.ball, s.ms);
+    ctx.strokeStyle = 'rgba(120, 230, 255, 0.8)';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([2, 5]);
+    ctx.beginPath();
+    ctx.moveTo(toX(b.x), toY(b.y));
+    ctx.lineTo(toX(s.beam.x), toY(s.beam.y));
+    ctx.stroke();
+    ctx.setLineDash([]);
   }
   if (s.ball.mode !== 'lost') {
     const b = ballAt(s.chain, s.ball, s.ms);

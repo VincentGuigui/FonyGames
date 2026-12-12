@@ -70,6 +70,30 @@ it); a tie goes to whoever got there first.
   (`G·M = 0.11`, above any planet's) and a flight that touches it (radius 0.03)
   is **lost**. Drawn as a black core in an orange-to-violet swirl.
 
+### 2.3 Bonuses and maluses
+
+From planet 8 (×3 in Infinite), about one planet in six carries a **bonus**
+(green ring) or a **malus** (red ring), drawn from the seed like everything
+else. It triggers when my ball reaches that planet — caught, or arriving by
+rocket, grapple, portal or fall — **once per player**; its badge then
+disappears for me. An announcement names it; what I hold or suffer shows
+under the status bar.
+
+| | Kind | Effect |
+| --- | --- | --- |
+| 🪝 | Grapple | One charge: my next tap **on a planet** fires a beam and reels my satellite straight to it, ignoring gravity, moons, black holes and other planets. A tap elsewhere is a normal let-go. |
+| 🤖 | Autopilot | The next 10 hops let go by themselves, at a moment that lands higher. |
+| 🚀 | Rocket | Flies straight up 15 planets, 0.3 s each, ignoring everything. |
+| 🌀 | Portal | Jumps 20 planets on at once. |
+| ⬇️ | Fall | Drops 5 planets (the best height is kept). |
+| 🌪️ | Spin | My orbit turns twice as fast for 5 s. |
+| 🧲 | Heavy | Gravity (planets and black holes) ×1.8 for my flights, 5 s. |
+| 🌑 | Moons | One extra guard moon on every planet (2.1× the orbit radius) for me, 10 s. |
+
+Effects are the player's own and played on their phone; the others see the
+result through the ball messages. The referee allows one portal's jump on top
+of the quickest honest climb (§8).
+
 ## 3. Modes / variations
 
 | Mode | Blurb | Difference from core |
@@ -119,14 +143,15 @@ rooms — anonymously, as counts.
 
 Lobby → 3·2·1 → round → results, portrait. The round is one canvas: a starry
 sky scrolling up with me, the planets as glowing discs (no orbit ring),
-the other players' satellites, smaller and fainter, my avatar as the satellite, glowing in its colour, with a trail in its colour that fades out over about 100 px. A **height bar** (in Infinite, the whole map, bottom to top) on
+the other players' satellites, smaller and fainter, my avatar as the satellite, glowing in its colour, with a trail in its colour that fades out over about 100 px. A **height bar** (not in Infinite) on
 the right shows every player's avatar at their height. The status bar shows the
 time and my height. A miss flashes the screen edge red.
 
-Sounds, synthesised: a voice-like **"weee"** over 2 s at each take-off (a
-rising pitch through the "oo" then "ee" vowels); a chime when a planet catches
-(higher the higher you are); on a loss, the weee is cut and its **echo** fades
-away.
+Sounds, synthesised: a **hollow, spatial glide** over 2 s at each take-off
+(two soft tones sliding up through a short comb filter and a long echo, no
+vibrato); a chime when a planet catches (higher the higher you are); on a loss
+the glide fades out **while** its echo, falling, swells in and dies away; a
+chime up for a bonus, a buzz down for a malus, a zap for the grapple's beam.
 
 ## 5. Inputs & sensors
 
@@ -158,7 +183,7 @@ message corrects any drift. The referee keeps only heights.
 ## 8. Anti-cheat
 
 A height only goes up, and never faster than one
-planet every 0.25 s since the start (the quickest honest hop). A phone could
+planet every 0.25 s since the start (the quickest honest hop) plus one portal's 20. A phone could
 still claim a height it did not fly; between friends in one room, the bar shows
 it.
 

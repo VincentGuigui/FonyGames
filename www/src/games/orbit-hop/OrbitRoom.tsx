@@ -3,7 +3,35 @@ import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
 import { ORBIT_MAX_PLAYERS, ORBIT_MIN_PLAYERS, ORBIT_MODES, type OrbitMode, type OrbitState, type ServerMessage } from '../../../../shared/protocol';
 import { enoughToStart } from '../../../../shared/players';
-import { COURSES, MILESTONE, advance, ballAt, buildChain, launch, normaliseOrbitMode, planetOf, startBall, type Ball, type Planet } from '../../../../shared/orbitHop';
+import {
+  AUTOPILOT_HOPS,
+  COURSES,
+  FALL_HOPS,
+  GRAPPLE_SPEED,
+  HEAVY_MS,
+  HEAVY_PULL,
+  MILESTONE,
+  MOON_MS,
+  PORTAL_HOPS,
+  ROCKET_HOPS,
+  ROCKET_HOP_MS,
+  SPIN_MS,
+  advance,
+  ballAt,
+  buildChain,
+  centreAt,
+  flyOut,
+  isBonus,
+  launch,
+  normaliseOrbitMode,
+  planetOf,
+  startBall,
+  withExtraMoon,
+  type Ball,
+  type Chain,
+  type Perk,
+  type Planet,
+} from '../../../../shared/orbitHop';
 import { useLobbyOptions } from '../../core/room/useLobbyOptions';
 import { useGameRoom } from '../../core/room/useRoom';
 import { useSoloTesting } from '../../core/useSolo';
@@ -15,7 +43,8 @@ import { useT } from '../../core/i18n/strings';
 import { useGameText } from '../../core/i18n/gameText';
 import { colorFor, loadAvatarColors } from '../../core/avatarColor';
 import { draw } from './render';
-import { caught, lost, prepareSounds, weee } from './sfx';
+import { caught, lost, perkSound, prepareSounds, tractor, weee } from './sfx';
+import { PERK_LOOK } from './perks';
 import './orbit-hop.css';
 
 /**
@@ -58,6 +87,33 @@ function Options({ value, onChange, editable }: { value: Options; onChange: (o: 
       {!editable && <p class="howto__aside">{text({ en: 'The host picks the mode.', fr: 'L’hôte choisit le mode.' })}</p>}
     </fieldset>
   );
+}
+
+/** What a player holds or suffers: grapple charges, autopilot hops, and when each malus wears off (round ms). */
+type Effects = { grapples: number; autopilot: number; spinUntil: number; heavyUntil: number; moonUntil: number };
+const noEffects = (): Effects => ({ grapples: 0, autopilot: 0, spinUntil: 0, heavyUntil: 0, moonUntil: 0 });
+/** A trip that ignores gravity: the rocket up the chain, or the grapple's beam. */
+type Travel = { kind: 'rocket'; from: number; to: number; start: number } | { kind: 'grapple'; from: number; target: number; x: number; y: number };
+/** How long a bonus or malus is announced. */
+const TOAST_MS = 1600;
+
+/** The planet a grapple tap aims at: the nearest in reach of the tap, not the one the ball is on. */
+function planetNear(chain: Chain, x: number, y: number, ms: number, not: number): number | null {
+  let found: number | null = null;
+  let bestD = Infinity;
+  for (let i = 0; i < chain.length; i++) {
+    const p = chain[i] as Planet;
+    if (p.y < y - 0.5) continue;
+    if (p.y > y + 0.5) break;
+    if (i === not) continue;
+    const c = centreAt(p, ms);
+    const d = Math.hypot(c.x - x, c.y - y);
+    if (d < Math.max(p.orbit * 1.4, 0.09) && d < bestD) {
+      bestD = d;
+      found = i;
+    }
+  }
+  return found;
 }
 
 /** Points kept for the trail; the drawing trims it to its length on screen. */
@@ -184,10 +240,16 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
   const ball = useRef<Ball>(startBall());
   const trail = useRef<{ x: number; y: number }[]>([]);
   const camY = useRef(0);
+  const viewH = useRef(2);
   const missedAt = useRef(-Infinity);
   const best = useRef(0);
   const [height, setHeight] = useState(0);
   const [clock, setClock] = useState(now());
+  /* Bonuses and maluses (§2.3): what this player has used, holds, and suffers. */
+  const used = useRef(new Set<number>());
+  const fx = useRef<Effects>(noEffects());
+  const travel = useRef<Travel | null>(null);
+  const [toast, setToast] = useState<{ kind: Perk; at: number } | null>(null);
   const stateRef = useRef(state);
   stateRef.current = state;
   const nowRef = useRef(now);
@@ -213,6 +275,13 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
   const reduced = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, []);
   const avatar = avatarOf(me);
   const colour = colorFor(avatar) ?? card.accent;
+  /** The chain with the extra-moon malus on: built once, the first time it is needed. */
+  const mooned = useRef<{ base: Chain; plus: Chain } | null>(null);
+  const chainAt = (ms: number): Chain => {
+    if (ms >= fx.current.moonUntil) return chain;
+    if (mooned.current?.base !== chain) mooned.current = { base: chain, plus: withExtraMoon(chain) };
+    return mooned.current.plus;
+  };
 
   // A fresh round, a fresh ball.
   useEffect(() => {
@@ -220,6 +289,9 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
     trail.current = [];
     camY.current = 0;
     best.current = 0;
+    used.current = new Set();
+    fx.current = noEffects();
+    travel.current = null;
     others.clear();
     // Everyone starts on planet 0, the way this phone does.
     for (const id of Object.keys(stateRef.current.heights)) if (id !== me) others.set(id, startBall());
@@ -228,13 +300,70 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
 
   const live = (ms: number): boolean => ms >= 0 && ms < (stateRef.current.endsAt ?? Infinity) - stateRef.current.startsAt;
 
+  const climbTo = (n: number): void => {
+    if (n <= best.current) return;
+    best.current = n;
+    setHeight(n);
+    reportRef.current(n);
+  };
+
+  /** Put the ball straight onto planet `n`'s orbit. */
+  const placeAt = (n: number, ms: number, theta = -Math.PI / 2): void => {
+    ball.current = { mode: 'orbit', planet: n, theta, dir: ball.current.dir, at: ms };
+    trail.current = [];
+    sendRef.current(ball.current);
+  };
+
+  /** The ball has reached planet `n`, by any means: score it, then its bonus or malus. */
+  const arrive = (n: number, ms: number): void => {
+    climbTo(n);
+    const p = chain[n] as Planet;
+    if (!p.perk || used.current.has(n)) return;
+    used.current.add(n);
+    const kind = p.perk;
+    setToast({ kind, at: ms });
+    perkSound(isBonus(kind));
+    const f = fx.current;
+    const last = chain.length - 1;
+    if (kind === 'grapple') f.grapples++;
+    else if (kind === 'autopilot') f.autopilot += AUTOPILOT_HOPS;
+    else if (kind === 'spin') f.spinUntil = ms + SPIN_MS;
+    else if (kind === 'heavy') f.heavyUntil = ms + HEAVY_MS;
+    else if (kind === 'moon') f.moonUntil = ms + MOON_MS;
+    else if (kind === 'rocket') travel.current = { kind: 'rocket', from: n, to: Math.min(last, n + ROCKET_HOPS), start: ms };
+    else if (kind === 'portal') {
+      placeAt(Math.min(last, n + PORTAL_HOPS), ms);
+      arrive(Math.min(last, n + PORTAL_HOPS), ms);
+    } else if (kind === 'fall') placeAt(Math.max(0, n - FALL_HOPS), ms);
+  };
+
+  const letGo = (ms: number): void => {
+    if (ball.current.mode !== 'orbit') return;
+    ball.current = launch(chainAt(ms), ball.current, ms);
+    sendRef.current(ball.current);
+    weee();
+  };
+
   const onDown = (e: PointerEvent): void => {
     e.preventDefault();
     const ms = nowRef.current() - stateRef.current.startsAt;
-    if (!live(ms) || ball.current.mode !== 'orbit') return;
-    ball.current = launch(chain, ball.current, ms);
-    sendRef.current(ball.current);
-    weee();
+    if (!live(ms) || travel.current || ball.current.mode !== 'orbit') return;
+    // Holding a grapple: a tap on a planet pulls the ball straight to it.
+    if (fx.current.grapples > 0) {
+      const el = e.currentTarget as HTMLCanvasElement;
+      const box = el.getBoundingClientRect();
+      const wx = (e.clientX - box.left) / box.width;
+      const wy = camY.current + (box.height - (e.clientY - box.top)) / box.width;
+      const target = planetNear(chain, wx, wy, ms, ball.current.planet);
+      if (target !== null) {
+        const from = ballAt(chain, ball.current, ms);
+        fx.current.grapples--;
+        travel.current = { kind: 'grapple', from: ball.current.planet, target, x: from.x, y: from.y };
+        tractor();
+        return;
+      }
+    }
+    letGo(ms);
   };
 
   useEffect(() => {
@@ -256,31 +385,83 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
         el.height = Math.round(h * dpr);
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      viewH.current = h / w;
       const ms = Math.max(0, nowRef.current() - stateRef.current.startsAt);
       setClock(nowRef.current());
-
+      const f = fx.current;
+      const world = chainAt(ms);
+      const pull = ms < f.heavyUntil ? HEAVY_PULL : 1;
       // Leaving the screen, any side, loses the flight.
-      const step = advance(chain, ball.current, ms, { bottom: camY.current, top: camY.current + h / w });
-      ball.current = step.ball;
-      if (step.caught || step.lost) sendRef.current(step.ball);
-      if (step.caught) {
-        const hgt = planetOf(step.ball);
-        if (hgt > best.current) {
-          best.current = hgt;
-          setHeight(hgt);
-          reportRef.current(hgt);
+      const view = { bottom: camY.current, top: camY.current + h / w };
+      let beam: { x: number; y: number } | null = null;
+
+      const trip = travel.current;
+      if (trip?.kind === 'rocket') {
+        // Straight up the chain, planet to planet, nothing in the way.
+        const along = (ms - trip.start) / ROCKET_HOP_MS;
+        const k = Math.floor(along);
+        if (trip.from + k >= trip.to) {
+          travel.current = null;
+          placeAt(trip.to, ms);
+          arrive(trip.to, ms);
+        } else {
+          const a = centreAt(chain[trip.from + k] as Planet, ms);
+          const b = centreAt(chain[trip.from + k + 1] as Planet, ms);
+          const t = along - k;
+          climbTo(trip.from + k);
+          ball.current = { mode: 'fly', from: trip.from + k, x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, vx: 0, vy: 0, at: ms, left: ms, dir: ball.current.mode === 'orbit' ? ball.current.dir : 1 };
         }
-        caught(hgt);
-        if ('vibrate' in navigator) navigator.vibrate?.(15);
-      }
-      if (step.lost) {
-        missedAt.current = ms;
-        lost();
-        if ('vibrate' in navigator) navigator.vibrate?.([40, 40, 40]);
+      } else if (trip?.kind === 'grapple') {
+        // Reeled in along the beam: gravity, moons and holes ignored.
+        const target = chain[trip.target] as Planet;
+        const c = centreAt(target, ms);
+        const dx = c.x - trip.x;
+        const dy = c.y - trip.y;
+        const d = Math.hypot(dx, dy);
+        const go = Math.min(d, GRAPPLE_SPEED * dt);
+        trip.x += (dx / (d || 1)) * go;
+        trip.y += (dy / (d || 1)) * go;
+        beam = c;
+        if (d - go <= target.orbit) {
+          travel.current = null;
+          placeAt(trip.target, ms, Math.atan2(trip.y - c.y, trip.x - c.x));
+          arrive(trip.target, ms);
+        } else ball.current = { mode: 'fly', from: trip.from, x: trip.x, y: trip.y, vx: 0, vy: 0, at: ms, left: ms, dir: 1 };
+      } else {
+        // The spin malus: re-base the orbit so it turns twice as fast until it wears off.
+        const b = ball.current;
+        if (b.mode === 'orbit' && ms < f.spinUntil && b.fast !== f.spinUntil) {
+          const p = ballAt(world, b, ms);
+          const c = centreAt(world[b.planet] as Planet, ms);
+          ball.current = { ...b, theta: Math.atan2(p.y - c.y, p.x - c.x), at: ms, fast: f.spinUntil };
+          sendRef.current(ball.current);
+        }
+        // Autopilot: let go the moment a flight would land higher.
+        const o = ball.current;
+        if (f.autopilot > 0 && o.mode === 'orbit' && live(ms)) {
+          const tryIt = flyOut(world, launch(world, o, ms), ms, view, pull);
+          if (tryIt.caught && planetOf(tryIt.ball) > o.planet) {
+            f.autopilot--;
+            letGo(ms);
+          }
+        }
+        const step = advance(world, ball.current, ms, view, pull);
+        ball.current = step.ball;
+        if (step.caught || step.lost) sendRef.current(step.ball);
+        if (step.caught) {
+          caught(planetOf(step.ball));
+          if ('vibrate' in navigator) navigator.vibrate?.(15);
+          arrive(planetOf(step.ball), ms);
+        }
+        if (step.lost) {
+          missedAt.current = ms;
+          lost();
+          if ('vibrate' in navigator) navigator.vibrate?.([40, 40, 40]);
+        }
       }
 
       if (ball.current.mode !== 'lost') {
-        trail.current.push(ballAt(chain, ball.current, ms));
+        trail.current.push(ballAt(world, ball.current, ms));
         if (trail.current.length > TRAIL) trail.current.shift();
       } else trail.current = [];
 
@@ -303,7 +484,10 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
         crowd: crowd.current,
         milestones: marksRef.current,
         others: flock,
-        chain,
+        chain: world,
+        used: used.current,
+        beam,
+        aiming: f.grapples > 0 && !travel.current,
         ball: ball.current,
         ms,
         camY: camY.current,
@@ -324,8 +508,19 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
   const shown = state.endsAt === null ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` : `${secs} s`;
   // The height bar: everyone's avatar at their height.
   const heights = { ...state.heights, [me]: Math.max(height, state.heights[me] ?? 0) };
-  // Infinite: the bar is the whole map, so it shows how far into it everyone is.
-  const top = state.mode === 'infinite' ? COURSES.infinite.length - 1 : Math.max(5, ...Object.values(heights)) + 2;
+  const top = Math.max(5, ...Object.values(heights)) + 2;
+  // What this player holds or suffers right now, under the status bar.
+  const msNow = clock - state.startsAt;
+  const f = fx.current;
+  const left = (until: number): number => Math.ceil((until - msNow) / 1000);
+  const effects = [
+    ...(f.grapples > 0 ? [`🪝 ×${f.grapples}`] : []),
+    ...(f.autopilot > 0 ? [`🤖 ${f.autopilot}`] : []),
+    ...(msNow < f.spinUntil ? [`🌪️ ${left(f.spinUntil)} s`] : []),
+    ...(msNow < f.heavyUntil ? [`🧲 ${left(f.heavyUntil)} s`] : []),
+    ...(msNow < f.moonUntil ? [`🌑 ${left(f.moonUntil)} s`] : []),
+  ];
+  const toastMs = toast ? msNow - toast.at : Infinity;
 
   return (
     <div class="orbit" style={{ '--game-accent': card.accent } as JSX.CSSProperties}>
@@ -337,14 +532,23 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
         screen={card.screen}
       />
       <canvas ref={canvas} class="orbit__sky" onPointerDown={onDown} onContextMenu={(e) => e.preventDefault()} aria-label={text({ en: 'Tap to let go', fr: 'Touchez pour lâcher' })} />
-      <ol class="orbit__bar" aria-label={text({ en: 'Heights', fr: 'Hauteurs' })}>
-        {Object.entries(heights).map(([id, n]) => (
-          <li key={id} class={id === me ? 'orbit__mark orbit__mark--me' : 'orbit__mark'} style={{ bottom: `${(n / top) * 100}%` }}>
-            {avatarOf(id)}
-            <span class="visually-hidden">{n}</span>
-          </li>
-        ))}
-      </ol>
+      {state.mode !== 'infinite' && (
+        <ol class="orbit__bar" aria-label={text({ en: 'Heights', fr: 'Hauteurs' })}>
+          {Object.entries(heights).map(([id, n]) => (
+            <li key={id} class={id === me ? 'orbit__mark orbit__mark--me' : 'orbit__mark'} style={{ bottom: `${(n / top) * 100}%` }}>
+              {avatarOf(id)}
+              <span class="visually-hidden">{n}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {effects.length > 0 && <p class="orbit__perks">{effects.join(' · ')}</p>}
+      {toast && toastMs < TOAST_MS && (
+        <p key={toast.at} class={`orbit__toast${isBonus(toast.kind) ? '' : ' orbit__toast--bad'}`} aria-live="polite">
+          {PERK_LOOK[toast.kind].emoji} {text(PERK_LOOK[toast.kind].name)}
+          <small>{text(PERK_LOOK[toast.kind].hint)}</small>
+        </p>
+      )}
       {countdown > 0 && <p class="orbit__countdown" aria-live="assertive">{countdown}</p>}
       {onEnd && countdown <= 0 && (
         <button type="button" class="orbit__end" onClick={onEnd}>
