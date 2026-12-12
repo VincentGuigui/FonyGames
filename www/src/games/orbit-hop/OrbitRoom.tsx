@@ -32,8 +32,8 @@ const DEFAULT_OPTIONS: Options = { mode: 'classic' };
 const normaliseOptions = (raw: unknown): Options => ({ mode: normaliseOrbitMode(raw) });
 
 const MODE_TEXT: Record<OrbitMode, { name: { en: string; fr: string }; blurb: { en: string; fr: string } }> = {
-  classic: { name: { en: 'Normal', fr: 'Normal' }, blurb: { en: 'Highest planet in three minutes', fr: 'La plus haute planète en trois minutes' } },
-  infinite: { name: { en: 'Infinite', fr: 'Infini' }, blurb: { en: 'One endless map, always the same, no clock', fr: 'Une carte sans fin, toujours la même, sans chrono' } },
+  classic: { name: { en: 'Normal', fr: 'Normal' }, blurb: { en: '3 minutes to get as high as you can.', fr: '3 minutes pour aller le plus haut.' } },
+  infinite: { name: { en: 'Infinite', fr: 'Infini' }, blurb: { en: 'An endless map. Beat the world record.', fr: 'Une carte sans fin. Battez le record mondial.' } },
 };
 
 function Options({ value, onChange, editable }: { value: Options; onChange: (o: Options) => void; editable: boolean }): JSX.Element {
