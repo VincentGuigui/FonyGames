@@ -1,4 +1,4 @@
-import { BALL_SPEED, CHAIN_LENGTH, FLIGHT_MS, LOST_MS, BONUSES, COURSES, HEAVY_PULL, HOLE_PULL, MALUSES, PORTAL_HOPS, LIFT_HOME, LIFT_PULL, reshape, INFINITE_SEED, MOON_R, advance, holeAt, pullOf, cleanBall, ballAt, buildChain, centreAt, flyOut, moonAt, launch, planetOf, startBall, type Ball, type Planet } from './orbitHop';
+import { BALL_SPEED, CHAIN_LENGTH, FLIGHT_MS, LOST_MS, BONUSES, COURSES, HEAVY_PULL, HOLE_PULL, MALUSES, PORTAL_HOPS, LIFT_PULLS, reshape, INFINITE_SEED, MOON_R, advance, holeAt, pullOf, cleanBall, ballAt, buildChain, centreAt, flyOut, moonAt, launch, planetOf, startBall, type Ball, type Planet } from './orbitHop';
 
 /** Orbit Hop's chain and ball. Module: shared/orbitHop.ts · spec §2 */
 
@@ -140,7 +140,8 @@ check('the same seed, the same perks', JSON.stringify(buildChain(77).map((p) => 
   const through = advance(reshape(chain, { moon: false, broken: new Set([1]), lift: null }), past, 40);
   check('a flight passes straight through where it was', !through.caught);
   const lifted = reshape(chain, { moon: false, broken: none, lift: 30 });
-  check('Gravity+: the home planet barely pulls, the others twice as hard', Math.abs(pullOf(lifted[30]!) - LIFT_HOME * pullOf(chain[30]!)) < 1e-12 && Math.abs(pullOf(lifted[31]!) - LIFT_PULL * pullOf(chain[31]!)) < 1e-12);
+  const times = (i: number): number => pullOf(lifted[i]!) / pullOf(chain[i]!);
+  check('Gravity+: my planet pulls nothing, the next four ×2, ×4, ×8, ×16, the rest as usual', JSON.stringify([30, 31, 32, 33, 34, 35, 29].map((i) => Math.round(times(i) * 1000) / 1000)) === JSON.stringify([0, 2, 4, 8, 16, 1, 1]) && LIFT_PULLS.length === 5);
   check('and the moons and black holes are gone', lifted.every((p) => p.moons.length === 0 && p.hole === null) && chain.some((p) => p.hole));
   check('a spun-up ball crosses the wire', JSON.stringify(cleanBall({ mode: 'orbit', planet: 1, theta: 0, dir: 1, at: 5, fast: 900 })) === JSON.stringify({ mode: 'orbit', planet: 1, theta: 0, dir: 1, at: 5, fast: 900 }));
 }

@@ -84,9 +84,9 @@ shows under the status bar.
 | | Kind | Lasts | Effect | Taken again |
 | --- | --- | --- | --- | --- |
 | 🪝 | Grapple (bonus) | until used, one charge | My next tap **on a planet** — any one on screen, higher or lower — fires a beam that reels my satellite straight to it at 2.4 units/s, ignoring gravity, moons, black holes and other planets. A tap elsewhere is a normal let-go. | charges add up |
-| 🤖 | Autopilot (bonus) | 10 hops | Lets go by itself, only when the flight lands higher. My own taps still work. | +10 hops |
-| 💫 | Gravity+ (bonus) | 7 s | The planet it was taken on barely pulls (5 %), every other pulls twice as hard, and the moons and black holes disappear. | the end restarts |
-| 🚀 | Rocket (bonus) | 4.5 s (15 planets × 0.3 s) | +15 planets, straight up, ignoring everything. | — |
+| 🤖 | Autopilot (bonus) | 10 hops | Lets go by itself, only when the flight lands higher. The **maluses** of the planets its hops land on do nothing (used up); bonuses still count. My own taps still work. | +10 hops |
+| 💫 | Gravity+ (bonus) | 14 s | Counted from the planet I am on, all along: it pulls **nothing**, the next one ×2, then ×4, ×8, ×16 (the fourth, when on screen); the others as usual. The moons and black holes disappear. | the end restarts |
+| 🚀 | Rocket (bonus) | 4.5 s (15 planets × 0.3 s) | +15 planets: flies in a **straight line** to the target planet, ignoring everything, and lands on its orbit. | — |
 | 🌀 | Portal (bonus) | 4.5 s | +20 planets: the satellite bursts into sparks (0.9 s), the sky scrolls up to the far planet (3 s), the sparks gather and it reappears in orbit there (0.6 s). | — |
 | ⬇️ | Fall (malus) | instant | −5 planets; the best height is kept, only time is lost. | — |
 | 🌪️ | Spin (malus) | 5 s | My orbit turns twice as fast: half the window to let go. | the end restarts, no stacking |
@@ -151,7 +151,7 @@ the other players' satellites, smaller and fainter, my avatar as the satellite, 
 the right shows every player's avatar at their height. The status bar shows the
 time and my height. A miss flashes the screen edge red.
 
-Sounds, synthesised: a **hollow, spatial glide** over 2 s at each take-off
+Sounds, synthesised: a **hollow, spatial glide** of 0.9 s at each take-off
 (two soft tones sliding up through a short comb filter and a long echo, no
 vibrato); a chime when a planet catches (higher the higher you are); on a loss
 the glide fades out **while** its echo, falling, swells in and dies away —

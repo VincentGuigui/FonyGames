@@ -45,9 +45,9 @@ export const HOLE_PULL = 0.11;
  * orbit turns twice as fast for `SPIN_MS`), `heavy` (gravity ×`HEAVY_PULL` for
  * `HEAVY_MS`), `moon` (an extra guard moon on every planet for `MOON_MS`),
  * `asteroid` (after `ASTEROID_MS` it breaks the planet it was aimed at, for
- * `REGROW_MS`; still orbiting it, you drop one planet). Bonus `lift` (Gravity+): for `LIFT_MS` the
- * planet it was taken on barely pulls, every other pulls ×`LIFT_PULL`, and the
- * moons and black holes are gone.
+ * `REGROW_MS`; still orbiting it, you drop one planet). Bonus `lift` (Gravity+): for `LIFT_MS`
+ * the planet you are on pulls nothing and the next four pull ×2, ×4, ×8, ×16
+ * (`LIFT_PULLS`), and the moons and black holes are gone.
  */
 export const BONUSES = ['grapple', 'autopilot', 'rocket', 'portal', 'lift'] as const;
 export const MALUSES = ['fall', 'spin', 'heavy', 'moon', 'asteroid'] as const;
@@ -64,10 +64,9 @@ export const MOON_MS = 10_000;
 export const ASTEROID_MS = 3000;
 /** A broken planet grows back after this. */
 export const REGROW_MS = 20_000;
-export const LIFT_MS = 7000;
-export const LIFT_PULL = 2;
-/** Under Gravity+, what is left of the home planet's pull. */
-export const LIFT_HOME = 0.05;
+export const LIFT_MS = 14_000;
+/** Under Gravity+, each planet's pull from the one you are on upwards: none, then doubling. */
+export const LIFT_PULLS = [0, 2, 4, 8, 16];
 /** A rocket's time per planet, above the referee's quickest honest hop. */
 export const ROCKET_HOP_MS = 300;
 /** A grapple's pull, units a second. */
@@ -397,14 +396,14 @@ export const normaliseOrbitMode = (raw: unknown): OrbitMode => {
 /**
  * The map as one player sees it under their maluses and bonuses: an extra
  * moon on every planet (`moon`), planets an asteroid broke (gone: no pull, no
- * catch, no moons), and Gravity+ (`lift`: that planet barely pulls, the others
- * ×`LIFT_PULL`, no moons, no black holes).
+ * catch, no moons), and Gravity+ (`lift`: counted from the planet you are on,
+ * `LIFT_PULLS` — none, then ×2 … ×16 — no moons, no black holes).
  */
 export function reshape(chain: Chain, how: { moon: boolean; broken: ReadonlySet<number>; lift: number | null }): Chain {
   const out = chain.map((p, i): Planet => {
     let q: Planet = how.moon ? { ...p, moons: [...p.moons, { ring: p.orbit * 2.1, omega: i % 2 === 0 ? 2 : -2, phase: i }] } : p;
     if (how.broken.has(i)) q = { ...q, broken: true, weight: 0, orbit: 0, r: 0, moons: [] };
-    if (how.lift !== null) q = { ...q, moons: [], hole: null, weight: (q.weight ?? 1) * (i === how.lift ? LIFT_HOME : LIFT_PULL) };
+    if (how.lift !== null) q = { ...q, moons: [], hole: null, weight: (q.weight ?? 1) * (LIFT_PULLS[i - how.lift] ?? 1) };
     return q;
   });
   return Object.assign(out, { spinUp: chain.spinUp ?? COURSES.classic.spinUp });

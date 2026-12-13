@@ -99,9 +99,8 @@ type Effects = {
   spinUntil: number;
   heavyUntil: number;
   moonUntil: number;
-  /** Gravity+: until when, and the planet it was taken on. */
+  /** Gravity+: until when. */
   liftUntil: number;
-  liftHome: number;
   /** The asteroid on its way: the planet it will break, and when. */
   asteroid: { target: number; from: number; hitAt: number } | null;
   /** When the last asteroid struck, and where, for the debris. */
@@ -109,7 +108,7 @@ type Effects = {
   /** Planets an asteroid has broken, for this player, and when: each grows back after REGROW_MS. */
   broken: Map<number, number>;
 };
-const noEffects = (): Effects => ({ grapples: 0, autopilot: 0, spinUntil: 0, heavyUntil: 0, moonUntil: 0, liftUntil: 0, liftHome: -1, asteroid: null, impact: null, broken: new Map() });
+const noEffects = (): Effects => ({ grapples: 0, autopilot: 0, spinUntil: 0, heavyUntil: 0, moonUntil: 0, liftUntil: 0, asteroid: null, impact: null, broken: new Map() });
 /** How long a planet takes to grow back, once its time is up. */
 const REGROW_ANIM_MS = 800;
 /** The planets still broken at `ms`. */
@@ -118,7 +117,7 @@ const brokenAt = (f: Effects, ms: number): Set<number> => new Set([...f.broken].
 const IMPACT_MS = 700;
 /** A trip that ignores gravity: the rocket up the chain, or the grapple's beam. */
 type Travel =
-  | { kind: 'rocket'; from: number; to: number; start: number }
+  | { kind: 'rocket'; from: number; to: number; start: number; x: number; y: number }
   | { kind: 'grapple'; from: number; target: number; x: number; y: number }
   /** The portal: the satellite scatters, the sky scrolls up to the far planet, it gathers again there. */
   | { kind: 'portal'; from: number; to: number; start: number; x: number; y: number };
@@ -279,6 +278,8 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
   const used = useRef(new Set<number>());
   const fx = useRef<Effects>(noEffects());
   const travel = useRef<Travel | null>(null);
+  /** The flight in the air was launched by the autopilot. */
+  const autoFlight = useRef(false);
   const [toast, setToast] = useState<{ kind: Perk; at: number } | null>(null);
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -311,7 +312,8 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
   const chainAt = (ms: number): Chain => {
     const f = fx.current;
     const moon = ms < f.moonUntil;
-    const lift = ms < f.liftUntil ? f.liftHome : null;
+    // Gravity+ follows the ball: always counted from the planet it is on.
+    const lift = ms < f.liftUntil ? planetOf(ball.current) : null;
     const broken = brokenAt(f, ms);
     if (!moon && lift === null && broken.size === 0) return chain;
     const key = `${state.seed}|${moon}|${lift}|${[...broken].join(',')}`;
@@ -354,9 +356,13 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
   const arrive = (n: number, ms: number): void => {
     climbTo(n);
     const p = chain[n] as Planet;
+    const byAutopilot = autoFlight.current;
+    autoFlight.current = false;
     if (!p.perk || used.current.has(n)) return;
     used.current.add(n);
     const kind = p.perk;
+    // An autopilot hop flies past the maluses on its way: used up, harmless.
+    if (byAutopilot && !isBonus(kind)) return;
     setToast({ kind, at: ms });
     perkSound(isBonus(kind));
     const f = fx.current;
@@ -366,11 +372,12 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
     else if (kind === 'spin') f.spinUntil = ms + SPIN_MS;
     else if (kind === 'heavy') f.heavyUntil = ms + HEAVY_MS;
     else if (kind === 'moon') f.moonUntil = ms + MOON_MS;
-    else if (kind === 'lift') {
-      f.liftUntil = ms + LIFT_MS;
-      f.liftHome = n;
-    } else if (kind === 'asteroid') f.asteroid = { target: n, from: ms, hitAt: ms + ASTEROID_MS };
-    else if (kind === 'rocket') travel.current = { kind: 'rocket', from: n, to: Math.min(last, n + ROCKET_HOPS), start: ms };
+    else if (kind === 'lift') f.liftUntil = ms + LIFT_MS;
+    else if (kind === 'asteroid') f.asteroid = { target: n, from: ms, hitAt: ms + ASTEROID_MS };
+    else if (kind === 'rocket') {
+      const at = ballAt(chain, ball.current, ms);
+      travel.current = { kind: 'rocket', from: n, to: Math.min(last, n + ROCKET_HOPS), start: ms, x: at.x, y: at.y };
+    }
     else if (kind === 'portal') {
       const at = ballAt(chain, ball.current, ms);
       travel.current = { kind: 'portal', from: n, to: Math.min(last, n + PORTAL_HOPS), start: ms, ...at };
@@ -458,19 +465,22 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
 
       const trip = travel.current;
       if (trip?.kind === 'rocket') {
-        // Straight up the chain, planet to planet, nothing in the way.
-        const along = (ms - trip.start) / ROCKET_HOP_MS;
-        const k = Math.floor(along);
-        if (trip.from + k >= trip.to) {
+        // Straight at the target planet, nothing in the way, landing on its orbit.
+        const u = Math.min(1, (ms - trip.start) / ((trip.to - trip.from) * ROCKET_HOP_MS));
+        const target = chain[trip.to] as Planet;
+        const c = centreAt(target, ms);
+        const t = smooth(u);
+        const x = trip.x + (c.x - trip.x) * t;
+        const y = trip.y + (c.y - target.orbit - trip.y) * t;
+        if (u >= 1) {
           travel.current = null;
           placeAt(trip.to, ms);
           arrive(trip.to, ms);
         } else {
-          const a = centreAt(chain[trip.from + k] as Planet, ms);
-          const b = centreAt(chain[trip.from + k + 1] as Planet, ms);
-          const t = along - k;
-          climbTo(trip.from + k);
-          ball.current = { mode: 'fly', from: trip.from + k, x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, vx: 0, vy: 0, at: ms, left: ms, dir: ball.current.mode === 'orbit' ? ball.current.dir : 1 };
+          // The camera climbs with it: it looks at whichever planet the rocket is level with.
+          let level = trip.from;
+          while (level < trip.to && (chain[level + 1] as Planet).y <= y) level++;
+          ball.current = { mode: 'fly', from: level, x, y, vx: 0, vy: 0, at: ms, left: ms, dir: ball.current.dir };
         }
       } else if (trip?.kind === 'portal') {
         const t = ms - trip.start;
@@ -525,6 +535,7 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
           if (tryIt.caught && planetOf(tryIt.ball) > o.planet) {
             f.autopilot--;
             letGo(ms);
+            autoFlight.current = true;
           }
         }
         const step = advance(world, ball.current, ms, view, pull);
@@ -537,6 +548,7 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
         }
         if (step.lost) {
           missedAt.current = ms;
+          autoFlight.current = false;
           if (step.cause === 'hole') swallowed();
           else lost();
           if ('vibrate' in navigator) navigator.vibrate?.([40, 40, 40]);

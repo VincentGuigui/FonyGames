@@ -44,7 +44,7 @@ function tone(type: OscillatorType, from: number, to: number, len: number, vol: 
 }
 
 /** How long a take-off lasts. */
-const WEEE_S = 2;
+const WEEE_S = 0.9;
 
 /**
  * A hollow, spatial glide: two soft detuned tones sliding up, through a short
