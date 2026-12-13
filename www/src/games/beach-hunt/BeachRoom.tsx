@@ -440,7 +440,8 @@ function Beach({ card, state, me, sandRef, events, diggers, nameOf, avatarOf, no
           : ev.event === 'break' ? text({ en: `${who} smashed the gold chest! Coins everywhere!`, fr: `${who} a fracassé le coffre d’or ! Des pièces partout !` })
           // The reader has the map in front of them; the banner would cover its cross.
           : ev.event === 'map' && ev.by !== me ? text({ en: `${who} read the map! The gold chest is out there…`, fr: `${who} a lu la carte ! Le coffre d’or est quelque part…` })
-          : ev.event === 'bag' && ev.gain >= 15 ? text({ en: `${who} bagged ${ev.gain}!`, fr: `${who} empoche ${ev.gain} !` })
+          // The finder sees their own bag go up; the banner is for the others.
+          : ev.event === 'bag' && ev.gain >= 15 && ev.by !== me ? text({ en: `${who} bagged ${ev.gain}!`, fr: `${who} empoche ${ev.gain} !` })
           : null;
         if (news) setToast({ key: ++toastSeq.current, text: news });
         const sound = SOUNDS[ev.event as keyof typeof SOUNDS];
@@ -489,7 +490,7 @@ function Beach({ card, state, me, sandRef, events, diggers, nameOf, avatarOf, no
         sand: sand(),
         objects: st.objects,
         particles: particles.current,
-        dragging: p && p.on && toolRef.current === 'hand' && p.moved && !(p.on.kind === 'metalChest') ? { id: p.on.id, x: p.x, y: p.y } : null,
+        dragging: p && p.on && toolRef.current === 'hand' && p.moved && p.on.kind !== 'metalChest' && p.on.kind !== 'goldChest' ? { id: p.on.id, x: p.x, y: p.y } : null,
         pulse,
         map: mapRef.current && gold ? { x: gold.x, y: gold.y } : null,
         holders,

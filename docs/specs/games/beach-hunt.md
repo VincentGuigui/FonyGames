@@ -75,7 +75,7 @@ Values and counts per beach (to tune):
 | 💍 Jewel | ✅ metal | 2 | 30 | Broken (10) if a screwdriver or hammer touches it |
 | 🧰 Metal chest | ✅ metal | 1 | — | Holds the map. Opens with 30 hammer taps, or 10 screwdriver circles |
 | 🗺️ Map | — | in the metal chest | 0 | Hand: shows the beach with a hand-drawn ✗ on the gold chest, until its ✕ button. Seen once by anyone, the gold chest exists (below) |
-| 🪙 Gold chest (wood) | ❌ | 1 | 50 × 1 | Not there until someone has seen the map; it then appears at its spot **under the sand as it is then**. Screwdriver: 10 circles open it — 50 coins inside. Hand takes 4 at a time, shovel 8. Hammer: it **breaks** and the coins scatter wider; then any tool's touch takes the coins under it |
+| 🪙 Gold chest (wood) | ❌ | 1 | 50 × 1 | Not there until someone has seen the map; it then appears at its spot **under the sand as it is then**. Screwdriver: 10 circles open it — 50 coins, 1 point each, shown in piles on top of it (one pile per hand's take). It cannot be dragged. Hand takes 4 at a time, shovel 8. Hammer: it **breaks** and the coins scatter wider; then any tool's touch takes the coins under it |
 | 📦 Jewel chest (wood) | ✅ (the jewel in it) | 1 | 30 | Opens with exactly 30 hammer taps or 10 screwdriver circles. **One tap or one circle too many** breaks the jewel inside (10) |
 | 🏐 Beach ball | ❌ | 2 | 10 | Deflated (1) if a shovel, screwdriver or hammer touches it — never by the hand |
 | 🔩 Screw | ✅ metal | 4 | 2 | |
@@ -163,7 +163,7 @@ Lobby → 3·2·1 → round → results, portrait, the standard flow.
   the moment it can be picked up.
 - **News for everyone**, in a banner: a chest opened, the gold chest smashed,
   the map read (not shown to its reader, whose map it would cover), a find
-  worth 15 or more bagged.
+  worth 15 or more bagged (not shown to the finder, who sees their bag).
 - **Feedback** for each action: dig spray, hammer clang and shake, screwdriver
   creak and a progress ring (circles so far / 10), coins flying to the bag, the
   ball's hiss when it deflates, a crack for a broken jewel.

@@ -1,5 +1,5 @@
 import { BEACH_COLS, BEACH_ROWS, type BeachObject } from '../../../../shared/protocol';
-import { HAMMER_TAPS, HINT, SCREW_TURNS, heightAt, uncovered } from '../../../../shared/beachHunt';
+import { HAMMER_TAPS, HAND_COINS, HINT, SCREW_TURNS, heightAt, uncovered } from '../../../../shared/beachHunt';
 
 /**
  * Beach Hunt's canvas. Spec: docs/specs/games/beach-hunt.md §4
@@ -152,7 +152,7 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
       ctx.arc(cx, cy, size * 0.62, -Math.PI / 2, -Math.PI / 2 + done * Math.PI * 2);
       ctx.stroke();
     }
-    const badge = o.kind === 'metalChest' && o.state === 'open' ? '🗺️' : o.kind === 'jewelChest' && o.state !== 'closed' ? '💍' : o.kind === 'goldChest' && o.state === 'open' ? `🪙${o.coins}` : '';
+    const badge = o.kind === 'metalChest' && o.state === 'open' ? '🗺️' : o.kind === 'jewelChest' && o.state !== 'closed' ? '💍' : '';
     if (badge) {
       // An open chest's treasure rises out of it, over the chest and over everything.
       over.push(() => {
@@ -162,6 +162,26 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
         ctx.font = `bold ${Math.round(size * 0.75)}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
         ctx.fillStyle = '#fff';
         ctx.fillText(badge, cx, cy - size * 0.35);
+        ctx.restore();
+      });
+    }
+    if (o.kind === 'goldChest' && o.state === 'open' && o.coins > 0) {
+      // Its coins sit on it in piles, one per handful the hand takes.
+      over.push(() => {
+        const piles = Math.ceil(o.coins / HAND_COINS);
+        const coin = Math.max(10, size * 0.22);
+        ctx.save();
+        ctx.font = `${Math.round(coin)}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (let k = 0; k < piles; k++) {
+          const inPile = Math.min(HAND_COINS, o.coins - k * HAND_COINS);
+          const col = k % 5;
+          const row = Math.floor(k / 5);
+          const px0 = cx + (col - 2) * coin * 0.8;
+          const py0 = cy - size * 0.1 + (row - 1) * coin * 0.55;
+          for (let c = 0; c < inPile; c++) ctx.fillText('🪙', px0, py0 - c * coin * 0.18);
+        }
         ctx.restore();
       });
     }
