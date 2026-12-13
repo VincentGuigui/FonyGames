@@ -119,7 +119,7 @@
 .hunt__radar {
   position: relative;
   /* About a third of the screen, per the spec. */
-  width: min(62vw, 15rem);
+  width: min(62cqw, 15rem);
   aspect-ratio: 1;
   border-radius: 50%;
   /*

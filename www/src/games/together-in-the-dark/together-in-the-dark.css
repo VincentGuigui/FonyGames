@@ -44,7 +44,7 @@
   align-items: center;
   justify-content: center;
   border-radius: 4px;
-  font-size: clamp(0.75rem, 3.4vw, 1.25rem);
+  font-size: clamp(0.75rem, 3.4cqw, 1.25rem);
   line-height: 1;
   /* Black by default: the dark is the game. */
   background: #080b10;

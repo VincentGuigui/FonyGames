@@ -47,8 +47,8 @@ file under 200 lines** — put detail in `docs/`, not here.
 /dist                 build output — generated, gitignored, deployed
 ```
 
-Two deploy targets, both driven from `dev`/`prod`: `dist/` + `api/` → the web
-host, `worker/` → Cloudflare. Nothing else ships; nothing outside `docs/` documents.
+Two deploy targets, driven from `dev`/`prod`: `dist/` + `api/` → the web host,
+`worker/` → Cloudflare. Nothing else ships; nothing outside `docs/` documents.
 
 ---
 
@@ -91,7 +91,8 @@ host, `worker/` → Cloudflare. Nothing else ships; nothing outside `docs/` docu
 ## 4. Product rules
 
 - **Mobile web first.** Portrait, one-handed, thumb-reachable. Desktop is a
-  courtesy, never a requirement.
+  courtesy: wide screens frame a game 9:16 (16:9 if landscape), centred — size
+  with `cqw`/`cqh`, never `vw` ([game-chrome.md](./docs/design/game-chrome.md) §9).
 - **Zero friction.** No install, no account, no download. A game must be
   reachable in ≤ 3 taps from a shared link.
 - **A game is sold with two things**: one explicit illustration and one catchy

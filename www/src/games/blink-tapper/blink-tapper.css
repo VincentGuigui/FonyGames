@@ -51,7 +51,7 @@
 }
 
 .blink__light {
-  --size: min(70vw, 45dvh);
+  --size: min(70cqw, 45dvh);
   width: var(--size);
   aspect-ratio: 1;
   border-radius: 50%;
@@ -68,7 +68,7 @@
 .blink__board--2 .blink__light,
 .blink__board--3 .blink__light,
 .blink__board--4 .blink__light {
-  --size: min(40vw, 28dvh);
+  --size: min(40cqw, 28dvh);
 }
 
 /* Set straight from the frame loop, so no transition: at 30 blinks a second a
@@ -130,7 +130,7 @@
 .blink__verdict {
   padding: 0 1rem;
   text-align: center;
-  font-size: clamp(1.4rem, 6vw, 2.4rem);
+  font-size: clamp(1.4rem, 6cqw, 2.4rem);
   color: var(--color-text);
 }
 

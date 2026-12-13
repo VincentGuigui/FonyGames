@@ -255,3 +255,19 @@ export function useHeldPhone(): void {
     };
   }, []);
 }
+
+/**
+ * Mark the page as a game, and which way its board runs, so `game-chrome.css`
+ * can frame it on a wide screen: a portrait game in a centred 9:16 column, a
+ * landscape one in a centred 16:9 band. Spec: docs/design/game-chrome.md §9
+ */
+export function useGameFrame(orientation: 'portrait' | 'landscape' | 'free' | undefined): void {
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    root.dataset.frame = orientation === 'landscape' ? 'landscape' : 'portrait';
+    return () => {
+      delete root.dataset.frame;
+    };
+  }, [orientation]);
+}

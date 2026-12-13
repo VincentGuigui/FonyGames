@@ -533,3 +533,38 @@ Tap Duel's reaction times. Those go in `note`, one line under the list; anything
 per player goes in that row's `detail`. Pass the Bomb passes its explosion as a child so
 the blast still plays *above* the panel: the bomb going off is the ending, and cutting
 to a scoreboard over the top of it is a fix this game has already had once.
+
+## 9. The frame on wide screens
+
+Every game is designed for a phone. On anything wider — a tablet, a desktop
+window, an unfolded Galaxy Z Fold or a dual-screen phone — the board keeps its
+phone shape, centred, and the rest of the window is background.
+
+| Game | Screen held | Board |
+| --- | --- | --- |
+| portrait (or free) | any way | at most **9:16** wide: `max-width: 100dvh × 9/16`, centred |
+| landscape | landscape | at most **16:9** tall: `height ≤ 100vw × 9/16`, centred vertically |
+| landscape | portrait (its lobby) | the portrait rule |
+
+**The rule is a cap, never a stretch:** a board may be longer than its phone
+shape, never fatter. A phone is longer than 9:16 (≈ 9:19.5), so a portrait game
+on a phone fills it as before, and so does a landscape game held sideways —
+there is no letterboxing on a phone, ever.
+
+**How it is built** (`core/ui/game-chrome.css`, `useGameFrame` in
+`core/screen.ts`): `RoomGate`, which every game page goes through, sets
+`data-frame="portrait|landscape"` on `<html>` from the card's `screen`; the hub
+has none and is never framed. `#app` is a CSS container and the frame:
+
+- **Size against the container, not the viewport.** Game and lobby CSS use
+  `cqw` where they meant the screen's width, and the landscape games `cqh` for
+  its height; container units fall back to the viewport where there is no
+  container, so the same file works on the hub. **A new game must not use `vw`**
+  (or `dvh` if it is a landscape game) — it would size against the window, not
+  the board.
+- **Fixed overlays stay on the board:** the container's layout containment makes
+  it the box `position: fixed` resolves against.
+- Canvas games measure their element, so they follow the board by themselves. A
+  few older games read `window.innerWidth` for effects that fly in from the edge
+  (Squash Mosquitoes, UFO Hunt's reticle, Tap Duel's swipe scale): on a framed
+  wide screen those start from the window's edge, a cosmetic gap.

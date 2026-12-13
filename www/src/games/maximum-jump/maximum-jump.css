@@ -7,7 +7,7 @@
 .maxjump {
   display: flex;
   flex-direction: column;
-  height: 100dvh;
+  height: 100cqh;
   background: var(--color-bg);
 }
 
@@ -149,7 +149,7 @@
   margin: 0;
   padding: 0 1rem;
   text-align: center;
-  font-size: clamp(1.4rem, 6vw, 2.4rem);
+  font-size: clamp(1.4rem, 6cqw, 2.4rem);
   font-weight: 800;
   color: var(--color-text);
   background: color-mix(in srgb, var(--color-bg) 72%, transparent);
@@ -162,7 +162,7 @@
   display: grid;
   place-items: center;
   margin: 0;
-  font-size: clamp(4rem, 22vh, 10rem);
+  font-size: clamp(4rem, 22cqh, 10rem);
   font-weight: 800;
   color: var(--game-accent);
   background: color-mix(in srgb, var(--color-bg) 70%, transparent);

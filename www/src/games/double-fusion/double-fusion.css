@@ -65,7 +65,7 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: var(--gap);
-  width: min(92vw, 56dvh, 28rem);
+  width: min(92cqw, 56dvh, 28rem);
   aspect-ratio: 1;
   padding: var(--gap);
   border-radius: var(--radius-lg);
@@ -98,7 +98,7 @@
   border-radius: var(--radius);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  font-size: clamp(1.1rem, 7vw, 2rem);
+  font-size: clamp(1.1rem, 7cqw, 2rem);
   /* The position is the `translate` property, not `transform`: CSS applies
      `translate`, then `rotate`, then `scale` — so the jolt and the spawn grow
      around the tile's own centre wherever the tile sits. In `transform` the
@@ -165,7 +165,7 @@
   height: calc((100% - 3 * var(--gap)) / 4);
   display: grid;
   place-items: center;
-  font-size: clamp(1.4rem, 8vw, 2.4rem);
+  font-size: clamp(1.4rem, 8cqw, 2.4rem);
   border-radius: var(--radius);
   background: repeating-linear-gradient(135deg, #5b5f6b 0 6px, #4a4e59 6px 12px);
   translate: calc(var(--c) * (100% + var(--gap))) calc(var(--r) * (100% + var(--gap)));
@@ -205,7 +205,7 @@
   top: 30%;
   z-index: 20;
   translate: -50% 0;
-  max-width: 90vw;
+  max-width: 90cqw;
   margin: 0;
   padding: var(--space-2) var(--space-3);
   font-weight: 700;
@@ -222,10 +222,10 @@
   .merge__tile--boom { animation: none; }
 }
 
-.merge__tile--d3 { font-size: clamp(1rem, 6vw, 1.7rem); }
-.merge__tile--d4 { font-size: clamp(0.85rem, 5vw, 1.4rem); }
+.merge__tile--d3 { font-size: clamp(1rem, 6cqw, 1.7rem); }
+.merge__tile--d4 { font-size: clamp(0.85rem, 5cqw, 1.4rem); }
 .merge__tile--d5,
-.merge__tile--d6 { font-size: clamp(0.7rem, 4vw, 1.1rem); }
+.merge__tile--d6 { font-size: clamp(0.7rem, 4cqw, 1.1rem); }
 
 .merge__head {
   position: relative;
@@ -233,7 +233,7 @@
   flex-direction: column;
   align-items: center;
   gap: var(--space-2);
-  width: min(92vw, 56dvh, 28rem);
+  width: min(92cqw, 56dvh, 28rem);
 }
 
 /* Only the puzzle modes have it; top left, out of the way of a swipe. */
@@ -403,7 +403,7 @@
   padding: 0 1rem;
   text-align: center;
   pointer-events: none;
-  font-size: clamp(1.4rem, 6vw, 2.2rem);
+  font-size: clamp(1.4rem, 6cqw, 2.2rem);
   font-weight: 800;
   color: var(--color-text);
   background: color-mix(in srgb, var(--color-bg) 72%, transparent);
@@ -428,7 +428,7 @@
   top: 22%;
   z-index: 30;
   translate: -50% 0;
-  max-width: 90vw;
+  max-width: 90cqw;
   margin: 0;
   padding: var(--space-2) var(--space-3);
   font-weight: 700;
@@ -473,7 +473,7 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: var(--gap);
-  width: min(86vw, 56dvh, 26rem);
+  width: min(86cqw, 56dvh, 26rem);
   aspect-ratio: 1;
   padding: var(--gap);
   border-radius: var(--radius-lg);
@@ -486,7 +486,7 @@
   border-radius: var(--radius);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  font-size: clamp(1.1rem, 7vw, 2rem);
+  font-size: clamp(1.1rem, 7cqw, 2rem);
 }
 
 .merge__spy-hint {

@@ -22,7 +22,7 @@
 
 .tale__board {
   position: relative;
-  width: min(94vw, 58dvh);
+  width: min(94cqw, 58dvh);
   aspect-ratio: 1;
 }
 
@@ -84,7 +84,7 @@
 }
 
 .tale__burst {
-  font-size: clamp(2.4rem, 14vw, 3.6rem);
+  font-size: clamp(2.4rem, 14cqw, 3.6rem);
   animation: tale-burst 0.5s ease-out both;
 }
 
@@ -116,7 +116,7 @@
 }
 
 .tale__emoji {
-  font-size: clamp(1.6rem, 9vw, 2.6rem);
+  font-size: clamp(1.6rem, 9cqw, 2.6rem);
   line-height: 1;
 }
 
@@ -150,13 +150,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: min(94vw, 58dvh);
+  width: min(94cqw, 58dvh);
   height: 2rem;
   margin-bottom: var(--space-2);
 }
 
 .tale__timer {
-  width: min(70vw, 40dvh);
+  width: min(70cqw, 40dvh);
   height: 6px;
   border-radius: 3px;
   background: color-mix(in srgb, #fff 12%, transparent);

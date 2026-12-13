@@ -25,7 +25,7 @@
 
 .lobby__title {
   margin: var(--space-2) 0 0;
-  font-size: clamp(1.5rem, 6vw, 2rem);
+  font-size: clamp(1.5rem, 6cqw, 2rem);
   font-weight: 800;
   color: var(--game-accent, var(--color-accent));
 }
@@ -81,7 +81,7 @@
    * with the panel's padding, and the letter-spacing is tighter for the same reason:
    * the grouping already does the work that wide tracking used to do.
    */
-  font-size: clamp(2rem, 11.5vw, 3.5rem);
+  font-size: clamp(2rem, 11.5cqw, 3.5rem);
   font-weight: 800;
   letter-spacing: 0.06em;
   line-height: 1;
@@ -103,7 +103,7 @@
 }
 
 .qr {
-  width: min(220px, 60vw);
+  width: min(220px, 60cqw);
   height: auto;
   border-radius: var(--radius-sm);
 }
@@ -423,7 +423,7 @@ a.btn {
 /* Small, because the target is the thing to look at now — not the caption. */
 .duel--armed .duel__word,
 .duel__word--fire {
-  font-size: clamp(1rem, 5vw, 1.5rem);
+  font-size: clamp(1rem, 5cqw, 1.5rem);
   opacity: 1;
 }
 
@@ -438,7 +438,7 @@ a.btn {
   /* left/top are set inline from the server's position; this centres the target
      on that point rather than putting its corner there. */
   transform: translate(-50%, -50%);
-  width: min(28vw, 28vh, 10rem);
+  width: min(28cqw, 28vh, 10rem);
   aspect-ratio: 1;
   border-radius: 50%;
   z-index: 2;
@@ -542,7 +542,7 @@ a.btn {
   /* Sized off the shorter axis so two words ("GET READY") still fit a narrow
      phone without wrapping mid-word. */
   max-width: 100%;
-  font-size: clamp(2rem, 12vw, 4.5rem);
+  font-size: clamp(2rem, 12cqw, 4.5rem);
   font-weight: 800;
   letter-spacing: 0.02em;
   line-height: 0.95;
@@ -552,7 +552,7 @@ a.btn {
 
 .duel__headline {
   margin: 0;
-  font-size: clamp(2rem, 10vw, 3rem);
+  font-size: clamp(2rem, 10cqw, 3rem);
   font-weight: 800;
 }
 
@@ -720,7 +720,7 @@ a.btn {
 
 .nosuchroom__title {
   margin: var(--space-4) 0 0;
-  font-size: clamp(1.5rem, 6vw, 2rem);
+  font-size: clamp(1.5rem, 6cqw, 2rem);
   font-weight: 800;
   color: var(--game-accent, var(--color-accent));
 }

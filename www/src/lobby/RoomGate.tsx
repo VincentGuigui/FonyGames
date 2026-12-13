@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { JSX, VNode } from 'preact';
 import type { GameCard } from '../core/types';
 import { readRoomHash } from '../core/room/useRoom';
-import { useHeldPhone } from '../core/screen';
+import { useGameFrame, useHeldPhone } from '../core/screen';
 import { NoSuchRoom } from './NoSuchRoom';
 import { ArrivedByLink } from './arrival';
 import { RoomChoice } from './RoomChoice';
@@ -55,6 +55,7 @@ export function RoomGate({
    * Best effort on both counts — see core/screen.ts.
    */
   useHeldPhone();
+  useGameFrame(game.screen?.orientation);
 
   const [hash, setHash] = useState(readRoomHash);
   const [entered, setEntered] = useState<Entered | null>(() => {

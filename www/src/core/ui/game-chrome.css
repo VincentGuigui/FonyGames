@@ -13,6 +13,41 @@
 @import './wide-scoreboard.css';
 @import './gameover.css';
 
+/* --- the frame: a phone-shaped board on any screen ------------------------
+ * Spec: docs/design/game-chrome.md §9. A game page (`data-frame`, set by
+ * RoomGate) never grows fatter than its phone shape: a portrait game is at most
+ * 9:16 wide, a landscape one held landscape at most 16:9 tall, centred, the
+ * rest left to the background. Phones are longer than 9:16, so on them nothing
+ * changes; tablets, desktops and unfolded phones get the centred board.
+ *
+ * `#app` is a container: games size against it (`cqw`, and `cqh` for the
+ * landscape ones), never against the viewport. It also holds fixed overlays
+ * (layout containment), so a toast stays on the board.
+ */
+:root[data-frame] body {
+  background: #05060a;
+}
+
+:root[data-frame] #app {
+  container-type: inline-size;
+  background: var(--color-bg);
+  width: 100%;
+  max-width: calc(100dvh * 9 / 16);
+  min-height: 100dvh;
+  margin-inline: auto;
+}
+
+@media (orientation: landscape) {
+  :root[data-frame='landscape'] #app {
+    container-type: size;
+    max-width: none;
+    height: min(100dvh, calc(100vw * 9 / 16));
+    min-height: 0;
+    margin-block: max(0px, calc((100dvh - 100vw * 9 / 16) / 2));
+    overflow: auto;
+  }
+}
+
 /* --- rules list, used in three places ------------------------------------ */
 
 .rules {

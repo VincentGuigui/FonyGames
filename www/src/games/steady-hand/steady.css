@@ -44,7 +44,7 @@
 
 .steady__settle-count {
   margin: auto 0 0;
-  font-size: clamp(5rem, 34vw, 10rem);
+  font-size: clamp(5rem, 34cqw, 10rem);
   font-weight: 800;
   line-height: 1;
   color: var(--game-accent, var(--color-accent));
@@ -141,7 +141,7 @@
 
 .steady__gone {
   margin: auto 0 0;
-  font-size: clamp(4rem, 26vw, 7rem);
+  font-size: clamp(4rem, 26cqw, 7rem);
   line-height: 1;
 }
 

@@ -119,7 +119,7 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  width: min(46vw, 11rem);
+  width: min(46cqw, 11rem);
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
   overflow: visible;
@@ -169,7 +169,7 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  width: min(46vw, 11rem);
+  width: min(46cqw, 11rem);
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
   overflow: visible;
@@ -189,7 +189,7 @@
  */
 .ufohunt__saucer {
   position: absolute;
-  width: min(34vw, 8.5rem);
+  width: min(34cqw, 8.5rem);
   transform: translate(-50%, -50%);
   filter: drop-shadow(0 0 8px rgb(0 0 0 / 0.5));
   animation: ufohunt-bob 3.4s ease-in-out infinite, ufohunt-blink 1.8s ease-in-out infinite;

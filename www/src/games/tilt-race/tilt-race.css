@@ -90,7 +90,7 @@
   align-items: center;
   justify-content: center;
   margin: 0;
-  font-size: clamp(4rem, 30vw, 9rem);
+  font-size: clamp(4rem, 30cqw, 9rem);
   font-weight: 700;
   color: var(--color-text);
   background: rgb(11 9 16 / 0.45);

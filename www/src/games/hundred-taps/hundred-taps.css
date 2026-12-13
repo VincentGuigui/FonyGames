@@ -154,7 +154,7 @@
   background: var(--cell-color, var(--game-accent, #7c3aed));
   color: #ffffff;
   font-weight: 700;
-  font-size: clamp(1.24rem, 6.2vw, 2.1rem);
+  font-size: clamp(1.24rem, 6.2cqw, 2.1rem);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   cursor: pointer;

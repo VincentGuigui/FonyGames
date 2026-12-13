@@ -25,7 +25,7 @@
 }
 
 .rhino__count {
-  font-size: clamp(3.5rem, 22vw, 7rem);
+  font-size: clamp(3.5rem, 22cqw, 7rem);
   font-weight: 800;
   line-height: 1;
   color: var(--game-accent);
@@ -42,7 +42,7 @@
    thing on every screen. */
 .rhino__face {
   position: relative;
-  width: min(76vw, 50vh);
+  width: min(76cqw, 50vh);
   aspect-ratio: 1;
 }
 
@@ -77,7 +77,7 @@
   display: grid;
   place-items: center;
   margin: 0;
-  font-size: clamp(5rem, 40vw, 12rem);
+  font-size: clamp(5rem, 40cqw, 12rem);
   font-weight: 800;
   color: var(--game-accent);
   background: color-mix(in srgb, var(--color-bg) 70%, transparent);

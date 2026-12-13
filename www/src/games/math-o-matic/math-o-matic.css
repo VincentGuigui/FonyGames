@@ -26,7 +26,7 @@
 .math__sum {
   margin: 0 0 var(--space-3);
   text-align: center;
-  font-size: clamp(2rem, 11vw, 3.5rem);
+  font-size: clamp(2rem, 11cqw, 3.5rem);
   font-weight: 700;
   line-height: 1.1;
   color: var(--color-text);
@@ -103,7 +103,7 @@
 }
 
 .math__value {
-  font-size: clamp(1.5rem, 7vw, 2.25rem);
+  font-size: clamp(1.5rem, 7cqw, 2.25rem);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
