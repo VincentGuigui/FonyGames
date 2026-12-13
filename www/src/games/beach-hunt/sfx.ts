@@ -1,5 +1,5 @@
 /**
- * Beach Hunt's sounds, synthesised so they cost no file: the detector's beep and
+ * Beach Hunt's sounds, synthesised so they cost no file: the detector's radar ping and
  * one cue per thing a tool does. Spec: docs/specs/games/beach-hunt.md §4, §5
  */
 
@@ -71,8 +71,48 @@ function hiss(filter: BiquadFilterType, from: number, to: number, len: number, v
   src.stop(t + len + 0.02);
 }
 
-/** The detector: higher the nearer (`level` 0..1). */
-export const beep = (level: number, at = 0, len = 0.05): void => tone('sine', 600 + 900 * level, 600 + 900 * level, len, 0.15, at);
+/** The radar's echo line: every ping also rings back, quieter and duller, a moment later. */
+let echo: AudioNode | null = null;
+function echoOf(c: AudioContext): AudioNode {
+  if (echo) return echo;
+  const d = c.createDelay(1);
+  d.delayTime.value = 0.11;
+  const back = c.createGain();
+  back.gain.value = 0.35;
+  const dull = c.createBiquadFilter();
+  dull.type = 'lowpass';
+  dull.frequency.value = 2200;
+  const out = c.createGain();
+  out.gain.value = 0.5;
+  d.connect(dull).connect(back).connect(d);
+  dull.connect(out).connect(c.destination);
+  echo = d;
+  return d;
+}
+
+/**
+ * The detector, as a radar ping: a pure tone struck sharp, sagging a little in
+ * pitch as it rings out, with its echo. Higher the nearer (`level` 0..1).
+ */
+export const beep = (level: number, at = 0, len = 0.22): void => {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime + at;
+  const f = 700 + 800 * level;
+  const o = c.createOscillator();
+  const g = c.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(f, t);
+  o.frequency.exponentialRampToValueAtTime(f * 0.94, t + len);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.16, t + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  o.connect(g);
+  g.connect(c.destination);
+  g.connect(echoOf(c));
+  o.start(t);
+  o.stop(t + len + 0.02);
+};
 
 export const SOUNDS = {
   dig: (): void => hiss('lowpass', 900, 300, 0.12, 0.18),

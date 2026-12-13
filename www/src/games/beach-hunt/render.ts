@@ -47,6 +47,12 @@ const LOOK: Record<BeachObject['kind'], string> = {
 let sandCanvas: HTMLCanvasElement | null = null;
 
 /** The board's rect on the canvas: the beach's own proportions, as big as fits. */
+/** Where the open map sits on the canvas, in CSS pixels: its close button goes on its top-right corner. */
+export function mapRect(w: number, h: number): { x: number; y: number; w: number; h: number } {
+  const b = boardRect(w, h);
+  return { x: b.x + b.w * 0.08, y: b.y + b.h * 0.12, w: b.w * 0.84, h: b.h * 0.76 };
+}
+
 export function boardRect(w: number, h: number): { x: number; y: number; w: number; h: number } {
   const ratio = BEACH_COLS / BEACH_ROWS;
   const bw = Math.min(w, h * ratio);
@@ -243,7 +249,7 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
     ctx.save();
     ctx.fillStyle = 'rgba(20, 12, 4, 0.55)';
     ctx.fillRect(0, 0, w, h);
-    const m = { x: b.x + b.w * 0.08, y: b.y + b.h * 0.12, w: b.w * 0.84, h: b.h * 0.76 };
+    const m = mapRect(w, h);
     ctx.filter = 'sepia(1) contrast(0.9) brightness(1.05)';
     ctx.drawImage(shadeSand(s.sand), m.x, m.y, m.w, m.h);
     ctx.filter = 'none';

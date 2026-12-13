@@ -12,7 +12,7 @@ import { StatusBar } from '../../core/ui/StatusBar';
 import { GameOverScreen } from '../../core/ui/GameOver';
 import { useT } from '../../core/i18n/strings';
 import { useGameText } from '../../core/i18n/gameText';
-import { boardRect, draw, type Particle } from './render';
+import { boardRect, draw, mapRect, type Particle } from './render';
 import { SOUNDS, beep, prepareSounds } from './sfx';
 import './beach-hunt.css';
 
@@ -35,7 +35,8 @@ const TOOLS: { id: Tool; icon: string; name: { en: string; fr: string } }[] = [
 const DIG_STEP = 0.025;
 /** Digs go to the referee in batches this often, and scattered coins are swept at most this often: together they stay well inside the room's 20 messages a second per player. */
 const SEND_MS = 150;
-const MAP_MS = 5000;
+/** The hint on anything that can go in the bag. */
+const INTO_BAG = { en: 'Put in the bag', fr: 'Mettre dans le sac' };
 /** A press that moves less than this, in px, is a tap. */
 const TAP_PX = 12;
 
@@ -204,7 +205,10 @@ function Beach({ card, state, me, sandRef, events, diggers, nameOf, avatarOf, no
   const press = useRef<Press | null>(null);
   const outbox = useRef<number[][]>([]);
   const particles = useRef<Particle[]>([]);
-  const mapUntil = useRef(0);
+  /** The map stays open until its close button. */
+  const [mapOpen, setMapOpen] = useState(false);
+  const mapRef = useRef(false);
+  mapRef.current = mapOpen;
   const lastBeep = useRef(0);
   const onTop = useRef(false);
   /** Where the finger last was on the beach, as fractions of the canvas: the detector stays there. */
@@ -231,8 +235,10 @@ function Beach({ card, state, me, sandRef, events, diggers, nameOf, avatarOf, no
     if (o.kind === 'metalChest' && o.state === 'open') return t === 'hand' ? text({ en: 'Read the map', fr: 'Lisez la carte' }) : '✋';
     if (o.kind === 'jewelChest' && o.state === 'open') {
       if (t === 'hammer' || t === 'screwdriver') return text({ en: 'Careful: it breaks!', fr: 'Attention, ça casse !' });
-      return t === 'hand' ? text({ en: 'Drag to the bag', fr: 'Tirez au sac' }) : '✋';
+      return text(INTO_BAG);
     }
+    // Anything small, as soon as it can be picked up.
+    if (o.kind === 'jewel' || o.kind === 'screw' || o.kind === 'shell' || o.kind === 'coin' || o.kind === 'ball') return text(INTO_BAG);
     if (o.kind === 'goldChest' && o.state === 'open') {
       if (t === 'hand') return text({ en: `Tap: ${HAND_COINS} coins`, fr: `Touchez : ${HAND_COINS} pièces` });
       if (t === 'shovel') return text({ en: `Shovel: ${SHOVEL_COINS} coins`, fr: `Pelletez : ${SHOVEL_COINS} pièces` });
@@ -287,7 +293,8 @@ function Beach({ card, state, me, sandRef, events, diggers, nameOf, avatarOf, no
   const onDown = (e: PointerEvent): void => {
     e.preventDefault();
     const el = canvas.current;
-    if (!el || !playing()) return;
+    // The open map covers the beach: nothing is dug under it.
+    if (!el || !playing() || mapRef.current) return;
     el.setPointerCapture?.(e.pointerId);
     const r = el.getBoundingClientRect();
     const fx = (e.clientX - r.left) / r.width;
@@ -431,14 +438,15 @@ function Beach({ card, state, me, sandRef, events, diggers, nameOf, avatarOf, no
           : ev.event === 'open' && kind === 'goldChest' ? text({ en: `${who} opened the gold chest!`, fr: `${who} a ouvert le coffre d’or !` })
           : ev.event === 'open' && kind === 'jewelChest' ? text({ en: `${who} opened the jewel chest!`, fr: `${who} a ouvert le coffre à bijou !` })
           : ev.event === 'break' ? text({ en: `${who} smashed the gold chest! Coins everywhere!`, fr: `${who} a fracassé le coffre d’or ! Des pièces partout !` })
-          : ev.event === 'map' ? text({ en: `${who} read the map! The gold chest is out there…`, fr: `${who} a lu la carte ! Le coffre d’or est quelque part…` })
+          // The reader has the map in front of them; the banner would cover its cross.
+          : ev.event === 'map' && ev.by !== me ? text({ en: `${who} read the map! The gold chest is out there…`, fr: `${who} a lu la carte ! Le coffre d’or est quelque part…` })
           : ev.event === 'bag' && ev.gain >= 15 ? text({ en: `${who} bagged ${ev.gain}!`, fr: `${who} empoche ${ev.gain} !` })
           : null;
         if (news) setToast({ key: ++toastSeq.current, text: news });
         const sound = SOUNDS[ev.event as keyof typeof SOUNDS];
         if (ev.event === 'map') {
           if (ev.by === me) {
-            mapUntil.current = performance.now() + MAP_MS;
+            setMapOpen(true);
             SOUNDS.map();
           }
         } else if (ev.event !== 'progress' && sound && (ev.by === me || ev.event === 'bag')) sound();
@@ -457,9 +465,9 @@ function Beach({ card, state, me, sandRef, events, diggers, nameOf, avatarOf, no
           // Right on top: bip-bip-biiip, once, until the head moves off.
           if (!onTop.current) {
             onTop.current = true;
-            beep(1, 0);
-            beep(1, 0.12);
-            beep(1, 0.24, 0.35);
+            beep(1, 0, 0.11);
+            beep(1, 0.12, 0.11);
+            beep(1, 0.24, 0.5);
             if ('vibrate' in navigator) navigator.vibrate?.([30, 60, 30, 60, 120]);
           }
         } else {
@@ -467,7 +475,8 @@ function Beach({ card, state, me, sandRef, events, diggers, nameOf, avatarOf, no
           const period = 600 - 540 * level;
           if (level > 0 && tNow - lastBeep.current > period) {
             lastBeep.current = tNow;
-            beep(level);
+            // A ping rings out as long as the gap to the next allows.
+            beep(level, 0, Math.min(0.22, period / 1000));
             if ('vibrate' in navigator) navigator.vibrate?.(8);
           }
         }
@@ -482,7 +491,7 @@ function Beach({ card, state, me, sandRef, events, diggers, nameOf, avatarOf, no
         particles: particles.current,
         dragging: p && p.on && toolRef.current === 'hand' && p.moved && !(p.on.kind === 'metalChest') ? { id: p.on.id, x: p.x, y: p.y } : null,
         pulse,
-        map: performance.now() < mapUntil.current && gold ? { x: gold.x, y: gold.y } : null,
+        map: mapRef.current && gold ? { x: gold.x, y: gold.y } : null,
         holders,
         diggers: digs,
         detector: head,
@@ -522,6 +531,21 @@ function Beach({ card, state, me, sandRef, events, diggers, nameOf, avatarOf, no
         onContextMenu={(e) => e.preventDefault()}
         aria-label={text({ en: 'The beach', fr: 'La plage' })}
       />
+      {mapOpen && canvas.current && (() => {
+        const el = canvas.current;
+        const m = mapRect(el.clientWidth, el.clientHeight);
+        return (
+          <button
+            type="button"
+            class="beach__map-close"
+            style={{ left: `${el.offsetLeft + m.x + m.w}px`, top: `${el.offsetTop + m.y}px` }}
+            aria-label={text({ en: 'Close the map', fr: 'Fermer la carte' })}
+            onClick={() => setMapOpen(false)}
+          >
+            ✕
+          </button>
+        );
+      })()}
       {countdown > 0 && <p class="beach__countdown" aria-live="assertive">{countdown}</p>}
       {toast && (
         <p key={toast.key} class="beach__toast" aria-live="polite" onAnimationEnd={() => setToast(null)}>

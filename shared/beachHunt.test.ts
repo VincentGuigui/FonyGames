@@ -53,6 +53,11 @@ act(j, 'hit', 'hammer', 'a');
 check('the hammer breaks it: 10', j.state === 'broken' && act(j, 'bag', 'hand', 'a').gain === 10);
 const bl = fresh('ball', 'full');
 check('a ball by hand is 10', act({ ...bl }, 'bag', 'hand', 'a').gain === 10);
+const handled = fresh('ball', 'full');
+for (const action of ['touch', 'hit', 'turn', 'bag'] as const) act({ ...handled }, action, 'hand', 'a');
+act(handled, 'touch', 'hand', 'a');
+act(handled, 'hit', 'hand', 'a');
+check('the hand never deflates it', handled.state === 'full');
 act(bl, 'touch', 'shovel', 'a');
 check('touched by the shovel it goes flat: 1', bl.state === 'flat' && act(bl, 'bag', 'hand', 'a').gain === 1);
 const mc = fresh('metalChest', 'closed');
@@ -87,6 +92,14 @@ const copy = objects.map((o) => ({ ...o }));
 revealGold(sand, copy);
 const shown = copy.find((o) => o.kind === 'goldChest') as BeachObject;
 check('read once, the gold chest is there, under the sand as it is', shown.state === 'closed' && shown.depth < heightAt(sand, gold.x, gold.y) && !uncovered(sand, shown));
+check('right under the map\'s cross, the wooden chest with the gold coins in it', shown.x === gold.x && shown.y === gold.y && shown.coins === GOLD_COINS);
+{
+  // Dig down to it, then open it: the coins are there to take.
+  const dug = sand.map((h) => Math.min(h, shown.depth));
+  check('dug out, it can be reached', uncovered(dug, shown));
+  for (let i = 0; i < SCREW_TURNS; i++) act(shown, 'turn', 'screwdriver', 'a');
+  check('and opened, it gives its coins', shown.state === 'open' && act(shown, 'bag', 'hand', 'a').gain === 4);
+}
 
 if (failures > 0) throw new Error(`${failures} of ${checks} check(s) failed`);
 console.log(`\nall passed (${checks} checks)`);

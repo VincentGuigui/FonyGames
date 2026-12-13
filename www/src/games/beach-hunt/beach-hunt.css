@@ -108,3 +108,23 @@
   10%, 80% { opacity: 1; translate: -50% 0; }
   100% { opacity: 0; }
 }
+
+/* The map's close button, on its top-right corner. */
+.beach__map-close {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  translate: -60% -40%;
+  font: inherit;
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: #fff;
+  background: #5a3a18;
+  border: 2px solid #f3e2c0;
+  border-radius: 50%;
+  box-shadow: 0 2px 8px #0008;
+  cursor: pointer;
+}

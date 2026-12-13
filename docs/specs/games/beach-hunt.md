@@ -6,7 +6,7 @@
 | **Catchy sentence** | *Detect, dig, pry it open. The beach pays the fastest* |
 | **Illustration** | `www/src/games/beach-hunt/art/card.svg` — a beach seen from above, rippled sand with mounds and hollows, a metal detector sweeping over a half-dug hole where a chest's corner shows, a beach ball and a gold coin nearby |
 | **Players** | 1–8 |
-| **Round length** | 2 min |
+| **Round length** | 3 min |
 | **Inputs** | touch (+ sound for the detector, + vibration) |
 | **Accent colour** | `#F2B544` |
 | **Status** | building |
@@ -15,10 +15,10 @@
 
 The same beach on every phone, seen from above: mounds and hollows of sand, and
 treasures buried at random spots and depths. Sweep the metal detector and
-listen to it beep faster, dig with your hand or the shovel, pry chests open with
+listen to its radar ping faster, dig with your hand or the shovel, pry chests open with
 the screwdriver or smash them with the hammer — and drag what you find into your
 bag before someone else does. Every object can be won or ruined by the tool you
-use on it. Two minutes, the biggest bag wins.
+use on it. Three minutes, the biggest bag wins.
 
 ## 2. Core loop
 
@@ -28,12 +28,13 @@ detector to find metal; swipe to dig; the wrong tool breaks things.
 
 1. The host starts; the referee draws **one seed**. Every phone builds the same
    beach from it (`shared/beachHunt/`): the sand's height map and every buried
-   object, with its spot and depth. 3·2·1, then **2 min** (`BEACH_ROUND_MS`).
+   object, with its spot and depth. 3·2·1, then **3 min** (`BEACH_ROUND_MS`).
 2. A **toolbar** at the top: 🔍 detector, 🪣 shovel, 🪛 screwdriver, 🔨 hammer,
    ✋ hand, 👜 bag. One tool is active at a time; the gesture on the beach means
    what the tool does (§2.3).
 3. **Detect**: with the detector, its coil sits under the finger and stays where
-   the finger last was; it beeps all the while, faster and higher the nearer the
+   the finger last was; it pings like a radar (a struck tone with its echo) all
+   the while, faster and higher the nearer the
    closest **detectable** (metal) object still in the sand — it hears nothing
    further than about a fifth of the beach's width (`DETECT_RANGE`) — and right on top
    goes *bip-bip-biiip* with a vibration. It says nothing of non-metal objects.
@@ -46,9 +47,9 @@ detector to find metal; swipe to dig; the wrong tool breaks things.
    It leaves the beach for everyone. **Only what lies on the sand can be
    taken**: an object in a player's hand is theirs until they let go (or 4 s
    without news, `BEACH_HOLD_MS`); revealed coins are anyone's.
-7. At 2 min the round ends: the biggest bag wins.
+7. At 3 min the round ends: the biggest bag wins.
 
-**Win condition:** highest bag value at 2 min; a tie at the top is shared.
+**Win condition:** highest bag value at 3 min; a tie at the top is shared.
 **Scoring:** the sum of the values of everything in the bag. Everyone's total
 shows live at the bottom of the screen.
 
@@ -73,10 +74,10 @@ Values and counts per beach (to tune):
 | --- | --- | --- | --- | --- |
 | 💍 Jewel | ✅ metal | 2 | 30 | Broken (10) if a screwdriver or hammer touches it |
 | 🧰 Metal chest | ✅ metal | 1 | — | Holds the map. Opens with 30 hammer taps, or 10 screwdriver circles |
-| 🗺️ Map | — | in the metal chest | 0 | Hand: shows the beach for 5 s with a hand-drawn ✗ on the gold chest. Seen once by anyone, the gold chest exists (below) |
+| 🗺️ Map | — | in the metal chest | 0 | Hand: shows the beach with a hand-drawn ✗ on the gold chest, until its ✕ button. Seen once by anyone, the gold chest exists (below) |
 | 🪙 Gold chest (wood) | ❌ | 1 | 50 × 1 | Not there until someone has seen the map; it then appears at its spot **under the sand as it is then**. Screwdriver: 10 circles open it — 50 coins inside. Hand takes 4 at a time, shovel 8. Hammer: it **breaks** and the coins scatter wider; then any tool's touch takes the coins under it |
 | 📦 Jewel chest (wood) | ✅ (the jewel in it) | 1 | 30 | Opens with exactly 30 hammer taps or 10 screwdriver circles. **One tap or one circle too many** breaks the jewel inside (10) |
-| 🏐 Beach ball | ❌ | 2 | 10 | Deflated (1) if a shovel, screwdriver or hammer touches it |
+| 🏐 Beach ball | ❌ | 2 | 10 | Deflated (1) if a shovel, screwdriver or hammer touches it — never by the hand |
 | 🔩 Screw | ✅ metal | 4 | 2 | |
 | 🐚 Shell *(proposed)* | ❌ | 4 | 3 | Cracked (1) by the hammer |
 | 🪙 Old coin *(proposed)* | ✅ metal | 3 | 15 | Bagged with the hand only; the shovel flips it away a little |
@@ -156,14 +157,18 @@ Lobby → 3·2·1 → round → results, portrait, the standard flow.
 - **What a chest asks**, a verb pulsing under it, for the tool in hand: *Tap
   ×23* with the hammer, *Turn ×7* with the screwdriver, both counts with any
   other tool; *Smash it!* on the gold chest with the hammer; *Read the map*,
-  *Drag to the bag*, *Tap: 4 coins* / *Shovel: 8 coins* once open; *Careful: it
-  breaks!* on an open jewel chest with the hammer or the screwdriver.
+  *Tap: 4 coins* / *Shovel: 8 coins* once open; *Careful: it breaks!* on an
+  open jewel chest with the hammer or the screwdriver; and *Put in the bag* on
+  anything small (jewel, screw, shell, coin, ball, the open jewel chest's jewel)
+  the moment it can be picked up.
 - **News for everyone**, in a banner: a chest opened, the gold chest smashed,
-  the map read, a find worth 15 or more bagged.
+  the map read (not shown to its reader, whose map it would cover), a find
+  worth 15 or more bagged.
 - **Feedback** for each action: dig spray, hammer clang and shake, screwdriver
   creak and a progress ring (circles so far / 10), coins flying to the bag, the
   ball's hiss when it deflates, a crack for a broken jewel.
-- **The map** fills the screen for 5 s: the beach in sepia with a hand-drawn ✗.
+- **The map** fills the screen until its ✕ button (top right of the map): the
+  beach in sepia with a hand-drawn ✗. Nothing is dug under it while it is open.
 
 ## 5. Inputs & sensors
 
@@ -221,7 +226,7 @@ colour alone. Reduced motion: no screen shake, sand settles without flying.
 
 ## 12. Decisions (taken at build, open to playtest)
 
-- **2 min**, with the counts as asked (30 taps, 10 turns); a progress ring on a
+- **3 min**, with the counts as asked (30 taps, 10 turns); a progress ring on a
   chest shows how far it is.
 - **The jewel chest** opens on its count; one more tap or turn breaks the jewel.
 - **The map** shows the ✗ only to whoever reads it; the gold chest exists for
