@@ -1,8 +1,8 @@
 /**
  * Orbit Hop's sounds, synthesised: a hollow, spatial glide as the ball takes
- * off, a chime as a planet catches it (higher the higher you are), its echo
- * falling away when it is lost (or a sinking swirl, swallowed by a black hole),
- * and a sound for each bonus and malus.
+ * off, the same voice settling into orbit as a planet catches it (higher the
+ * higher you are), its echo falling away when it is lost (or a sinking swirl,
+ * swallowed by a black hole), and a sound for each bonus and malus.
  */
 
 let context: AudioContext | null = null;
@@ -44,7 +44,7 @@ function tone(type: OscillatorType, from: number, to: number, len: number, vol: 
 }
 
 /** How long a take-off lasts. */
-const WEEE_S = 0.9;
+const WEEE_S = 0.45;
 
 /**
  * A hollow, spatial glide: two soft detuned tones sliding up, through a short
@@ -119,33 +119,53 @@ function voice(c: AudioContext): GainNode {
 }
 
 /** A rising major arpeggio, its root climbing a semitone a planet, wrapping every octave. */
+/**
+ * Caught by a planet: the take-off's hollow voice gliding down and settling
+ * into orbit, over a soft low "whum" as gravity takes hold. It settles a
+ * semitone higher for every planet climbed, wrapping every octave.
+ */
 export const caught = (height: number): void => {
-  const root = 440 * 2 ** ((height % 12) / 12);
-  [1, 1.26, 1.5].forEach((m, i) => tone('triangle', root * m, root * m, 0.16, 0.12, i * 0.05));
+  const c = audio();
+  if (!c || c.state !== 'running') return;
+  fade(c, 0.06);
+  const t = c.currentTime;
+  const rest = 330 * 2 ** ((height % 12) / 12);
+  hollow(c, c.destination, t, 0.35, 0.09, rest * 1.5, rest);
+  const o = c.createOscillator();
+  const g = c.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(140, t);
+  o.frequency.exponentialRampToValueAtTime(70, t + 0.25);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.18, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+  o.connect(g).connect(c.destination);
+  o.start(t);
+  o.stop(t + 0.3);
 };
 
 /** The take-off fading out under its own echo, falling away into space: the two overlap. */
 export const lost = (): void => {
   const c = audio();
   if (!c || c.state !== 'running') return;
-  fade(c, 0.7);
+  fade(c, 0.3);
   const t = c.currentTime;
   const master = c.createGain();
   master.gain.setValueAtTime(0.0001, t);
-  master.gain.exponentialRampToValueAtTime(1, t + 0.25);
-  master.gain.setValueAtTime(1, t + 0.8);
-  master.gain.exponentialRampToValueAtTime(0.0001, t + 3);
+  master.gain.exponentialRampToValueAtTime(1, t + 0.12);
+  master.gain.setValueAtTime(1, t + 0.35);
+  master.gain.exponentialRampToValueAtTime(0.0001, t + 1.3);
   master.connect(c.destination);
   const delay = c.createDelay(1);
-  delay.delayTime.value = 0.28;
+  delay.delayTime.value = 0.2;
   const feedback = c.createGain();
-  feedback.gain.value = 0.62;
+  feedback.gain.value = 0.5;
   const dull = c.createBiquadFilter();
   dull.type = 'lowpass';
   dull.frequency.value = 1500;
   delay.connect(dull).connect(feedback).connect(delay);
   dull.connect(master);
-  hollow(c, delay, t, 1, 0.12, 480, 180).connect(master);
+  hollow(c, delay, t, 0.5, 0.12, 480, 180).connect(master);
 };
 
 /** A bonus chimes up, a malus buzzes down. */

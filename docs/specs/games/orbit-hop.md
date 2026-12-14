@@ -151,12 +151,13 @@ the other players' satellites, smaller and fainter, my avatar as the satellite, 
 the right shows every player's avatar at their height. The status bar shows the
 time and my height. A miss flashes the screen edge red.
 
-Sounds, synthesised: a **hollow, spatial glide** of 0.9 s at each take-off
-(two soft tones sliding up through a short comb filter and a long echo, no
-vibrato); a chime when a planet catches (higher the higher you are); on a loss
-the glide fades out **while** its echo, falling, swells in and dies away —
-swallowed by a black hole, a deep swirl sinks and slows instead; a
-chime up for a bonus, a buzz down for a malus, a zap for the grapple's beam.
+Sounds, synthesised, all from one hollow, spatial voice (two soft tones through
+a short comb filter and an echo, no vibrato): a **0.45 s glide up** at each
+take-off; caught, the same voice **gliding down and settling** into orbit over
+a soft low "whum" (0.35 s, a semitone higher per planet, wrapping every
+octave); on a loss the glide fades while its **echo** falls away (about 1 s) —
+swallowed by a black hole, a deep swirl sinks and slows instead; a chime up
+for a bonus, a buzz down for a malus, a zap for the grapple's beam.
 
 ## 5. Inputs & sensors
 
