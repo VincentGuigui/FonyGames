@@ -27,8 +27,10 @@ on. Spread wide on two? Pull the octopus back and let go to leap."*
 
 1. The round starts after a 3·2·1. Every octopus sits at the bottom of the wall,
    its two tentacles on its own two starting pegs, one either side of it.
-2. The player drags the tip of one tentacle and drops it on a peg. It sticks if
-   the peg is within reach (§2.1); otherwise it springs back to the peg it left.
+2. The player **taps a peg**: the nearest tentacle that may take it shoots out
+   (0.2 s) and grabs it. Or they drag the tip of one tentacle and drop it on a
+   peg. Either way it sticks if the peg is within reach (§2.1); otherwise it
+   springs back to the peg it left.
 3. The body hangs between the pegs it holds, so moving
    arms upward moves the octopus upward.
 4. Once the body reaches the middle of the screen it stays there and the **wall

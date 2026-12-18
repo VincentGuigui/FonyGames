@@ -1,6 +1,6 @@
 import { TENT_HANG_MS, TENT_SQUAT_MS } from '../../../../shared/protocol';
 import { MAX_PULL, REACH, place, startPegs, type Peg, type Point } from '../../../../shared/tentacules';
-import { armToward, armed, drop, fresh, launch, reconcile, rest, tick, type Octo, type Send } from './game';
+import { armToward, armed, drop, fresh, launch, reachFor, reconcile, rest, tick, type Octo, type Send } from './game';
 
 /** One phone's octopus. Module: tentacules/game.ts · spec §2 */
 
@@ -42,6 +42,27 @@ function dropping(): void {
   check('held 3 s or more, it takes it', w.ok && w.octo.holds[1]?.id === 101);
   const e = drop(o, 1, { x: 0.95, y: 3 }, [up], nobody, 0);
   check('on empty space, it lets go', e.ok && e.octo.holds[1] === null && e.send.t === 'let-go');
+}
+
+function tapping(): void {
+  console.log('\ntapping a peg (§2.1)');
+  const o: Octo = { ...fresh(), holds: [startPegs()[0] as Peg, null] };
+  o.body = rest(o) as Point;
+  const top = o.body;
+  const up = peg(201, top.x + 0.05, top.y + REACH - 0.08);
+  // One tentacle holds its peg; the other's tip is nearer the tapped peg.
+  const tips: Point[] = [o.holds[0] as Peg, { x: up.x, y: up.y - 0.3 }];
+  const r = reachFor(o, tips, { x: up.x + 0.02, y: up.y }, [up], nobody, 0);
+  check('a tap on a peg: the nearest tentacle shoots out and grabs it', r !== null && r.ok && r.arm === 1 && r.octo.holds[1]?.id === 201 && r.octo.holds[0]?.id === (startPegs()[0] as Peg).id);
+  const flip = reachFor(o, [o.holds[0] as Peg, { x: 0.05, y: top.y - 0.5 }], up, [up], nobody, 0);
+  check('the other way round, it is the other tentacle that goes', flip !== null && flip.ok && flip.arm === 0);
+  check('a tap on empty sky does nothing', reachFor(o, tips, { x: 0.95, y: top.y + 2 }, [up], nobody, 0) === null);
+  const far = peg(202, top.x, top.y + 2 * REACH + 0.5);
+  const f = reachFor(o, tips, far, [far], nobody, 0);
+  check('out of every tentacle\'s reach, it says so', f !== null && !f.ok && f.reason === 'reach');
+  const busy = () => ({ since: 0 });
+  const t = reachFor(o, tips, up, [up], busy, TENT_SQUAT_MS - 1);
+  check('a rival\'s fresh peg is refused', t !== null && !t.ok && t.reason === 'taken');
 }
 
 function slinging(): void {
@@ -139,6 +160,7 @@ function hanging(): void {
 }
 
 dropping();
+tapping();
 hanging();
 slinging();
 falling();

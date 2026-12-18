@@ -19,6 +19,8 @@ import weedArt from './art/weed.svg?url&no-inline';
  */
 
 export type Face = 'happy' | 'worried' | 'strain' | 'joy' | 'dizzy';
+/** How long a tentacle takes to shoot out to a tapped peg. */
+const FLING_MS = 200;
 const FACES: Record<Face, SpriteSheet> = {
   happy: art(happyArt),
   worried: art(worriedArt),
@@ -96,6 +98,8 @@ export type Frame = {
     armed: boolean;
     oneSince: number | null;
     drag: { arm: number; at: Point } | null;
+    /** Tentacles flung at a tapped peg: they shoot out from where their tip was. */
+    flings: ReadonlyMap<number, { from: Point; at: number }>;
     /** The dragged tentacle would grab the peg under it if let go now. */
     dragOk: boolean;
     pull: Point | null;
@@ -415,6 +419,12 @@ export function draw(ctx: CanvasRenderingContext2D, f: Frame): void {
     const from = root(me.body, arm);
     const held = me.holds[arm] ?? null;
     let to: Point = held ?? dangle(me.body, arm, f.now, f.reduced, me.vel);
+    const fling = me.flings.get(arm);
+    if (held && fling && !f.reduced && f.now - fling.at < FLING_MS) {
+      const t = (f.now - fling.at) / FLING_MS;
+      const k = 1 - (1 - t) * (1 - t);
+      to = { x: fling.from.x + (held.x - fling.from.x) * k, y: fling.from.y + (held.y - fling.from.y) * k };
+    }
     let color = skin;
     if (me.drag?.arm === arm) {
       const dx = me.drag.at.x - me.body.x;

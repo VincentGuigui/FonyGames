@@ -130,6 +130,24 @@ export function drop(o: Octo, arm: number, at: Point, near: readonly Peg[], take
   return { ok: true, octo: settle({ ...o, holds, vel: { x: 0, y: 0 } }, now), send: { t: 'grab', arm, peg: peg.id } };
 }
 
+/**
+ * A tap on a peg: the nearest tentacle that may take it reaches out and grabs
+ * it. Null when the tap is on no peg; a refusal says why the nearest could not.
+ */
+export function reachFor(o: Octo, tips: readonly Point[], at: Point, near: readonly Peg[], taken: Taken, now: number): ({ arm: number } & Drop) | null {
+  const peg = near.filter((p) => dist(p, at) <= SNAP).sort((a, b) => dist(a, at) - dist(b, at))[0];
+  if (!peg) return null;
+  const arms = o.holds.map((_, arm) => arm).sort((a, b) => dist(tips[a] ?? o.body, peg) - dist(tips[b] ?? o.body, peg));
+  let refused: ({ arm: number } & Drop) | null = null;
+  for (const arm of arms) {
+    const r = drop(o, arm, peg, [peg], taken, now);
+    if (r.ok && r.send.t === 'grab') return { arm, ...r };
+    if (!r.ok && r.reason === 'mine') return { arm, ...r };
+    refused ??= { arm, ...r };
+  }
+  return refused;
+}
+
 /** Let go of the slingshot pulled back by `pull` from where the body rests. */
 export function launch(o: Octo, pull: Point): { octo: Octo; send: Send } | null {
   if (!armed(o)) return null;

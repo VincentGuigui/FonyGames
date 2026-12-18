@@ -24,7 +24,7 @@ import { GameOverScreen } from '../../core/ui/GameOver';
 import { useT } from '../../core/i18n/strings';
 import { useGameText } from '../../core/i18n/gameText';
 import { colorFor, loadAvatarColors } from '../../core/avatarColor';
-import { armed, drop, fresh, heldPegs, launch, reconcile, rest, tick, type Octo, type Send } from './game';
+import { armed, drop, fresh, heldPegs, launch, reachFor, reconcile, rest, tick, type Octo, type Send } from './game';
 import { OCTO_COLOR, draw, pegOf, pegsNear, type Face, type Frame, type Rival, type Shadow } from './render';
 import './tentacules.css';
 
@@ -112,6 +112,8 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
   const drag = useRef<{ arm: number; at: Point } | null>(null);
   const pull = useRef<{ from: Point; by: Point } | null>(null);
   const tips = useRef<Point[]>([]);
+  /** Tentacles flung at a tapped peg: where each tip set off from, and when. */
+  const flings = useRef(new Map<number, { from: Point; at: number }>());
   const resetAt = useRef(-Infinity);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [height, setHeight] = useState(0);
@@ -266,6 +268,7 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
           armed: armed(o) && !pull.current,
           oneSince: o.oneSince,
           drag: drag.current,
+          flings: flings.current,
           dragOk: drag.current !== null && (() => {
             const d = drag.current as { arm: number; at: Point };
             const r = drop(o, d.arm, d.at, pegsNear(st.seed, d.at.y - 0.6, d.at.y + 0.6), taken, at);
@@ -332,7 +335,18 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
       return;
     }
     if (best < 0) best = tipAt(false);
-    if (best < 0) return;
+    if (best < 0) {
+      // A tap on a peg: the nearest tentacle that may take it reaches out for it.
+      const r = reachFor(o, tips.current, p, pegsNear(st.seed, p.y - 0.6, p.y + 0.6), (peg) => rivalsOf(st).get(peg) ?? null, now());
+      if (!r) return;
+      if (r.ok) {
+        flings.current.set(r.arm, { from: tips.current[r.arm] ?? o.body, at: now() });
+        octo.current = r.octo;
+        send(r.send);
+      } else if (r.reason === 'reach') say(text({ en: 'Too far!', fr: 'Trop loin !' }));
+      else if (r.reason === 'taken') say(text({ en: 'Taken — wait 3 s', fr: 'Pris — attendez 3 s' }));
+      return;
+    }
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     drag.current = { arm: best, at: p };
   };
