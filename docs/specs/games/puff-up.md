@@ -54,9 +54,10 @@ holds well, red is fragile, gold pays triple.
 
 ## 4. Screens
 
-Lobby → 3·2·1 → round → results, portrait. The round: a sky, the balloon in the
-middle swelling with the finger and wobbling as it nears its limit, its size in
-big digits; a strip of twelve slots at the top (✓ banked with the points, 💥
+Lobby → 3·2·1 → round → results, portrait. The colours of all twelve are
+shown from the start, so a player can plan. The round: a sky, the balloon in the
+middle swelling with the finger and wobbling more the bigger it gets (by size
+only — never a hint of its burst point), its size in big digits; a strip of twelve slots at the top (✓ banked with the points, 💥
 burst, the current one ringed); under the balloon, the other players' avatars
 with how they did on **this** balloon (✓ or 💥, no number). Status bar: time
 left and my total. Sounds: a rising airy stretch while holding, a pluck on a

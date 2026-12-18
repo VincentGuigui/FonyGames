@@ -61,6 +61,7 @@ export default defineConfig({
         vortex: 'www/vortex/index.html',
         'brick-pong': 'www/brick-pong/index.html',
         popcorn: 'www/popcorn/index.html',
+        'puff-up': 'www/puff-up/index.html',
         'tale-clash': 'www/tale-clash/index.html',
         'beach-hunt': 'www/beach-hunt/index.html',
         'orbit-hop': 'www/orbit-hop/index.html',

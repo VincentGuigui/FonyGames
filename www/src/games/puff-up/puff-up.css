@@ -1,0 +1,219 @@
+/* Puff Up. Spec: docs/specs/games/puff-up.md §4 */
+
+.puff {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+  background: linear-gradient(#7fd3ff, #c9ecff 70%, #fde9f1);
+  color: #1d1630;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The twelve, at the top: what each was worth, the one in play ringed. */
+.puff__strip {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 3px;
+  margin: var(--space-2) var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.puff__slot {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  font-size: 0.7rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #1d1630;
+  background: color-mix(in srgb, var(--slot) 55%, #fff);
+  border: 2px solid transparent;
+  border-radius: 50%;
+}
+
+.puff__slot--now {
+  border-color: #1d1630;
+  transform: scale(1.15);
+}
+
+/* The play area: hold anywhere. */
+.puff__sky {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  touch-action: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.puff__balloon {
+  position: relative;
+  width: 62cqw;
+  max-width: 320px;
+  aspect-ratio: 5 / 6;
+  margin-top: 4cqw;
+  border-radius: 50% 50% 48% 48% / 54% 54% 46% 46%;
+  background:
+    radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.85) 0 7%, rgba(255, 255, 255, 0) 22%),
+    radial-gradient(circle at 50% 60%, var(--colour) 0 55%, color-mix(in srgb, var(--colour) 70%, #000) 100%);
+  box-shadow: inset -10px -14px 30px rgba(0, 0, 0, 0.18);
+  transform-origin: 50% 100%;
+  transform: scale(var(--size));
+  animation: puff-wobble 0.18s ease-in-out infinite alternate;
+  transition: transform 0.05s linear;
+}
+
+.puff__balloon--gold {
+  background:
+    radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.95) 0 8%, rgba(255, 255, 255, 0) 22%),
+    conic-gradient(from 20deg, #ffe27a, #ffb000, #fff3b0, #ffb000, #ffe27a);
+}
+
+.puff__knot {
+  position: absolute;
+  left: 50%;
+  bottom: -5%;
+  width: 9%;
+  aspect-ratio: 1;
+  translate: -50% 0;
+  background: color-mix(in srgb, var(--colour) 75%, #000);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.puff__knot::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 2px;
+  height: 40cqw;
+  background: rgba(29, 22, 48, 0.35);
+}
+
+@keyframes puff-wobble {
+  from { rotate: calc(var(--wobble) * -1); }
+  to { rotate: var(--wobble); }
+}
+
+.puff__balloon--banked {
+  animation: puff-away 0.7s ease-in forwards;
+}
+
+@keyframes puff-away {
+  to { translate: 0 -60cqw; opacity: 0; }
+}
+
+.puff__balloon--popped {
+  animation: puff-burst 0.12s ease-out forwards;
+}
+
+@keyframes puff-burst {
+  to { scale: 1.25; opacity: 0; }
+}
+
+.puff__confetti {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  pointer-events: none;
+}
+
+.puff__confetti i {
+  position: absolute;
+  width: 8px;
+  height: 12px;
+  background: var(--c);
+  border-radius: 2px;
+  animation: puff-confetti 0.7s ease-out forwards;
+}
+
+@keyframes puff-confetti {
+  from { transform: rotate(var(--a)) translateY(0); opacity: 1; }
+  to { transform: rotate(var(--a)) translateY(-34cqw) rotate(200deg); opacity: 0; }
+}
+
+.puff__size {
+  margin: var(--space-4) 0 0;
+  font-size: clamp(1.6rem, 11cqw, 3.4rem);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 0 #fff;
+}
+
+/* The others, on the balloon in play: banked or burst, never how big. */
+.puff__others {
+  position: absolute;
+  bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0 var(--space-3);
+  list-style: none;
+  pointer-events: none;
+}
+
+.puff__other {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px var(--space-2);
+  font-size: 1.2rem;
+  background: rgba(255, 255, 255, 0.75);
+  border-radius: 999px;
+}
+
+.puff__other b {
+  font-size: 0.95rem;
+}
+
+.puff__other--waiting {
+  opacity: 0.55;
+}
+
+.puff__done {
+  margin: 0 var(--space-4);
+  font-size: 1.3rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.puff__countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-size: 5rem;
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .puff__balloon,
+  .puff__balloon--banked,
+  .puff__balloon--popped {
+    animation: none;
+  }
+}
+
+/* The shared status bar is made for dark backgrounds: dark text on this sky. */
+.puff .statusbar {
+  color: #1d1630;
+  --color-text: #1d1630;
+  --color-text-dim: #3b3354;
+}

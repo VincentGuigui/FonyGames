@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90" width="120" height="90">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7fd3ff"/>
+      <stop offset="0.7" stop-color="#c9ecff"/>
+      <stop offset="1" stop-color="#fde9f1"/>
+    </linearGradient>
+    <radialGradient id="pink" cx="0.38" cy="0.32" r="0.75">
+      <stop offset="0" stop-color="#ffd0df"/>
+      <stop offset="0.35" stop-color="#FF5C8A"/>
+      <stop offset="1" stop-color="#b8204d"/>
+    </radialGradient>
+    <radialGradient id="green" cx="0.38" cy="0.32" r="0.75">
+      <stop offset="0" stop-color="#c8f7dc"/>
+      <stop offset="0.4" stop-color="#3DDC84"/>
+      <stop offset="1" stop-color="#1c8a4f"/>
+    </radialGradient>
+    <radialGradient id="gold" cx="0.38" cy="0.32" r="0.75">
+      <stop offset="0" stop-color="#fff6c7"/>
+      <stop offset="0.4" stop-color="#ffc93c"/>
+      <stop offset="1" stop-color="#b07a00"/>
+    </radialGradient>
+  </defs>
+  <g transform="scale(0.3)">
+  <rect width="400" height="300" fill="url(#sky)"/>
+  <!-- The big one, swelling over the finger -->
+  <path d="M200 238 C 196 262 210 280 202 300" stroke="#1d1630" stroke-opacity="0.35" stroke-width="2" fill="none"/>
+  <ellipse cx="200" cy="140" rx="88" ry="100" fill="url(#pink)"/>
+  <ellipse cx="168" cy="96" rx="18" ry="26" fill="#fff" fill-opacity="0.55" transform="rotate(-25 168 96)"/>
+  <path d="M192 238 L208 238 L200 228 Z" fill="#b8204d"/>
+  <!-- Strain marks -->
+  <path d="M96 120 l-14 -6 M94 150 l-16 2 M304 120 l14 -6 M306 150 l16 2" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+  <!-- The finger -->
+  <path d="M176 300 L176 268 Q176 252 192 252 L208 252 Q224 252 224 268 L224 300 Z" fill="#f2c4a0"/>
+  <path d="M186 258 Q200 252 214 258 L214 268 Q200 263 186 268 Z" fill="#fbe3d1"/>
+  <!-- A small one bursting into confetti -->
+  <g transform="translate(70 70)">
+    <path d="M0 -26 L4 -10 L20 -16 L8 -2 L24 6 L6 8 L10 26 L0 12 L-10 26 L-6 8 L-24 6 L-8 -2 L-20 -16 L-4 -10 Z" fill="url(#green)"/>
+    <rect x="-38" y="-30" width="7" height="11" rx="2" fill="#FFD23F" transform="rotate(-30)"/>
+    <rect x="30" y="-36" width="7" height="11" rx="2" fill="#FF5C8A" transform="rotate(25)"/>
+    <rect x="-44" y="24" width="7" height="11" rx="2" fill="#3DDC84" transform="rotate(40)"/>
+    <rect x="34" y="28" width="7" height="11" rx="2" fill="#fff" transform="rotate(-20)"/>
+  </g>
+  <!-- A gold one waiting -->
+  <path d="M334 112 C 330 140 342 160 336 190" stroke="#1d1630" stroke-opacity="0.35" stroke-width="2" fill="none"/>
+  <ellipse cx="334" cy="80" rx="30" ry="34" fill="url(#gold)"/>
+  <ellipse cx="323" cy="66" rx="7" ry="10" fill="#fff" fill-opacity="0.6" transform="rotate(-25 323 66)"/>
+  <path d="M329 113 L339 113 L334 107 Z" fill="#b07a00"/>
+  <path d="M334 72 l3 7 7 1 -5 5 1 7 -6 -3 -6 3 1 -7 -5 -5 7 -1 z" fill="#fff" fill-opacity="0.9"/>
+  </g>
+</svg>
