@@ -3,7 +3,7 @@ import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
 import { PUFF_MAX_PLAYERS, PUFF_MIN_PLAYERS, type PuffState, type ServerMessage } from '../../../../shared/protocol';
 import { enoughToStart } from '../../../../shared/players';
-import { BALLOONS, DEFLATE, DEFLATE_SPEED, KINDS, MAX_LEVEL, buildBalloons, fillSpeed, nearness, pointsAt, pulseGap, resultOf, totalOf, type Balloon, type Kind } from '../../../../shared/puffUp';
+import { BALLOONS, DEFLATE_SPEED, KINDS, MAX_LEVEL, buildBalloons, fillSpeed, nearness, pointsAt, pulseGap, resultOf, totalOf, type Balloon, type Kind } from '../../../../shared/puffUp';
 import { useGameRoom } from '../../core/room/useRoom';
 import { useSoloTesting } from '../../core/useSolo';
 import { RoomGate } from '../../lobby/RoomGate';
@@ -13,6 +13,7 @@ import { GameOverScreen } from '../../core/ui/GameOver';
 import { useT } from '../../core/i18n/strings';
 import { useGameText } from '../../core/i18n/gameText';
 import { deflate, fillTo, popped, prepareSounds, startFill, stopFill, tick, tied } from './sfx';
+import knotUrl from './art/knot.webp?url&no-inline';
 import './puff-up.css';
 
 /**
@@ -202,9 +203,9 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
   const release = (): void => {
     if (!pressing.current) return;
     pressing.current = false;
-    // Let go, it loses a little air.
-    deflateTo.current = Math.max(0, levelRef.current - DEFLATE);
-    deflate();
+    // Let go, the air runs out — all of it, unless pressed again.
+    deflateTo.current = 0;
+    deflate(levelRef.current / DEFLATE_SPEED);
   };
   /** The knot: tie it off, bank its points, let it fly. */
   const tie = (e: Event): void => {
@@ -330,7 +331,7 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
                   onClick={tie}
                   aria-label={text({ en: 'Tie it off and bank the points', fr: 'Faire le nœud et encaisser les points' })}
                 >
-                  🎀
+                  <img src={knotUrl} alt="" />
                   <small>{text({ en: 'Tie', fr: 'Nouer' })}</small>
                 </button>
               )}

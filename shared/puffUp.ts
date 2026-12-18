@@ -3,7 +3,7 @@
  *
  * Pure, shared by the phones and the referee: the twelve balloons a seed builds
  * (a colour and a hidden burst level each), how a balloon fills while pressed —
- * slowing as it nears its burst — and lets a little air out when let go, how
+ * slowing as it nears its burst — and empties when let go, how
  * fast it warns, and what tying it off at a level is worth.
  *
  * A balloon's **level** runs 0..100: how full it is. Its burst level is below
@@ -33,9 +33,8 @@ export const FASTEST = Math.max(...Object.values(KINDS).map((k) => k.speed));
 export const NEAR = 12;
 /** At the burst point, what is left of the filling speed. */
 const SLOWEST = 0.45;
-/** Let go, a balloon loses this many levels of air, at this many a second. */
-export const DEFLATE = 4;
-export const DEFLATE_SPEED = 10;
+/** Let go, a balloon empties at this many levels a second, unless pressed again. */
+export const DEFLATE_SPEED = 18;
 
 export function rng(seed: number): () => number {
   let a = seed >>> 0;

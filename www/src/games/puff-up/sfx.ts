@@ -45,6 +45,7 @@ function noiseOf(c: AudioContext): AudioBuffer {
 let filling: { src: AudioBufferSourceNode; band: BiquadFilterNode; gain: GainNode } | null = null;
 
 export function startFill(): void {
+  stopLeak();
   const c = ready();
   if (!c || filling) return;
   const src = c.createBufferSource();
@@ -103,31 +104,59 @@ export const tick = (): void => {
   tone('sine', 1000, 1000, 0.05, 0.08);
 };
 
-/** Let go: a short "pfff" of air leaving, with a low flutter of rubber. */
-export function deflate(): void {
+/** Let go: air rushing out for as long as the balloon takes to empty, with a low flutter of rubber. */
+let leaking: { src: AudioBufferSourceNode; gain: GainNode; flutter: OscillatorNode } | null = null;
+
+export function deflate(seconds: number): void {
   stopFill();
+  stopLeak();
   const c = ready();
-  if (!c) return;
+  if (!c || seconds <= 0) return;
   const t = c.currentTime;
+  const len = Math.max(0.3, seconds);
   const src = c.createBufferSource();
   src.buffer = noiseOf(c);
+  src.loop = true;
   const lp = c.createBiquadFilter();
   lp.type = 'lowpass';
-  lp.frequency.setValueAtTime(1400, t);
-  lp.frequency.exponentialRampToValueAtTime(300, t + 0.4);
-  const g = c.createGain();
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(0.16, t + 0.03);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
-  src.connect(lp).connect(g).connect(c.destination);
+  lp.frequency.setValueAtTime(1600, t);
+  lp.frequency.exponentialRampToValueAtTime(250, t + len);
+  const gain = c.createGain();
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(0.15, t + 0.03);
+  gain.gain.setValueAtTime(0.15, t + len * 0.6);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  src.connect(lp).connect(gain).connect(c.destination);
+  const flutter = c.createOscillator();
+  flutter.type = 'sawtooth';
+  flutter.frequency.setValueAtTime(190, t);
+  flutter.frequency.exponentialRampToValueAtTime(90, t + len);
+  const fg = c.createGain();
+  fg.gain.value = 0.25;
+  flutter.connect(fg).connect(gain);
   src.start(t);
-  src.stop(t + 0.45);
-  tone('sawtooth', 180, 110, 0.35, 0.04);
+  flutter.start(t);
+  src.stop(t + len + 0.05);
+  flutter.stop(t + len + 0.05);
+  leaking = { src, gain, flutter };
+}
+
+function stopLeak(): void {
+  const c = ready();
+  if (!c || !leaking) return;
+  const l = leaking;
+  leaking = null;
+  l.gain.gain.cancelScheduledValues(c.currentTime);
+  l.gain.gain.setValueAtTime(Math.max(0.0001, l.gain.gain.value), c.currentTime);
+  l.gain.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.05);
+  l.src.stop(c.currentTime + 0.06);
+  l.flutter.stop(c.currentTime + 0.06);
 }
 
 /** Tied off: a knot's squeak, then a bright pluck as it floats away, higher for more points. */
 export function tied(points: number): void {
   stopFill();
+  stopLeak();
   tone('sine', 900, 1300, 0.06, 0.07);
   const f = 440 + Math.min(160, points) * 3;
   tone('triangle', f, f, 0.18, 0.14, 0.07);
@@ -137,6 +166,7 @@ export function tied(points: number): void {
 /** Burst: a sharp crack of noise over a short low thump. */
 export function popped(): void {
   stopFill();
+  stopLeak();
   const c = ready();
   if (!c) return;
   const t = c.currentTime;

@@ -97,13 +97,13 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0;
-  min-width: 3.4rem;
-  min-height: 3.4rem;
-  padding: var(--space-1) var(--space-2);
+  gap: 2px;
+  min-width: 3.6rem;
+  min-height: 3.6rem;
+  padding: var(--space-1);
   font: inherit;
-  font-size: 1.6rem;
   line-height: 1;
+  overflow: hidden;
   color: #1d1630;
   background: #fff;
   border: 3px solid var(--game-accent);
@@ -111,6 +111,14 @@
   box-shadow: 0 3px 0 color-mix(in srgb, var(--game-accent) 60%, #000);
   cursor: pointer;
   touch-action: manipulation;
+}
+
+.puff__tie img {
+  display: block;
+  width: 2.6rem;
+  height: 2.6rem;
+  object-fit: cover;
+  border-radius: 0.6rem;
 }
 
 .puff__tie small {
@@ -186,8 +194,17 @@
 }
 
 .puff__size {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  /* Two lines' room, whatever it holds, so the balloon never jumps. */
+  height: 2.4em;
   margin: var(--space-4) 0 0;
+  padding: 0 var(--space-3);
+  box-sizing: border-box;
   font-size: clamp(1.6rem, 11cqw, 3.4rem);
+  line-height: 1.1;
+  text-align: center;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
   text-shadow: 0 2px 0 #fff;
@@ -256,9 +273,9 @@
   }
 }
 
-/* The shared status bar is made for dark backgrounds: dark text on this sky. */
-.puff .statusbar {
+/* The shared status bar is made for dark backgrounds: its text, and only its
+   text, goes dark on this sky — the gear and its menu keep their own colours. */
+.puff .statusbar__status,
+.puff .statusbar__score {
   color: #1d1630;
-  --color-text: #1d1630;
-  --color-text-dim: #3b3354;
 }
