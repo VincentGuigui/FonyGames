@@ -13,44 +13,47 @@
 
 ## 1. Pitch
 
-A reflex game, twelve times in a row. Hold your thumb down and the balloon
-swells; let go and its size is banked as points. Hold one moment too long and it
-bursts — nothing. While it swells the phone **buzzes in steady pulses that
-come faster and faster as the burst nears**: feel the rhythm, let go at the
-last safe beat. Everyone gets **the same twelve balloons**, burst points
-included, so the bar at the top shows how the others did on the balloon you are
-about to blow: who banked it, who burst it. Go fast and blind, or wait and learn
-— the clock runs for everyone.
+A reflex game, twelve balloons in a row. Press and the balloon swells; let go
+and it loses a little air; press again as often as you like. The **knot** at
+its bottom right ties it off and banks its points — and the fuller, the more it
+pays, the last stretch most of all. Fill it past its hidden limit and it
+bursts: nothing. While it swells, a warning pulse — a tick, a flash, and a buzz
+on phones that can — comes faster and faster as the burst nears, and the
+balloon slows and trembles at the brink. Everyone gets **the same twelve
+balloons**, so the bar shows how the others did on the one you are about to
+blow. Go fast, or wait and learn — the clock runs for everyone.
 
 ## 2. Core loop
 
-How to play (`card.ts`): concept *"Hold to inflate, let go to bank — before it
-bursts."* — hold to blow it up, let go to bank; it buzzes faster as it nears
-bursting; burst, it scores nothing, gold pays triple.
+How to play (`card.ts`): concept *"Press to inflate, tie it off to bank the
+points before it bursts."* — the more it swells, the more it is worth; stay
+alert and stop before it bursts. The colours are not explained.
 
 1. The host starts; the referee draws one seed. Every phone builds the same 12
-   balloons from it (`shared/puffUp.ts`): a colour and a hidden burst size each.
-   3·2·1, then **60 s**.
-2. **Hold** anywhere: the balloon grows from 0 at 22 units/s. A **warning
-   pulse** beats all the while — a buzz, a dry tick and a throb of the balloon
-   (the tick and throb for phones that cannot buzz) — 650 ms apart at first,
-   closing to 70 ms right at the burst point, in proportion to how far the size
-   still is from it (`pulseGap`).
-3. **Let go**: its size (rounded down) is banked — ×3 for a gold balloon.
-4. If its size reaches the burst point while held, it **bursts**: 0.
-5. Either way the next balloon comes up after a short beat. After the 12th, the
-   player waits for the others.
-6. The round ends when everyone has done all 12, or at 60 s.
+   balloons from it (`shared/puffUp.ts`): a colour and a hidden burst level
+   (0–100) each. 3·2·1, then **60 s**.
+2. **Press** anywhere: the balloon fills at its colour's speed. Within 12 levels
+   of its burst it slows (down to 45 % at the brink) and trembles.
+3. **Let go**: it loses 4 levels of air (10 a second) with a "pfff". Press again
+   any time, as often as wanted.
+4. **The warning pulse** beats while pressed — a tick and a flash on every
+   device, a buzz where the phone can — 650 ms apart at first, closing to 70 ms
+   at the burst, in proportion to how far the level still is from it.
+5. **Tie it** with the knot button: its points are banked — the colour's full
+   points × (level / 100)² — and it floats away.
+6. If it reaches its burst level while pressed, it **bursts**: 0.
+7. The next balloon comes up after a short beat. After the 12th the player waits
+   for the others. The round ends when everyone is through, or at 60 s.
 
-| Colour | Share | Bursts between | Points |
-| --- | --- | --- | --- |
-| 🟢 green | 45 % | 55 – 99 | size |
-| 🟡 yellow | 35 % | 30 – 99 | size |
-| 🔴 red | 15 % | 12 – 99 | size |
-| 🌟 gold | 5 % | 40 – 99 | size × 3 |
+| Colour | Share | Bursts from | Full points | Drawn | Fills at |
+| --- | --- | --- | --- | --- | --- |
+| 🟢 green | 40 % | 55 | 40 | smallest | 16 / s |
+| 🟡 yellow | 30 % | 45 | 70 | | 20 / s |
+| 🔴 red | 20 % | 35 | 110 | | 25 / s |
+| 🟣 violet | 10 % | 30 | 160 | biggest | 31 / s |
 
 **Win condition:** the highest total; a tie at the top has no winner.
-**Scoring:** the sum of banked balloons.
+**Scoring:** the sum of the balloons tied off.
 
 ## 3. Modes / variations
 
@@ -61,23 +64,25 @@ bursting; burst, it scores nothing, gold pays triple.
 ## 4. Screens
 
 Lobby → 3·2·1 → round → results, portrait. The colours of all twelve are
-shown from the start, so a player can plan. The round: a sky, the balloon in the
-middle swelling with the finger and wobbling more the bigger it gets, throbbing
-with each warning pulse, its size in big digits; a strip of twelve slots at the top (✓ banked with the points, 💥
-burst, the current one ringed); under the balloon, the other players' avatars
-with how they did on **this** balloon (✓ or 💥, no number). Status bar: time
-left and my total. Sounds: a rising airy stretch while holding, a pluck on a
-bank, a pop on a burst.
+shown from the start, so a player can plan. The round: a sky; the balloon in the
+middle, drawn bigger for a richer colour, swelling with the finger, flashing
+with each warning pulse and trembling at the brink; the points it would bank
+now in big digits; the 🎀 **knot button** at its bottom right; a strip of twelve
+slots at the top (the points banked, 💥 burst, the current one ringed); under
+the balloon, the other players' avatars with how they did on **this** balloon
+(✓ or 💥, no number). Status bar: time left and my total. Sounds: an airy
+stretch rising while pressed, the tick, a "pfff" when let go, a knot's squeak
+and a pluck when tied off, a pop on a burst.
 
 ## 5. Inputs & sensors
 
-One finger held anywhere on the play area. Nothing else.
+Presses anywhere on the play area, as many as wanted; a tap on the knot button.
 
 ## 6. Networking
 
 | Message | Direction | Payload | Meaning |
 | --- | --- | --- | --- |
-| `puff-result` | client → server | `{roundId, index, size}` | I let go (or it burst) at this size |
+| `puff-result` | client → server | `{roundId, index, size}` | I tied it off (or it burst) at this level |
 | `puff-up` | server → all | state | Seed, clock, every player's results so far, phase, winner |
 
 The phones know the bursts from the seed and play on their own; the referee
@@ -94,7 +99,7 @@ recomputes every result from the seed.
 
 The referee takes results only in order (balloon `index` = the next one), scores
 them from the seed itself (a size at or past the burst point is a burst), and
-caps a size at what the time since the previous result allows at 22 units/s.
+caps a level at what the time since the previous result allows at the fastest colour's speed (31 / s).
 
 ## 9. Safety
 
@@ -106,9 +111,10 @@ Results per player, for the room's lifetime.
 
 ## 11. Accessibility
 
-One held press, no aiming. The size is in digits as well as drawn; the colour
-is named in the balloon's label. Reduced motion: no wobble, no confetti.
+Presses and one button, no aiming. The points are in digits as well as drawn;
+the colour is named in the balloon's label; the warning is heard and seen as
+well as felt. Reduced motion: no trembling, no confetti.
 
 ## 12. Open questions
 
-- Burst ranges, the growth speed and the pulse's pace are first guesses.
+- Burst levels, speeds, full points and the pulse's pace are first guesses.

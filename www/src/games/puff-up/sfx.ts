@@ -1,7 +1,8 @@
 /**
  * Puff Up's sounds, synthesised so they cost no file: the airy stretch of a
- * balloon filling (rising with its size), the warning tick that speeds up near
- * the burst, a pluck when it is banked, a pop when it bursts. Spec: docs/specs/games/puff-up.md §4
+ * balloon filling (rising with its level), the warning tick that speeds up near
+ * the burst, the air leaving when let go, a knot and a pluck when tied off, a
+ * pop when it bursts. Spec: docs/specs/games/puff-up.md §4
  */
 
 let context: AudioContext | null = null;
@@ -96,16 +97,41 @@ function tone(type: OscillatorType, from: number, to: number, len: number, vol: 
   o.stop(t + len + 0.02);
 }
 
-/** The warning pulse: a dry tick, so a phone that cannot buzz still warns. */
-export const tick = (): void => tone('square', 1800, 1500, 0.025, 0.05);
+/** The warning pulse: a sharp, clear tick, heard on every phone and computer. */
+export const tick = (): void => {
+  tone('square', 2000, 1600, 0.03, 0.09);
+  tone('sine', 1000, 1000, 0.05, 0.08);
+};
 
-/** Banked: a bright pluck, higher for a bigger balloon, with a sparkle for gold. */
-export function banked(size: number, gold: boolean): void {
+/** Let go: a short "pfff" of air leaving, with a low flutter of rubber. */
+export function deflate(): void {
   stopFill();
-  const f = 440 + size * 5;
-  tone('triangle', f, f, 0.18, 0.14);
-  tone('sine', f * 1.5, f * 1.5, 0.22, 0.08, 0.06);
-  if (gold) [2, 2.5, 3].forEach((m, i) => tone('sine', f * m, f * m, 0.15, 0.05, 0.12 + i * 0.05));
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime;
+  const src = c.createBufferSource();
+  src.buffer = noiseOf(c);
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(1400, t);
+  lp.frequency.exponentialRampToValueAtTime(300, t + 0.4);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.16, t + 0.03);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+  src.connect(lp).connect(g).connect(c.destination);
+  src.start(t);
+  src.stop(t + 0.45);
+  tone('sawtooth', 180, 110, 0.35, 0.04);
+}
+
+/** Tied off: a knot's squeak, then a bright pluck as it floats away, higher for more points. */
+export function tied(points: number): void {
+  stopFill();
+  tone('sine', 900, 1300, 0.06, 0.07);
+  const f = 440 + Math.min(160, points) * 3;
+  tone('triangle', f, f, 0.18, 0.14, 0.07);
+  tone('sine', f * 1.5, f * 1.5, 0.22, 0.08, 0.13);
 }
 
 /** Burst: a sharp crack of noise over a short low thump. */

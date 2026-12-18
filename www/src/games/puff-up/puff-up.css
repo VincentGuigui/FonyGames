@@ -68,20 +68,63 @@
   box-shadow: inset -10px -14px 30px rgba(0, 0, 0, 0.18);
   transform-origin: 50% 100%;
   transform: scale(var(--size));
-  animation: puff-wobble 0.18s ease-in-out infinite alternate;
   transition: transform 0.05s linear;
 }
 
-.puff__balloon--throb {
-  filter: brightness(1.25);
-  outline: 3px solid rgba(255, 255, 255, 0.7);
-  outline-offset: -3px;
+/* Near its burst it trembles, harder the nearer. */
+.puff__balloon--near {
+  animation: puff-shake 0.06s linear infinite alternate;
 }
 
-.puff__balloon--gold {
-  background:
-    radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.95) 0 8%, rgba(255, 255, 255, 0) 22%),
-    conic-gradient(from 20deg, #ffe27a, #ffb000, #fff3b0, #ffb000, #ffe27a);
+@keyframes puff-shake {
+  from { translate: calc(var(--shake) * -1) 0; }
+  to { translate: var(--shake) calc(var(--shake) * 0.5); }
+}
+
+/* Where the balloon and its knot button stand. */
+.puff__stage {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+/* The knot, at the balloon's bottom right: tie it off, bank the points. */
+.puff__tie {
+  position: absolute;
+  right: 8%;
+  bottom: -2%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  min-width: 3.4rem;
+  min-height: 3.4rem;
+  padding: var(--space-1) var(--space-2);
+  font: inherit;
+  font-size: 1.6rem;
+  line-height: 1;
+  color: #1d1630;
+  background: #fff;
+  border: 3px solid var(--game-accent);
+  border-radius: 1.2rem;
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--game-accent) 60%, #000);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.puff__tie small {
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.puff__tie:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.puff__balloon--throb {
+  filter: brightness(1.35) drop-shadow(0 0 12px #fff);
 }
 
 .puff__knot {
@@ -103,11 +146,6 @@
   width: 2px;
   height: 40cqw;
   background: rgba(29, 22, 48, 0.35);
-}
-
-@keyframes puff-wobble {
-  from { rotate: calc(var(--wobble) * -1); }
-  to { rotate: var(--wobble); }
 }
 
 .puff__balloon--banked {
@@ -211,6 +249,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .puff__balloon,
+  .puff__balloon--near,
   .puff__balloon--banked,
   .puff__balloon--popped {
     animation: none;

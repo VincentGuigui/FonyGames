@@ -3,7 +3,7 @@ import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
 import { PUFF_MAX_PLAYERS, PUFF_MIN_PLAYERS, type PuffState, type ServerMessage } from '../../../../shared/protocol';
 import { enoughToStart } from '../../../../shared/players';
-import { BALLOONS, KINDS, buildBalloons, pulseGap, resultOf, sizeAfter, totalOf, type Kind } from '../../../../shared/puffUp';
+import { BALLOONS, DEFLATE, DEFLATE_SPEED, KINDS, MAX_LEVEL, buildBalloons, fillSpeed, nearness, pointsAt, pulseGap, resultOf, totalOf, type Balloon, type Kind } from '../../../../shared/puffUp';
 import { useGameRoom } from '../../core/room/useRoom';
 import { useSoloTesting } from '../../core/useSolo';
 import { RoomGate } from '../../lobby/RoomGate';
@@ -12,25 +12,26 @@ import { StatusBar } from '../../core/ui/StatusBar';
 import { GameOverScreen } from '../../core/ui/GameOver';
 import { useT } from '../../core/i18n/strings';
 import { useGameText } from '../../core/i18n/gameText';
-import { banked, fillTo, popped, prepareSounds, startFill, stopFill, tick } from './sfx';
+import { deflate, fillTo, popped, prepareSounds, startFill, stopFill, tick, tied } from './sfx';
 import './puff-up.css';
 
 /**
  * Puff Up's room screen. Spec: docs/specs/games/puff-up.md §4
  *
  * The twelve balloons come from the round's seed; this phone plays them in
- * order and sends each result. The referee scores them again from the seed.
+ * order — pressed to fill, tied off with the knot — and sends each result. The
+ * referee scores them again from the seed.
  */
 
 /** How long a result shows before the next balloon comes up. */
 const BEAT_MS = 700;
 
-const COLOUR: Record<Kind, string> = { green: '#3DDC84', yellow: '#FFD23F', red: '#FF4D5E', gold: '#FFC93C' };
+const COLOUR: Record<Kind, string> = { green: '#3DDC84', yellow: '#FFD23F', red: '#FF4D5E', violet: '#9B5CFF' };
 const NAME: Record<Kind, { en: string; fr: string }> = {
   green: { en: 'green', fr: 'vert' },
   yellow: { en: 'yellow', fr: 'jaune' },
   red: { en: 'red', fr: 'rouge' },
-  gold: { en: 'gold', fr: 'or' },
+  violet: { en: 'violet', fr: 'violet' },
 };
 
 export function PuffRoom(props: { game: GameCard }): JSX.Element {
@@ -125,80 +126,96 @@ type PartyProps = {
   me: string;
   avatarOf: (id: string) => string;
   now: () => number;
-  send: (index: number, size: number) => void;
+  send: (index: number, level: number) => void;
 };
 
-/** What the current balloon is doing. */
-type Beat = { kind: 'ready' } | { kind: 'holding'; since: number } | { kind: 'banked'; size: number; points: number; at: number } | { kind: 'popped'; size: number; at: number };
+/** The balloon in play: being filled, or its result showing for a beat. */
+type Phase = { kind: 'live' } | { kind: 'banked'; points: number; at: number } | { kind: 'popped'; at: number };
 
 function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Element {
   const text = useGameText();
   const balloons = useMemo(() => buildBalloons(state.seed), [state.seed]);
   /** My results as I play them: the referee scores the same from the seed. */
   const [mine, setMine] = useState<number[]>(() => state.results[me] ?? []);
-  const [beat, setBeat] = useState<Beat>({ kind: 'ready' });
-  const [size, setSize] = useState(0);
+  const [phase, setPhase] = useState<Phase>({ kind: 'live' });
+  const [level, setLevel] = useState(0);
   const [clock, setClock] = useState(now());
-  const beatRef = useRef(beat);
-  beatRef.current = beat;
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
   const mineRef = useRef(mine);
   mineRef.current = mine;
+  const levelRef = useRef(0);
+  const pressing = useRef(false);
+  /** Let go: the level the air runs out to. */
+  const deflateTo = useRef<number | null>(null);
+  /** The last warning pulse: buzz, tick and throb, closer and closer as the burst nears. */
+  const pulseAt = useRef(-Infinity);
   const sendRef = useRef(send);
   sendRef.current = send;
   const nowRef = useRef(now);
   nowRef.current = now;
-  /** The last warning pulse: buzz, tick and throb, closer and closer as the burst nears. */
-  const pulseAt = useRef(0);
   const reduced = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, []);
 
   // A fresh round, a fresh set.
   useEffect(() => {
     setMine(state.results[me] ?? []);
-    setBeat({ kind: 'ready' });
-    setSize(0);
+    setPhase({ kind: 'live' });
+    levelRef.current = 0;
+    setLevel(0);
   }, [state.roundId]);
 
   const index = mine.length;
-  const balloon = balloons[index];
   const live = (): boolean => {
     const n = nowRef.current();
     return n >= state.startsAt && n < state.endsAt;
   };
+  const current = (): Balloon | undefined => balloons[mineRef.current.length];
 
-  const settle = (s: number): void => {
+  const finish = (points: number | null): void => {
     const i = mineRef.current.length;
-    const b = balloons[i];
-    if (!b) return;
-    const points = resultOf(b, s);
-    sendRef.current(i, s);
+    if (!balloons[i]) return;
+    sendRef.current(i, levelRef.current);
+    pressing.current = false;
+    deflateTo.current = null;
     const at = performance.now();
     if (points === null) {
       popped();
       if ('vibrate' in navigator) navigator.vibrate?.([30, 30, 60]);
-      setBeat({ kind: 'popped', size: s, at });
+      setPhase({ kind: 'popped', at });
     } else {
-      banked(s, b.kind === 'gold');
+      tied(points);
       if ('vibrate' in navigator) navigator.vibrate?.(15);
-      setBeat({ kind: 'banked', size: s, points, at });
+      setPhase({ kind: 'banked', points, at });
     }
     setMine([...mineRef.current, points ?? -1]);
   };
 
   const press = (e: PointerEvent): void => {
     e.preventDefault();
-    if (beatRef.current.kind !== 'ready' || !balloons[mineRef.current.length] || !live()) return;
+    if (phaseRef.current.kind !== 'live' || !current() || !live()) return;
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    startFill();
+    pressing.current = true;
+    deflateTo.current = null;
     pulseAt.current = performance.now();
-    setBeat({ kind: 'holding', since: performance.now() });
+    startFill();
   };
   const release = (): void => {
-    const b = beatRef.current;
-    if (b.kind !== 'holding') return;
-    settle(sizeAfter(performance.now() - b.since));
+    if (!pressing.current) return;
+    pressing.current = false;
+    // Let go, it loses a little air.
+    deflateTo.current = Math.max(0, levelRef.current - DEFLATE);
+    deflate();
+  };
+  /** The knot: tie it off, bank its points, let it fly. */
+  const tie = (e: Event): void => {
+    e.stopPropagation();
+    const b = current();
+    if (phaseRef.current.kind !== 'live' || !b || levelRef.current < 1 || !live()) return;
+    stopFill();
+    finish(resultOf(b, levelRef.current));
   };
 
-  // A held balloon is let go when the page is hidden.
+  // A pressed balloon is let go when the page is hidden.
   useEffect(() => {
     const away = (): void => {
       if (document.hidden) release();
@@ -207,30 +224,45 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
     return () => document.removeEventListener('visibilitychange', away);
   }, []);
 
-  // Every frame: the balloon grows while held, bursts at its point; after a result, the next one.
+  // Every frame: it fills while pressed — slower near the burst — and bursts at its point; let go, it loses a little air.
   useEffect(() => {
     let raf = 0;
+    let last = performance.now();
     const frame = (): void => {
       raf = requestAnimationFrame(frame);
+      const t = performance.now();
+      const dt = Math.min(0.05, (t - last) / 1000);
+      last = t;
       setClock(nowRef.current());
-      const b = beatRef.current;
-      if (b.kind === 'holding') {
-        const s = sizeAfter(performance.now() - b.since);
-        const target = balloons[mineRef.current.length];
-        fillTo(s);
-        setSize(s);
-        // The warning: every pulse buzzes the phone, ticks and throbs the balloon (for phones that cannot buzz).
-        const t = performance.now();
-        if (target && s < target.burst && t - pulseAt.current >= pulseGap(s, target.burst)) {
-          pulseAt.current = t;
-          if ('vibrate' in navigator) navigator.vibrate?.(18);
-          tick();
+      const ph = phaseRef.current;
+      const b = current();
+      if (ph.kind === 'live' && b) {
+        let l = levelRef.current;
+        if (pressing.current && live()) {
+          l += fillSpeed(b, l) * dt;
+          fillTo(l);
+          if (t - pulseAt.current >= pulseGap(l, b.burst)) {
+            pulseAt.current = t;
+            if ('vibrate' in navigator) navigator.vibrate?.(18);
+            tick();
+          }
+          if (l >= b.burst) {
+            levelRef.current = b.burst;
+            setLevel(b.burst);
+            finish(null);
+            return;
+          }
+        } else if (deflateTo.current !== null) {
+          l = Math.max(deflateTo.current, l - DEFLATE_SPEED * dt);
+          if (l <= deflateTo.current) deflateTo.current = null;
         }
-        if (target && s >= target.burst) settle(target.burst);
-        else if (!live()) settle(s);
-      } else if ((b.kind === 'banked' || b.kind === 'popped') && performance.now() - b.at > BEAT_MS) {
-        setSize(0);
-        setBeat({ kind: 'ready' });
+        if (pressing.current && !live()) release();
+        levelRef.current = l;
+        setLevel(l);
+      } else if ((ph.kind === 'banked' || ph.kind === 'popped') && t - ph.at > BEAT_MS) {
+        levelRef.current = 0;
+        setLevel(0);
+        setPhase({ kind: 'live' });
       }
     };
     raf = requestAnimationFrame(frame);
@@ -245,10 +277,12 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
   const total = totalOf(mine);
   const done = index >= BALLOONS;
   // What the balloon on screen is: the one just played while its result shows, else the next.
-  const shown = beat.kind === 'banked' || beat.kind === 'popped' ? balloons[index - 1] : balloon;
-  const shownIndex = beat.kind === 'banked' || beat.kind === 'popped' ? index - 1 : index;
-  const scale = 0.22 + (0.78 * size) / 100;
-  const wobble = reduced || beat.kind !== 'holding' ? 0 : (size / 100) ** 2 * 3;
+  const showing = phase.kind !== 'live';
+  const shownIndex = showing ? index - 1 : index;
+  const shown = balloons[shownIndex];
+  const scale = shown ? KINDS[shown.kind].scale * (0.22 + (0.78 * level) / MAX_LEVEL) : 0;
+  const near = shown && phase.kind === 'live' ? nearness(level, shown.burst) : 0;
+  const throb = phase.kind === 'live' && pressing.current && performance.now() - pulseAt.current < 90;
   const others = Object.entries(state.results).filter(([id]) => id !== me);
 
   return (
@@ -265,7 +299,7 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
           const r = mine[i];
           return (
             <li key={i} class={`puff__slot${i === index && !done ? ' puff__slot--now' : ''}`} style={{ '--slot': COLOUR[b.kind] } as JSX.CSSProperties}>
-              {r === undefined ? (b.kind === 'gold' ? '★' : '') : r < 0 ? '💥' : r}
+              {r === undefined ? '' : r < 0 ? '💥' : r}
             </li>
           );
         })}
@@ -277,16 +311,31 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
           </p>
         ) : shown ? (
           <>
-            <div
-              key={shownIndex}
-              class={`puff__balloon puff__balloon--${shown.kind}${beat.kind === 'popped' ? ' puff__balloon--popped' : ''}${beat.kind === 'banked' ? ' puff__balloon--banked' : ''}${beat.kind === 'holding' && performance.now() - pulseAt.current < 70 ? ' puff__balloon--throb' : ''}`}
-              style={{ '--size': `${beat.kind === 'ready' ? 0.22 : scale}`, '--wobble': `${wobble}deg`, '--colour': COLOUR[shown.kind] } as JSX.CSSProperties}
-              role="img"
-              aria-label={text({ en: `A ${NAME[shown.kind].en} balloon`, fr: `Un ballon ${NAME[shown.kind].fr}` })}
-            >
-              <span class="puff__knot" />
+            <div class="puff__stage">
+              <div
+                key={shownIndex}
+                class={`puff__balloon${phase.kind === 'popped' ? ' puff__balloon--popped' : ''}${phase.kind === 'banked' ? ' puff__balloon--banked' : ''}${throb ? ' puff__balloon--throb' : ''}${near > 0 && !reduced ? ' puff__balloon--near' : ''}`}
+                style={{ '--size': `${scale}`, '--shake': `${(near * 4).toFixed(2)}px`, '--colour': COLOUR[shown.kind] } as JSX.CSSProperties}
+                role="img"
+                aria-label={text({ en: `A ${NAME[shown.kind].en} balloon`, fr: `Un ballon ${NAME[shown.kind].fr}` })}
+              >
+                <span class="puff__knot" />
+              </div>
+              {phase.kind === 'live' && (
+                <button
+                  type="button"
+                  class="puff__tie"
+                  disabled={level < 1}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={tie}
+                  aria-label={text({ en: 'Tie it off and bank the points', fr: 'Faire le nœud et encaisser les points' })}
+                >
+                  🎀
+                  <small>{text({ en: 'Tie', fr: 'Nouer' })}</small>
+                </button>
+              )}
             </div>
-            {beat.kind === 'popped' && !reduced && (
+            {phase.kind === 'popped' && !reduced && (
               <span key={`c${shownIndex}`} class="puff__confetti" aria-hidden="true">
                 {Array.from({ length: 14 }, (_, k) => (
                   <i key={k} style={{ '--a': `${(k / 14) * 360}deg`, '--c': k % 2 ? COLOUR[shown.kind] : '#fff' } as JSX.CSSProperties} />
@@ -294,15 +343,13 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
               </span>
             )}
             <p class="puff__size" aria-live="polite">
-              {beat.kind === 'popped'
+              {phase.kind === 'popped'
                 ? text({ en: 'Burst!', fr: 'Éclaté !' })
-                : beat.kind === 'banked'
-                  ? `+${beat.points}`
-                  : beat.kind === 'holding'
-                    ? Math.floor(size)
-                    : KINDS[shown.kind].times > 1
-                      ? text({ en: 'Gold: ×3', fr: 'Or : ×3' })
-                      : text({ en: 'Hold to blow', fr: 'Maintenez pour gonfler' })}
+                : phase.kind === 'banked'
+                  ? `+${phase.points}`
+                  : level < 0.5
+                    ? text({ en: 'Press to inflate', fr: 'Appuyez pour gonfler' })
+                    : text({ en: `${pointsAt(shown.kind, level)} pts`, fr: `${pointsAt(shown.kind, level)} pts` })}
             </p>
           </>
         ) : null}

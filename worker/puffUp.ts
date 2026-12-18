@@ -8,18 +8,18 @@ import {
   type ServerMessage,
 } from '../shared/protocol';
 import { enoughToStart } from '../shared/players';
-import { BALLOONS, GROWTH, buildBalloons, resultOf, totalOf } from '../shared/puffUp';
+import { BALLOONS, FASTEST, buildBalloons, resultOf, totalOf } from '../shared/puffUp';
 
 /**
  * Puff Up's referee. Spec: docs/specs/games/puff-up.md §6–§8
  *
  * It draws the seed and the clock, scores each result itself from the seed —
- * in order, and no bigger than the time since the last one allows — and ends
+ * in order, and no fuller than the time since the last one allows — and ends
  * the round when everyone is through or the clock runs out.
  */
 
 export type PuffUp = PuffState & {
-  /** When each player's previous result came in, or the start: a balloon cannot grow faster than GROWTH. */
+  /** When each player's previous result came in, or the start: no balloon fills faster than FASTEST. */
   lastAt: Record<PlayerId, number>;
 };
 
@@ -76,7 +76,7 @@ export async function onResult(ctx: Ctx, playerId: PlayerId, roundId: number, ra
   const mine = s.results[playerId];
   if (!mine || mine.length >= BALLOONS || rawIndex !== mine.length) return;
   if (typeof rawSize !== 'number' || !Number.isFinite(rawSize) || rawSize < 0) return;
-  const most = ((now - (s.lastAt[playerId] ?? s.startsAt) + SLACK_MS) * GROWTH) / 1000;
+  const most = ((now - (s.lastAt[playerId] ?? s.startsAt) + SLACK_MS) * FASTEST) / 1000;
   const balloon = buildBalloons(s.seed)[mine.length];
   if (!balloon) return;
   mine.push(resultOf(balloon, Math.min(rawSize, most)) ?? -1);

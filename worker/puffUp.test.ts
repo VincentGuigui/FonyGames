@@ -1,5 +1,5 @@
 import { PUFF_COUNTDOWN_MS, PUFF_ROUND_MS, type ServerMessage } from '../shared/protocol';
-import { BALLOONS, GROWTH, buildBalloons } from '../shared/puffUp';
+import { BALLOONS, FASTEST, buildBalloons, pointsAt } from '../shared/puffUp';
 import { nextDeadline, onResult, startPuffUp, tick, toState, type Ctx, type PuffUp } from './puffUp';
 
 /** Puff Up's referee. Spec: docs/specs/games/puff-up.md §6–§8 */
@@ -51,7 +51,7 @@ check('nothing before the start', h.s().results[A]?.length === 0);
 h.advance(PUFF_COUNTDOWN_MS + 5000);
 const safe = b0.burst - 1;
 await onResult(h.ctx, A, 1, 0, safe + 0.5);
-check('let go under the burst: the referee scores the size', h.s().results[A]?.[0] === safe * (b0.kind === 'gold' ? 3 : 1));
+check('tied under the burst: the referee scores it', h.s().results[A]?.[0] === pointsAt(b0.kind, safe + 0.5));
 await onResult(h.ctx, A, 1, 0, 5);
 await onResult(h.ctx, A, 1, 5, 5);
 check('in order only: a repeat or a skip is ignored', h.s().results[A]?.length === 1);
@@ -61,8 +61,8 @@ check('past the burst: it burst', h.s().results[A]?.[1] === -1);
 h.advance(100);
 const b2 = balloons[2]!;
 await onResult(h.ctx, A, 1, 2, b2.burst - 1);
-const capped = Math.floor(((100 + 200) * GROWTH) / 1000);
-check(`no faster than ${GROWTH} a second since the last result`, h.s().results[A]?.[2] === capped * (b2.kind === 'gold' ? 3 : 1), h.s().results[A]);
+const capped = ((100 + 200) * FASTEST) / 1000;
+check(`no fuller than ${FASTEST} levels a second since the last result allow`, h.s().results[A]?.[2] === pointsAt(b2.kind, Math.min(b2.burst - 1, capped)), h.s().results[A]);
 await onResult(h.ctx, 'stranger', 1, 0, 10);
 await onResult(h.ctx, B, 9, 0, 10);
 await onResult(h.ctx, B, 1, 0, Number.NaN);
