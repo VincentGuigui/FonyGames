@@ -72,6 +72,12 @@
   transition: transform 0.05s linear;
 }
 
+.puff__balloon--throb {
+  filter: brightness(1.25);
+  outline: 3px solid rgba(255, 255, 255, 0.7);
+  outline-offset: -3px;
+}
+
 .puff__balloon--gold {
   background:
     radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.95) 0 8%, rgba(255, 255, 255, 0) 22%),

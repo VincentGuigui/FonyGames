@@ -13,9 +13,11 @@
 
 ## 1. Pitch
 
-Push your luck, twelve times in a row. Hold your thumb down and the balloon
+A reflex game, twelve times in a row. Hold your thumb down and the balloon
 swells; let go and its size is banked as points. Hold one moment too long and it
-bursts — nothing. Everyone gets **the same twelve balloons**, burst points
+bursts — nothing. While it swells the phone **buzzes in steady pulses that
+come faster and faster as the burst nears**: feel the rhythm, let go at the
+last safe beat. Everyone gets **the same twelve balloons**, burst points
 included, so the bar at the top shows how the others did on the balloon you are
 about to blow: who banked it, who burst it. Go fast and blind, or wait and learn
 — the clock runs for everyone.
@@ -23,13 +25,17 @@ about to blow: who banked it, who burst it. Go fast and blind, or wait and learn
 ## 2. Core loop
 
 How to play (`card.ts`): concept *"Hold to inflate, let go to bank — before it
-bursts."* — hold to blow it up, let go to bank; burst, it scores nothing; green
-holds well, red is fragile, gold pays triple.
+bursts."* — hold to blow it up, let go to bank; it buzzes faster as it nears
+bursting; burst, it scores nothing, gold pays triple.
 
 1. The host starts; the referee draws one seed. Every phone builds the same 12
    balloons from it (`shared/puffUp.ts`): a colour and a hidden burst size each.
    3·2·1, then **60 s**.
-2. **Hold** anywhere: the balloon grows from 0 at 32 units/s.
+2. **Hold** anywhere: the balloon grows from 0 at 22 units/s. A **warning
+   pulse** beats all the while — a buzz, a dry tick and a throb of the balloon
+   (the tick and throb for phones that cannot buzz) — 650 ms apart at first,
+   closing to 70 ms right at the burst point, in proportion to how far the size
+   still is from it (`pulseGap`).
 3. **Let go**: its size (rounded down) is banked — ×3 for a gold balloon.
 4. If its size reaches the burst point while held, it **bursts**: 0.
 5. Either way the next balloon comes up after a short beat. After the 12th, the
@@ -56,8 +62,8 @@ holds well, red is fragile, gold pays triple.
 
 Lobby → 3·2·1 → round → results, portrait. The colours of all twelve are
 shown from the start, so a player can plan. The round: a sky, the balloon in the
-middle swelling with the finger and wobbling more the bigger it gets (by size
-only — never a hint of its burst point), its size in big digits; a strip of twelve slots at the top (✓ banked with the points, 💥
+middle swelling with the finger and wobbling more the bigger it gets, throbbing
+with each warning pulse, its size in big digits; a strip of twelve slots at the top (✓ banked with the points, 💥
 burst, the current one ringed); under the balloon, the other players' avatars
 with how they did on **this** balloon (✓ or 💥, no number). Status bar: time
 left and my total. Sounds: a rising airy stretch while holding, a pluck on a
@@ -88,7 +94,7 @@ recomputes every result from the seed.
 
 The referee takes results only in order (balloon `index` = the next one), scores
 them from the seed itself (a size at or past the burst point is a burst), and
-caps a size at what the time since the previous result allows at 32 units/s.
+caps a size at what the time since the previous result allows at 22 units/s.
 
 ## 9. Safety
 
@@ -105,4 +111,4 @@ is named in the balloon's label. Reduced motion: no wobble, no confetti.
 
 ## 12. Open questions
 
-- Burst ranges and the growth speed are first guesses.
+- Burst ranges, the growth speed and the pulse's pace are first guesses.

@@ -1,7 +1,7 @@
 /**
  * Puff Up's sounds, synthesised so they cost no file: the airy stretch of a
- * balloon filling (rising with its size), a pluck when it is banked, a pop when
- * it bursts. Spec: docs/specs/games/puff-up.md §4
+ * balloon filling (rising with its size), the warning tick that speeds up near
+ * the burst, a pluck when it is banked, a pop when it bursts. Spec: docs/specs/games/puff-up.md §4
  */
 
 let context: AudioContext | null = null;
@@ -95,6 +95,9 @@ function tone(type: OscillatorType, from: number, to: number, len: number, vol: 
   o.start(t);
   o.stop(t + len + 0.02);
 }
+
+/** The warning pulse: a dry tick, so a phone that cannot buzz still warns. */
+export const tick = (): void => tone('square', 1800, 1500, 0.025, 0.05);
 
 /** Banked: a bright pluck, higher for a bigger balloon, with a sparkle for gold. */
 export function banked(size: number, gold: boolean): void {

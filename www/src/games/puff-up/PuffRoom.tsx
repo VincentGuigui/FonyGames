@@ -3,7 +3,7 @@ import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
 import { PUFF_MAX_PLAYERS, PUFF_MIN_PLAYERS, type PuffState, type ServerMessage } from '../../../../shared/protocol';
 import { enoughToStart } from '../../../../shared/players';
-import { BALLOONS, KINDS, buildBalloons, resultOf, sizeAfter, totalOf, type Kind } from '../../../../shared/puffUp';
+import { BALLOONS, KINDS, buildBalloons, pulseGap, resultOf, sizeAfter, totalOf, type Kind } from '../../../../shared/puffUp';
 import { useGameRoom } from '../../core/room/useRoom';
 import { useSoloTesting } from '../../core/useSolo';
 import { RoomGate } from '../../lobby/RoomGate';
@@ -12,7 +12,7 @@ import { StatusBar } from '../../core/ui/StatusBar';
 import { GameOverScreen } from '../../core/ui/GameOver';
 import { useT } from '../../core/i18n/strings';
 import { useGameText } from '../../core/i18n/gameText';
-import { banked, fillTo, popped, prepareSounds, startFill, stopFill } from './sfx';
+import { banked, fillTo, popped, prepareSounds, startFill, stopFill, tick } from './sfx';
 import './puff-up.css';
 
 /**
@@ -147,6 +147,8 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
   sendRef.current = send;
   const nowRef = useRef(now);
   nowRef.current = now;
+  /** The last warning pulse: buzz, tick and throb, closer and closer as the burst nears. */
+  const pulseAt = useRef(0);
   const reduced = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, []);
 
   // A fresh round, a fresh set.
@@ -187,6 +189,7 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
     if (beatRef.current.kind !== 'ready' || !balloons[mineRef.current.length] || !live()) return;
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
     startFill();
+    pulseAt.current = performance.now();
     setBeat({ kind: 'holding', since: performance.now() });
   };
   const release = (): void => {
@@ -216,6 +219,13 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
         const target = balloons[mineRef.current.length];
         fillTo(s);
         setSize(s);
+        // The warning: every pulse buzzes the phone, ticks and throbs the balloon (for phones that cannot buzz).
+        const t = performance.now();
+        if (target && s < target.burst && t - pulseAt.current >= pulseGap(s, target.burst)) {
+          pulseAt.current = t;
+          if ('vibrate' in navigator) navigator.vibrate?.(18);
+          tick();
+        }
         if (target && s >= target.burst) settle(target.burst);
         else if (!live()) settle(s);
       } else if ((b.kind === 'banked' || b.kind === 'popped') && performance.now() - b.at > BEAT_MS) {
@@ -269,7 +279,7 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
           <>
             <div
               key={shownIndex}
-              class={`puff__balloon puff__balloon--${shown.kind}${beat.kind === 'popped' ? ' puff__balloon--popped' : ''}${beat.kind === 'banked' ? ' puff__balloon--banked' : ''}`}
+              class={`puff__balloon puff__balloon--${shown.kind}${beat.kind === 'popped' ? ' puff__balloon--popped' : ''}${beat.kind === 'banked' ? ' puff__balloon--banked' : ''}${beat.kind === 'holding' && performance.now() - pulseAt.current < 70 ? ' puff__balloon--throb' : ''}`}
               style={{ '--size': `${beat.kind === 'ready' ? 0.22 : scale}`, '--wobble': `${wobble}deg`, '--colour': COLOUR[shown.kind] } as JSX.CSSProperties}
               role="img"
               aria-label={text({ en: `A ${NAME[shown.kind].en} balloon`, fr: `Un ballon ${NAME[shown.kind].fr}` })}

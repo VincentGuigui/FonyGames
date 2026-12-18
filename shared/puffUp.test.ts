@@ -1,4 +1,4 @@
-import { BALLOONS, GROWTH, KINDS, MAX_SIZE, buildBalloons, resultOf, sizeAfter, totalOf, type Kind } from './puffUp';
+import { BALLOONS, GROWTH, KINDS, MAX_SIZE, PULSE_FAST_MS, PULSE_SLOW_MS, buildBalloons, pulseGap, resultOf, sizeAfter, totalOf, type Kind } from './puffUp';
 
 /** Puff Up's balloons. Module: shared/puffUp.ts · spec §2 */
 
@@ -27,6 +27,7 @@ const green = { kind: 'green' as const, burst: 70 };
 check('let go below the burst: the size, rounded down', resultOf(green, 69.9) === 69);
 check('at the burst point: it bursts', resultOf(green, 70) === null);
 check('gold pays triple', resultOf({ kind: 'gold', burst: 90 }, 50.5) === 150);
+check('the warning pulse quickens as the burst nears, from slow to fast', pulseGap(0, 60) === PULSE_SLOW_MS && pulseGap(60, 60) === PULSE_FAST_MS && pulseGap(30, 60) < pulseGap(10, 60) && pulseGap(50, 60) < pulseGap(30, 60));
 check('the total skips bursts', totalOf([40, -1, 25, -1]) === 65);
 
 if (failures > 0) throw new Error(`${failures} of ${checks} check(s) failed`);

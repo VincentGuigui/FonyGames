@@ -3,7 +3,7 @@
  *
  * Pure, shared by the phones and the referee: the twelve balloons a seed builds
  * (a colour and a hidden burst size each), how big a balloon is after a hold,
- * and what letting go at a size is worth.
+ * how fast it warns as it nears bursting, and what letting go at a size is worth.
  */
 
 export type Kind = 'green' | 'yellow' | 'red' | 'gold';
@@ -11,7 +11,7 @@ export type Balloon = { kind: Kind; burst: number };
 
 export const BALLOONS = 12;
 /** How fast a held balloon grows, size units a second. */
-export const GROWTH = 32;
+export const GROWTH = 22;
 /** The biggest a balloon can be: every one bursts before. */
 export const MAX_SIZE = 100;
 
@@ -51,6 +51,13 @@ export function buildBalloons(seed: number): Balloon[] {
     return { kind, burst: low + Math.floor(r() * (MAX_SIZE - low)) };
   });
 }
+
+/** The warning pulse while held: this long apart far from the burst, down to the shortest right at it. */
+export const PULSE_SLOW_MS = 650;
+export const PULSE_FAST_MS = 70;
+
+/** How long until the next pulse, for a balloon of `size` that bursts at `burst`: it speeds up as it nears. */
+export const pulseGap = (size: number, burst: number): number => PULSE_FAST_MS + (PULSE_SLOW_MS - PULSE_FAST_MS) * Math.max(0, Math.min(1, (burst - size) / burst));
 
 /** A balloon's size after being held `ms`. */
 export const sizeAfter = (ms: number): number => Math.min(MAX_SIZE, (Math.max(0, ms) * GROWTH) / 1000);
