@@ -97,9 +97,12 @@ recomputes every result from the seed.
 
 ## 8. Anti-cheat
 
-The referee takes results only in order (balloon `index` = the next one), scores
-them from the seed itself (a size at or past the burst point is a burst), and
-caps a level at what the time since the previous result allows at the fastest colour's speed (31 / s).
+The referee takes results only in order (balloon `index` = the next one) and
+scores them from the seed itself (a level at or past the burst point is a
+burst). **The filling time is the phone's own** — presses, let-gos, the slowing
+near the burst are played and timed on the phone, by maintainer decision; the
+referee only caps a level at what the time since the previous result allows at
+the fastest colour's speed (31 / s), a loose bound against a crude forgery.
 
 ## 9. Safety
 
