@@ -62,6 +62,7 @@ Each game is sold by **one illustration + one catchy sentence**. Status:
 | [Popcorn](games/popcorn.md) | *A hundred kernels pop. Catch them in mid-air* | touch | 1–8 | 🚧 building — sprite sheet; flight numbers untested on real thumbs |
 | [Beach Hunt](games/beach-hunt.md) | *Detect, dig, pry it open. The beach pays the fastest* | touch | 1–8 | 🚧 building — counts, values and dig strength untested on real thumbs |
 | [Orbit Hop](games/orbit-hop.md) | *Travel from planet to planet, as high as you can* | touch | 1–8 | 🚧 building — chain spacing and orbit speeds untested on real thumbs |
+| [Puff Up](games/puff-up.md) | *Pump it up. Don't let it pop* | touch | 1–8 | 🚧 building — burst ranges and growth speed untested on real thumbs |
 
 ### Idea notes (not yet specs)
 
