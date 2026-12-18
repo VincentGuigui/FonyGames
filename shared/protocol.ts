@@ -430,6 +430,8 @@ export type ClientMessage =
   | { t: 'orbit-height'; d: { roundId: number; height: number } }
   /** Orbit Hop: my ball after a launch, a catch or a loss, for the others to draw. */
   | { t: 'orbit-ball'; d: { roundId: number; ball: OrbitBall } }
+  /** Puff Up: I let go of balloon `index` (or it burst) at `size` (puff-up.md §6). */
+  | { t: 'puff-result'; d: { roundId: number; index: number; size: number } }
   /** Popcorn: how many I have caught so far (popcorn.md §6). */
   | { t: 'popcorn-count'; d: { roundId: number; caught: number } }
   | { t: 'tentacules-let-go'; d: { roundId: number; arms: number[] } }
@@ -1458,6 +1460,7 @@ export type ServerMessage =
   | { t: 'brick-pong'; s: number; d: PongState }
   | { t: 'brick-pong-ball'; s: number; d: { roundId: number; to: PlayerId; ball: PongBall } }
   | { t: 'popcorn'; s: number; d: PopcornState }
+  | { t: 'puff-up'; s: number; d: PuffState }
   | { t: 'orbit-hop'; s: number; d: OrbitState }
   /** A player's ball, relayed as they sent it: the phones fly it on from there. */
   | { t: 'orbit-ball'; s: number; d: { roundId: number; id: PlayerId; ball: OrbitBall } }
@@ -2230,6 +2233,7 @@ const CLIENT_TYPES = new Set([
   'pong-special',
   'pong-miss',
   'popcorn-count',
+  'puff-result',
   'orbit-height',
   'orbit-ball',
   'tale-pick',
@@ -4343,6 +4347,30 @@ export type PopcornState = {
   startsAt: number;
   endsAt: number;
   counts: Record<PlayerId, number>;
+  solo: boolean;
+  winner: PlayerId | null;
+};
+
+/* ── Puff Up ───────────────────────────────────────────────────────────────────
+ * Spec: docs/specs/games/puff-up.md
+ *
+ * Every phone builds the same twelve balloons from the seed and plays them on
+ * its own; the referee scores each result from the seed, and keeps the clock.
+ */
+
+export const PUFF_MIN_PLAYERS = PLAYERS['puff-up'][0];
+export const PUFF_MAX_PLAYERS = PLAYERS['puff-up'][1];
+export const PUFF_ROUND_MS = 60_000;
+export const PUFF_COUNTDOWN_MS = 3000;
+
+export type PuffState = {
+  roundId: number;
+  phase: 'playing' | 'done';
+  seed: number;
+  startsAt: number;
+  endsAt: number;
+  /** Each player's results in order: the points banked, -1 for a burst. */
+  results: Record<PlayerId, number[]>;
   solo: boolean;
   winner: PlayerId | null;
 };
