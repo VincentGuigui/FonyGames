@@ -1,6 +1,6 @@
 import { PUFF_COUNTDOWN_MS, PUFF_ROUND_MS, type ServerMessage } from '../shared/protocol';
-import { BALLOONS, FASTEST, MAX_BONUS, buildBalloons, pointsAt } from '../shared/puffUp';
-import { nextDeadline, onResult, startPuffUp, tick, toState, type Ctx, type PuffUp } from './puffUp';
+import { BALLOONS, MAX_BONUS, buildBalloons, pointsAt } from '../shared/puffUp';
+import { nextDeadline, onResult, startPuffUp, tick, type Ctx, type PuffUp } from './puffUp';
 
 /** Puff Up's referee. Spec: docs/specs/games/puff-up.md §6–§8 */
 
@@ -41,7 +41,6 @@ console.log('\nstarting (§2)');
 const h = harness();
 await startPuffUp(h.ctx, 1, [A, B]);
 check('a seed, 60 s after the countdown, nothing played', (h.s().endsAt - h.s().startsAt) === PUFF_ROUND_MS && h.s().startsAt === h.now() + PUFF_COUNTDOWN_MS && h.s().results[A]?.length === 0 && nextDeadline(h.s()) === h.s().endsAt);
-check('nothing internal on the wire', !('lastAt' in toState(h.s())));
 const balloons = buildBalloons(h.s().seed);
 const b0 = balloons[0]!;
 
@@ -61,8 +60,7 @@ check('past the burst: it burst', h.s().results[A]?.[1] === -1);
 h.advance(100);
 const b2 = balloons[2]!;
 await onResult(h.ctx, A, 1, 2, b2.burst - 1);
-const capped = ((100 + 200) * FASTEST) / 1000;
-check(`no fuller than ${FASTEST} levels a second since the last result allow`, h.s().results[A]?.[2] === pointsAt(b2.kind, Math.min(b2.burst - 1, capped)), h.s().results[A]);
+check('the filling is the phone\'s own: a full balloon a moment after the last still counts', h.s().results[A]?.[2] === pointsAt(b2.kind, b2.burst - 1) + MAX_BONUS);
 await onResult(h.ctx, 'stranger', 1, 0, 10);
 await onResult(h.ctx, B, 9, 0, 10);
 await onResult(h.ctx, B, 1, 0, Number.NaN);

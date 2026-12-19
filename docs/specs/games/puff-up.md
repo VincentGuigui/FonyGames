@@ -25,30 +25,34 @@ blow. Go fast, or wait and learn — the clock runs for everyone.
 
 ## 2. Core loop
 
-How to play (`card.ts`): concept *"Press to inflate, tie it off to bank the
+How to play (`card.ts`): concept *"Pump to inflate, tie it off to bank the
 points before it bursts."* — the more it swells, the more it is worth; stay
 alert and stop before it bursts. The colours are not explained.
 
 1. The host starts; the referee draws one seed. Every phone builds the same 12
    balloons from it (`shared/puffUp.ts`): a colour and a hidden burst level
    (0–100) each. 3·2·1, then **60 s**.
-2. **Press** anywhere: the balloon fills at its colour's speed. Within 12 levels
-   of its burst it slows (down to 45 % at the brink) and trembles.
-3. **Let go**: it holds its air for 0.35 s — time to reach the knot — then the
-   air runs out with a "pfff", all the way down to empty, at 18 levels a second,
-   unless it is pressed again, any time, as often as wanted.
-4. **The warning pulse** beats while pressed — a tick and a flash on every
+2. **Pump**: a pump stands under the balloon; swiping its handle **down** fills
+   it, by how far the finger goes — a full stroke is worth 1.2 s of the
+   colour's filling speed (`pumped`). A stroke can stop anywhere for a partial
+   fill; moving back up only lifts the handle. Within 12 levels of its burst it
+   fills slower (down to 45 % at the brink) and trembles.
+3. **Finger still on the pump**: nothing moves — no filling, no leaking.
+4. **Let go of the pump**: it holds its air for 0.35 s — time to reach the knot
+   — then the air runs out with a "pfff", all the way down to empty, at 18
+   levels a second, unless the pump is taken again.
+5. **The warning pulse** beats while a finger is on the pump — a tick and a flash on every
    device, a buzz where the phone can — 650 ms apart at first, closing to 70 ms
    at the burst, in proportion to how far the level still is from it.
-5. **Tie it** with the knot button: its points are banked — the colour's full
+6. **Tie it** with the knot button: its points are banked — the colour's full
    points × (level / 100)² — and it floats away. The knot works with a second
    finger while the first still presses the balloon (multi-touch). Above the
    balloon a gauge reads, in points, **what it would bank now / what it would
    bank at its max** — the max being the last whole level before its burst
    (`maxOf`): the target is shown; the level itself is never shown. Tied right at the max — "**At the max!**" —
    it banks **+30** on top (`MAX_BONUS`), with a fanfare.
-6. If it reaches its burst level while pressed, it **bursts**: 0.
-7. The next balloon comes up after a short beat. After the 12th the player waits
+7. If a stroke takes it to its burst level, it **bursts**: 0.
+8. The next balloon comes up after a short beat. After the 12th the player waits
    for the others. The round ends when everyone is through, or at 60 s.
 
 | Colour | Share | Bursts from | Full points | Drawn | Fills at |
@@ -72,7 +76,9 @@ alert and stop before it bursts. The colours are not explained.
 Lobby → 3·2·1 → round → results, portrait. The colours of all twelve are
 shown from the start, so a player can plan. The round: a sky; the balloon in the
 middle, drawn bigger for a richer colour, swelling with the finger, flashing
-with each warning pulse and trembling at the brink; the gauge `points now / points at the max` above it; the **knot button** at its bottom right (a photo of a tied balloon knot,
+with each warning pulse and trembling at the brink; above it, one slot of fixed height for the gauge `points now / points at the
+max` — or, for a beat, *At the max! +N*, *+N* or *Burst!*; under the balloon,
+the pump, its handle following the finger; the **knot button** at its bottom right (a photo of a tied balloon knot,
 `art/knot.webp`); a strip of twelve
 slots at the top (the points banked, 💥 burst, the current one ringed); under
 the balloon, the other players' avatars with how they did on **this** balloon
@@ -82,7 +88,7 @@ and a pluck when tied off, a pop on a burst.
 
 ## 5. Inputs & sensors
 
-Presses anywhere on the play area, as many as wanted; a tap on the knot button.
+Downward swipes on the pump, as many as wanted; a tap on the knot button, with a second finger if the first is still on the pump.
 
 ## 6. Networking
 

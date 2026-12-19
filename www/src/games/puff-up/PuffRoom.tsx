@@ -3,7 +3,7 @@ import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
 import { PUFF_MAX_PLAYERS, PUFF_MIN_PLAYERS, type PuffState, type ServerMessage } from '../../../../shared/protocol';
 import { enoughToStart } from '../../../../shared/players';
-import { BALLOONS, DEFLATE_DELAY_MS, DEFLATE_SPEED, KINDS, MAX_LEVEL, atMax, buildBalloons, fillSpeed, maxOf, nearness, pointsAt, pulseGap, resultOf, totalOf, type Balloon, type Kind } from '../../../../shared/puffUp';
+import { BALLOONS, DEFLATE_DELAY_MS, DEFLATE_SPEED, pumped, KINDS, MAX_LEVEL, atMax, buildBalloons, maxOf, nearness, pointsAt, pulseGap, resultOf, totalOf, type Balloon, type Kind } from '../../../../shared/puffUp';
 import { useGameRoom } from '../../core/room/useRoom';
 import { useSoloTesting } from '../../core/useSolo';
 import { RoomGate } from '../../lobby/RoomGate';
@@ -24,6 +24,8 @@ import './puff-up.css';
  * referee scores them again from the seed.
  */
 
+/** How much of the pump's height its handle travels. */
+const PUMP_TRAVEL = 0.4;
 /** How long a result shows before the next balloon comes up. */
 const BEAT_MS = 700;
 
@@ -179,6 +181,9 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
     if (!balloons[i]) return;
     sendRef.current(i, levelRef.current);
     pressing.current = false;
+    pumpFinger.current = null;
+    depthRef.current = 0;
+    setDepth(0);
     deflateTo.current = null;
     clearTimeout(leakTimer.current);
     const at = performance.now();
@@ -196,26 +201,62 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
     setMine([...mineRef.current, points ?? -1]);
   };
 
-  /** Every finger pressing the balloon: it keeps filling until the last one lifts. */
-  const fingers = useRef(new Set<number>());
-  const press = (e: PointerEvent): void => {
+  /** The pump: how far down its handle is (0 up, 1 at the bottom), the finger on it, and where it last was. */
+  const pump = useRef<HTMLDivElement>(null);
+  const [depth, setDepth] = useState(0);
+  const depthRef = useRef(0);
+  const pumpFinger = useRef<{ id: number; y: number } | null>(null);
+  const hush = useRef(0);
+  const grab = (e: PointerEvent): void => {
     e.preventDefault();
-    if (phaseRef.current.kind !== 'live' || !current() || !live()) return;
+    if (phaseRef.current.kind !== 'live' || !current() || !live() || pumpFinger.current) return;
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    fingers.current.add(e.pointerId);
-    if (pressing.current) return;
+    pumpFinger.current = { id: e.pointerId, y: e.clientY };
     pressing.current = true;
     deflateTo.current = null;
     clearTimeout(leakTimer.current);
+    stopFill();
     pulseAt.current = performance.now();
-    startFill();
   };
-  const lift = (e: PointerEvent): void => {
-    fingers.current.delete(e.pointerId);
-    if (fingers.current.size === 0) release();
+  /** Down fills, by how far it goes; up only lifts the handle; still does nothing. */
+  const stroke = (e: PointerEvent): void => {
+    const f = pumpFinger.current;
+    const b = current();
+    const el = pump.current;
+    if (!f || f.id !== e.pointerId || !b || !el || phaseRef.current.kind !== 'live') return;
+    const travel = el.clientHeight * PUMP_TRAVEL;
+    const dy = (e.clientY - f.y) / travel;
+    f.y = e.clientY;
+    const was = depthRef.current;
+    const now = Math.max(0, Math.min(1, was + dy));
+    depthRef.current = now;
+    setDepth(now);
+    const down = now - was;
+    if (down <= 0 || !live()) return;
+    startFill();
+    clearTimeout(hush.current);
+    hush.current = window.setTimeout(stopFill, 120);
+    const l = levelRef.current + pumped(b, levelRef.current, down);
+    fillTo(l);
+    if (l >= b.burst) {
+      levelRef.current = b.burst;
+      setLevel(b.burst);
+      finish(null);
+      return;
+    }
+    levelRef.current = l;
+    setLevel(l);
+  };
+  const letGoPump = (e: PointerEvent): void => {
+    if (pumpFinger.current?.id !== e.pointerId) return;
+    pumpFinger.current = null;
+    depthRef.current = 0;
+    setDepth(0);
+    clearTimeout(hush.current);
+    release();
   };
   const release = (): void => {
-    fingers.current.clear();
+    pumpFinger.current = null;
     if (!pressing.current) return;
     pressing.current = false;
     // Let go, the air runs out — all of it, unless pressed again.
@@ -258,26 +299,21 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
       if (ph.kind === 'live' && b) {
         let l = levelRef.current;
         if (pressing.current && live()) {
-          l += fillSpeed(b, l) * dt;
-          fillTo(l);
+          // A hand on the pump: the warning keeps beating; the level moves only with the strokes.
           if (t - pulseAt.current >= pulseGap(l, b.burst)) {
             pulseAt.current = t;
             if ('vibrate' in navigator) navigator.vibrate?.(18);
             tick();
-          }
-          if (l >= b.burst) {
-            levelRef.current = b.burst;
-            setLevel(b.burst);
-            finish(null);
-            return;
           }
         } else if (deflateTo.current !== null && t >= deflateFrom.current) {
           l = Math.max(deflateTo.current, l - DEFLATE_SPEED * dt);
           if (l <= deflateTo.current) deflateTo.current = null;
         }
         if (pressing.current && !live()) release();
-        levelRef.current = l;
-        setLevel(l);
+        if (l !== levelRef.current) {
+          levelRef.current = l;
+          setLevel(l);
+        }
       } else if ((ph.kind === 'banked' || ph.kind === 'popped') && t - ph.at > BEAT_MS) {
         levelRef.current = 0;
         setLevel(0);
@@ -323,15 +359,24 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
           );
         })}
       </ol>
-      <div class="puff__sky" onPointerDown={press} onPointerUp={lift} onPointerCancel={lift} onContextMenu={(e) => e.preventDefault()}>
+      <div class="puff__sky" onContextMenu={(e) => e.preventDefault()}>
         {done ? (
           <p class="puff__done">
             {text({ en: `All twelve! ${total} pts — waiting for the others…`, fr: `Les douze ! ${total} pts — on attend les autres…` })}
           </p>
         ) : shown ? (
           <>
-            <p class="puff__gauge" aria-label={text({ en: 'Points now, out of the most it can bank', fr: 'Points maintenant, sur le maximum possible' })}>
-              <b>{pointsAt(shown.kind, Math.min(maxOf(shown), level))}</b> / {text({ en: `${pointsAt(shown.kind, maxOf(shown))} pts`, fr: `${pointsAt(shown.kind, maxOf(shown))} pts` })}
+            {/* One slot of fixed height: the points now out of the most, or what just happened. */}
+            <p class={`puff__gauge${phase.kind !== 'live' ? ' puff__gauge--news' : ''}`} aria-live="polite">
+              {phase.kind === 'popped' ? (
+                text({ en: 'Burst!', fr: 'Éclaté !' })
+              ) : phase.kind === 'banked' ? (
+                phase.max ? text({ en: `At the max! +${phase.points}`, fr: `Au maximum ! +${phase.points}` }) : `+${phase.points}`
+              ) : (
+                <>
+                  <b>{pointsAt(shown.kind, Math.min(maxOf(shown), level))}</b> / {text({ en: `${pointsAt(shown.kind, maxOf(shown))} pts`, fr: `${pointsAt(shown.kind, maxOf(shown))} pts` })}
+                </>
+              )}
             </p>
             <div class="puff__stage">
               <div
@@ -368,17 +413,24 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
                 ))}
               </span>
             )}
-            <p class="puff__size" aria-live="polite">
-              {phase.kind === 'popped'
-                ? text({ en: 'Burst!', fr: 'Éclaté !' })
-                : phase.kind === 'banked'
-                  ? phase.max
-                    ? text({ en: `At the max! +${phase.points}`, fr: `Au maximum ! +${phase.points}` })
-                    : `+${phase.points}`
-                  : level < 0.5
-                    ? text({ en: 'Press to inflate', fr: 'Appuyez pour gonfler' })
-                    : ''}
-            </p>
+            <div
+              ref={pump}
+              class={`puff__pump${phase.kind !== 'live' ? ' puff__pump--idle' : ''}`}
+              style={{ '--depth': `${depth}` } as JSX.CSSProperties}
+              onPointerDown={grab}
+              onPointerMove={stroke}
+              onPointerUp={letGoPump}
+              onPointerCancel={letGoPump}
+              role="slider"
+              aria-label={text({ en: 'The pump: swipe down to inflate', fr: 'La pompe : glissez vers le bas pour gonfler' })}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(depth * 100)}
+            >
+              <span class="puff__pump-handle" />
+              <span class="puff__pump-rod" />
+              <span class="puff__pump-barrel">{level < 0.5 && phase.kind === 'live' ? '⬇' : ''}</span>
+            </div>
           </>
         ) : null}
         {!done && others.length > 0 && (

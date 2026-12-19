@@ -8,20 +8,17 @@ import {
   type ServerMessage,
 } from '../shared/protocol';
 import { enoughToStart } from '../shared/players';
-import { BALLOONS, FASTEST, buildBalloons, resultOf, totalOf } from '../shared/puffUp';
+import { BALLOONS, MAX_LEVEL, buildBalloons, resultOf, totalOf } from '../shared/puffUp';
 
 /**
  * Puff Up's referee. Spec: docs/specs/games/puff-up.md §6–§8
  *
- * It draws the seed and the clock, scores each result itself from the seed —
- * in order, and no fuller than the time since the last one allows — and ends
- * the round when everyone is through or the clock runs out.
+ * It draws the seed and the clock, scores each result itself from the seed, in
+ * order — the filling is the phone's own, by decision (spec §8) — and ends the
+ * round when everyone is through or the clock runs out.
  */
 
-export type PuffUp = PuffState & {
-  /** When each player's previous result came in, or the start: no balloon fills faster than FASTEST. */
-  lastAt: Record<PlayerId, number>;
-};
+export type PuffUp = PuffState;
 
 export type Ctx = {
   now(): number;
@@ -33,16 +30,13 @@ export type Ctx = {
   random(): number;
 };
 
-/** Network and frame slack on the growth bound, ms. */
-const SLACK_MS = 200;
 
 export function nextDeadline(s: PuffUp): number {
   return s.phase === 'done' ? Infinity : s.endsAt;
 }
 
 export function toState(s: PuffUp): PuffState {
-  const { lastAt: _lastAt, ...wire } = s;
-  return wire;
+  return s;
 }
 
 function broadcast(ctx: Ctx, s: PuffUp): void {
@@ -59,7 +53,6 @@ export async function startPuffUp(ctx: Ctx, roundId: number, connected: PlayerId
     startsAt,
     endsAt: startsAt + PUFF_ROUND_MS,
     results: Object.fromEntries(connected.map((id) => [id, []])),
-    lastAt: Object.fromEntries(connected.map((id) => [id, startsAt])),
     solo: solo || connected.length < 2,
     winner: null,
   };
@@ -76,11 +69,9 @@ export async function onResult(ctx: Ctx, playerId: PlayerId, roundId: number, ra
   const mine = s.results[playerId];
   if (!mine || mine.length >= BALLOONS || rawIndex !== mine.length) return;
   if (typeof rawSize !== 'number' || !Number.isFinite(rawSize) || rawSize < 0) return;
-  const most = ((now - (s.lastAt[playerId] ?? s.startsAt) + SLACK_MS) * FASTEST) / 1000;
   const balloon = buildBalloons(s.seed)[mine.length];
   if (!balloon) return;
-  mine.push(resultOf(balloon, Math.min(rawSize, most)) ?? -1);
-  s.lastAt[playerId] = now;
+  mine.push(resultOf(balloon, Math.min(rawSize, MAX_LEVEL)) ?? -1);
   const allThrough = Object.values(s.results).every((r) => r.length >= BALLOONS);
   if (allThrough) finish(s);
   await ctx.save(s);

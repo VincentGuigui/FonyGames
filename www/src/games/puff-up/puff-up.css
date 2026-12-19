@@ -48,10 +48,9 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   min-height: 0;
   touch-action: none;
-  cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -60,7 +59,6 @@
   width: 62cqw;
   max-width: 320px;
   aspect-ratio: 5 / 6;
-  margin-top: 4cqw;
   border-radius: 50% 50% 48% 48% / 54% 54% 46% 46%;
   background:
     radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.85) 0 7%, rgba(255, 255, 255, 0) 22%),
@@ -81,25 +79,97 @@
   to { translate: var(--shake) calc(var(--shake) * 0.5); }
 }
 
-/* How full it is, out of the fullest it can be tied at. */
+/* The points now out of the most it can bank — or, for a beat, what just
+   happened. Fixed height, so nothing below it moves. */
 .puff__gauge {
-  margin: 0 0 var(--space-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3em;
+  white-space: nowrap;
+  height: 3.4rem;
+  margin: var(--space-2) 0 0;
   font-size: 1.3rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+  text-align: center;
   text-shadow: 0 1px 0 #fff;
+}
+
+.puff__gauge--news {
+  font-size: clamp(1.4rem, 8cqw, 2.4rem);
+  font-weight: 900;
 }
 
 .puff__gauge b {
   font-size: 1.8rem;
 }
 
-/* Where the balloon and its knot button stand. */
+/* Where the balloon and its knot button stand: room for the fullest balloon,
+   which grows up from just above the pump. */
 .puff__stage {
   position: relative;
   display: flex;
+  align-items: flex-end;
   justify-content: center;
   width: 100%;
+  height: min(74cqw, 384px);
+}
+
+/* The pump, under the balloon: swipe its handle down to fill it. */
+.puff__pump {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  min-height: 9rem;
+  max-height: 16rem;
+  margin-top: var(--space-2);
+  touch-action: none;
+  cursor: grab;
+}
+
+.puff__pump--idle {
+  opacity: 0.5;
+}
+
+.puff__pump-handle {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--depth) * 40%);
+  width: 38cqw;
+  max-width: 200px;
+  height: 16px;
+  translate: -50% 0;
+  background: #3b3354;
+  border-radius: 8px;
+  box-shadow: 0 3px 0 #1d1630;
+}
+
+.puff__pump-rod {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--depth) * 40% + 16px);
+  bottom: 55%;
+  width: 10px;
+  translate: -50% 0;
+  background: #9a94a8;
+}
+
+.puff__pump-barrel {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  bottom: var(--space-3);
+  display: grid;
+  place-items: center;
+  width: 24cqw;
+  max-width: 120px;
+  translate: -50% 0;
+  font-size: 1.6rem;
+  font-weight: 900;
+  color: #fff;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--game-accent) 70%, #000), var(--game-accent), color-mix(in srgb, var(--game-accent) 70%, #000));
+  border-radius: 14px 14px 8px 8px;
 }
 
 /* The knot, at the balloon's bottom right: tie it off, bank the points. */
@@ -165,7 +235,7 @@
   left: 50%;
   top: 100%;
   width: 2px;
-  height: 40cqw;
+  height: 6cqw;
   background: rgba(29, 22, 48, 0.35);
 }
 
@@ -204,23 +274,6 @@
 @keyframes puff-confetti {
   from { transform: rotate(var(--a)) translateY(0); opacity: 1; }
   to { transform: rotate(var(--a)) translateY(-34cqw) rotate(200deg); opacity: 0; }
-}
-
-.puff__size {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  /* Two lines' room, whatever it holds, so the balloon never jumps. */
-  height: 2.4em;
-  margin: var(--space-4) 0 0;
-  padding: 0 var(--space-3);
-  box-sizing: border-box;
-  font-size: clamp(1.6rem, 11cqw, 3.4rem);
-  line-height: 1.1;
-  text-align: center;
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 2px 0 #fff;
 }
 
 /* The others, on the balloon in play: banked or burst, never how big. */

@@ -27,8 +27,6 @@ export const KINDS: Record<Kind, { share: number; low: number; max: number; scal
   red: { share: 0.2, low: 35, max: 110, scale: 0.92, speed: 25 },
   violet: { share: 0.1, low: 30, max: 160, scale: 1, speed: 31 },
 };
-/** The fastest any balloon fills: the referee's bound on a claimed level. */
-export const FASTEST = Math.max(...Object.values(KINDS).map((k) => k.speed));
 /** Within this many levels of its burst, a balloon fills slower and trembles. */
 export const NEAR = 12;
 /** At the burst point, what is left of the filling speed. */
@@ -71,6 +69,12 @@ export const nearness = (level: number, burst: number): number => Math.max(0, Ma
 
 /** The filling speed at `level`: the colour's own, slowing over the last NEAR levels. */
 export const fillSpeed = (b: Balloon, level: number): number => KINDS[b.kind].speed * (1 - (1 - SLOWEST) * nearness(level, b.burst));
+
+/** A full stroke of the pump is worth this many seconds of the colour's filling. */
+export const STROKE_SECONDS = 1.2;
+
+/** The levels a pump stroke of `stroke` (a share of the full stroke, 0..1) adds at `level`: more for a richer colour, less near the burst. */
+export const pumped = (b: Balloon, level: number, stroke: number): number => Math.max(0, stroke) * fillSpeed(b, level) * STROKE_SECONDS;
 
 /** The warning pulse while pressed: this long apart far from the burst, down to the shortest right at it. */
 export const PULSE_SLOW_MS = 650;
