@@ -1,5 +1,5 @@
 import { PUFF_COUNTDOWN_MS, PUFF_ROUND_MS, type ServerMessage } from '../shared/protocol';
-import { BALLOONS, MAX_BONUS, buildBalloons, pointsAt } from '../shared/puffUp';
+import { BALLOONS, buildBalloons, pointsAt } from '../shared/puffUp';
 import { nextDeadline, onResult, startPuffUp, tick, type Ctx, type PuffUp } from './puffUp';
 
 /** Puff Up's referee. Spec: docs/specs/games/puff-up.md §6–§8 */
@@ -50,7 +50,7 @@ check('nothing before the start', h.s().results[A]?.length === 0);
 h.advance(PUFF_COUNTDOWN_MS + 5000);
 const safe = b0.burst - 1;
 await onResult(h.ctx, A, 1, 0, safe + 0.5);
-check('tied at its maximum: the referee scores it, bonus included', h.s().results[A]?.[0] === pointsAt(b0.kind, safe + 0.5) + MAX_BONUS);
+check('tied at its maximum: the referee scores its points, no bonus', h.s().results[A]?.[0] === pointsAt(b0.kind, safe + 0.5));
 await onResult(h.ctx, A, 1, 0, 5);
 await onResult(h.ctx, A, 1, 5, 5);
 check('in order only: a repeat or a skip is ignored', h.s().results[A]?.length === 1);
@@ -60,7 +60,7 @@ check('past the burst: it burst', h.s().results[A]?.[1] === -1);
 h.advance(100);
 const b2 = balloons[2]!;
 await onResult(h.ctx, A, 1, 2, b2.burst - 1);
-check('the filling is the phone\'s own: a full balloon a moment after the last still counts', h.s().results[A]?.[2] === pointsAt(b2.kind, b2.burst - 1) + MAX_BONUS);
+check('the filling is the phone\'s own: a full balloon a moment after the last still counts', h.s().results[A]?.[2] === pointsAt(b2.kind, b2.burst - 1));
 await onResult(h.ctx, 'stranger', 1, 0, 10);
 await onResult(h.ctx, B, 9, 0, 10);
 await onResult(h.ctx, B, 1, 0, Number.NaN);

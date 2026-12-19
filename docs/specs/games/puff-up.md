@@ -33,34 +33,33 @@ alert and stop before it bursts. The colours are not explained.
    balloons from it (`shared/puffUp.ts`): a colour and a hidden burst level
    (0–100) each. 3·2·1, then **60 s**.
 2. **Pump**: a pump stands under the balloon; swiping its handle **down** fills
-   it, by how far the finger goes — a full stroke is worth 1.2 s of the
-   colour's filling speed (`pumped`). A stroke can stop anywhere for a partial
-   fill; moving back up only lifts the handle. Within 12 levels of its burst it
-   fills slower (down to 45 % at the brink) and trembles.
-3. **Finger still on the pump**: nothing moves — no filling, no leaking.
-4. **Let go of the pump**: it holds its air for 0.35 s — time to reach the knot
-   — then the air runs out with a "pfff", all the way down to empty, at 18
-   levels a second, unless the pump is taken again.
-5. **The warning pulse** beats while a finger is on the pump — a tick and a flash on every
+   it in proportion to how far the finger goes — a full stroke adds **15
+   levels**, whatever the colour, never more (`pumped`). A stroke can stop
+   anywhere for a partial fill; moving back up only lifts the handle. Within 12
+   levels of its burst it trembles.
+3. **Not pumping** — finger still on the pump or let go — it holds its air for
+   0.35 s, time to reach the knot, then the air runs out with a "pfff", all the
+   way down to empty, at 18 levels a second, until the next stroke down.
+4. **The warning pulse** beats while a finger is on the pump — a tick and a flash on every
    device, a buzz where the phone can — 650 ms apart at first, closing to 70 ms
    at the burst, in proportion to how far the level still is from it.
-6. **Tie it** with the knot button: its points are banked — the colour's full
+5. **Tie it** with the knot button: its points are banked — the colour's full
    points × (level / 100)² — and it floats away. The knot works with a second
    finger while the first still presses the balloon (multi-touch). Above the
    balloon a gauge reads, in points, **what it would bank now / what it would
    bank at its max** — the max being the last whole level before its burst
-   (`maxOf`): the target is shown; the level itself is never shown. Tied right at the max — "**At the max!**" —
-   it banks **+30** on top (`MAX_BONUS`), with a fanfare.
-7. If a stroke takes it to its burst level, it **bursts**: 0.
-8. The next balloon comes up after a short beat. After the 12th the player waits
+   (`maxOf`): the target is shown; the level itself is never shown. Tied right
+   at the max, it says "**At the max!**" with a fanfare — no bonus.
+6. If a stroke takes it to its burst level, it **bursts**: 0.
+7. The next balloon comes up after a short beat. After the 12th the player waits
    for the others. The round ends when everyone is through, or at 60 s.
 
-| Colour | Share | Bursts from | Full points | Drawn | Fills at |
-| --- | --- | --- | --- | --- | --- |
-| 🟢 green | 40 % | 55 | 40 | smallest | 16 / s |
-| 🟡 yellow | 30 % | 45 | 70 | | 20 / s |
-| 🔴 red | 20 % | 35 | 110 | | 25 / s |
-| 🟣 violet | 10 % | 30 | 160 | biggest | 31 / s |
+| Colour | Share | Bursts from | Full points | Drawn |
+| --- | --- | --- | --- | --- |
+| 🟢 green | 40 % | 55 | 40 | smallest |
+| 🟡 yellow | 30 % | 45 | 70 | |
+| 🔴 red | 20 % | 35 | 110 | |
+| 🟣 violet | 10 % | 30 | 160 | biggest |
 
 **Win condition:** the highest total; a tie at the top has no winner.
 **Scoring:** the sum of the balloons tied off.
@@ -111,10 +110,9 @@ recomputes every result from the seed.
 
 The referee takes results only in order (balloon `index` = the next one) and
 scores them from the seed itself (a level at or past the burst point is a
-burst). **The filling time is the phone's own** — presses, let-gos, the slowing
-near the burst are played and timed on the phone, by maintainer decision; the
-referee only caps a level at what the time since the previous result allows at
-the fastest colour's speed (31 / s), a loose bound against a crude forgery.
+burst). **The filling is the phone's own** — strokes, pauses and leaks are
+played and timed on the phone, by maintainer decision; the referee caps nothing
+but the level (at 100).
 
 ## 9. Safety
 

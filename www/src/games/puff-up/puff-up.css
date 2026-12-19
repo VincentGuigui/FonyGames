@@ -136,8 +136,8 @@
   position: absolute;
   left: 50%;
   top: calc(var(--depth) * 40%);
-  width: 38cqw;
-  max-width: 200px;
+  width: 19cqw;
+  max-width: 100px;
   height: 16px;
   translate: -50% 0;
   background: #3b3354;
@@ -162,8 +162,8 @@
   bottom: var(--space-3);
   display: grid;
   place-items: center;
-  width: 24cqw;
-  max-width: 120px;
+  width: 12cqw;
+  max-width: 60px;
   translate: -50% 0;
   font-size: 1.6rem;
   font-weight: 900;

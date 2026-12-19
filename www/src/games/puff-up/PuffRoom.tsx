@@ -149,12 +149,11 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
   mineRef.current = mine;
   const levelRef = useRef(0);
   const pressing = useRef(false);
-  /** Let go: the level the air runs out to, and when it starts to. */
-  const deflateTo = useRef<number | null>(null);
-  const deflateFrom = useRef(0);
+  /** Not pumped since: the air starts running out at this time, and is it running. */
+  const deflateFrom = useRef(Infinity);
+  const leaking = useRef(false);
   /** The last warning pulse: buzz, tick and throb, closer and closer as the burst nears. */
   const pulseAt = useRef(-Infinity);
-  const leakTimer = useRef(0);
   const sendRef = useRef(send);
   sendRef.current = send;
   const nowRef = useRef(now);
@@ -184,8 +183,8 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
     pumpFinger.current = null;
     depthRef.current = 0;
     setDepth(0);
-    deflateTo.current = null;
-    clearTimeout(leakTimer.current);
+    deflateFrom.current = Infinity;
+    leaking.current = false;
     const at = performance.now();
     if (points === null) {
       popped();
@@ -213,12 +212,10 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
     pumpFinger.current = { id: e.pointerId, y: e.clientY };
     pressing.current = true;
-    deflateTo.current = null;
-    clearTimeout(leakTimer.current);
     stopFill();
     pulseAt.current = performance.now();
   };
-  /** Down fills, by how far it goes; up only lifts the handle; still does nothing. */
+  /** Down fills, by how far it goes; up only lifts the handle; still, the air runs out as if let go. */
   const stroke = (e: PointerEvent): void => {
     const f = pumpFinger.current;
     const b = current();
@@ -236,7 +233,9 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
     startFill();
     clearTimeout(hush.current);
     hush.current = window.setTimeout(stopFill, 120);
-    const l = levelRef.current + pumped(b, levelRef.current, down);
+    deflateFrom.current = performance.now() + DEFLATE_DELAY_MS;
+    leaking.current = false;
+    const l = levelRef.current + pumped(down);
     fillTo(l);
     if (l >= b.burst) {
       levelRef.current = b.burst;
@@ -259,12 +258,6 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
     pumpFinger.current = null;
     if (!pressing.current) return;
     pressing.current = false;
-    // Let go, the air runs out — all of it, unless pressed again.
-    deflateTo.current = 0;
-    deflateFrom.current = performance.now() + DEFLATE_DELAY_MS;
-    leakTimer.current = window.setTimeout(() => {
-      if (deflateTo.current !== null) deflate(levelRef.current / DEFLATE_SPEED);
-    }, DEFLATE_DELAY_MS);
   };
   /** The knot: tie it off, bank its points, let it fly. */
   const tie = (e: Event): void => {
@@ -284,7 +277,7 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
     return () => document.removeEventListener('visibilitychange', away);
   }, []);
 
-  // Every frame: it fills while pressed — slower near the burst — and bursts at its point; let go, it loses a little air.
+  // Every frame: the warning beats while a hand is on the pump; not pumped for a moment, the air runs out, all of it.
   useEffect(() => {
     let raf = 0;
     let last = performance.now();
@@ -298,16 +291,17 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
       const b = current();
       if (ph.kind === 'live' && b) {
         let l = levelRef.current;
-        if (pressing.current && live()) {
-          // A hand on the pump: the warning keeps beating; the level moves only with the strokes.
-          if (t - pulseAt.current >= pulseGap(l, b.burst)) {
-            pulseAt.current = t;
-            if ('vibrate' in navigator) navigator.vibrate?.(18);
-            tick();
+        if (pressing.current && live() && t - pulseAt.current >= pulseGap(l, b.burst)) {
+          pulseAt.current = t;
+          if ('vibrate' in navigator) navigator.vibrate?.(18);
+          tick();
+        }
+        if (l > 0 && t >= deflateFrom.current) {
+          if (!leaking.current) {
+            leaking.current = true;
+            deflate(l / DEFLATE_SPEED);
           }
-        } else if (deflateTo.current !== null && t >= deflateFrom.current) {
-          l = Math.max(deflateTo.current, l - DEFLATE_SPEED * dt);
-          if (l <= deflateTo.current) deflateTo.current = null;
+          l = Math.max(0, l - DEFLATE_SPEED * dt);
         }
         if (pressing.current && !live()) release();
         if (l !== levelRef.current) {
