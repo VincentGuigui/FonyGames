@@ -41,9 +41,11 @@ alert and stop before it bursts. The colours are not explained.
    device, a buzz where the phone can — 650 ms apart at first, closing to 70 ms
    at the burst, in proportion to how far the level still is from it.
 5. **Tie it** with the knot button: its points are banked — the colour's full
-   points × (level / 100)² — and it floats away. Above the balloon a gauge
-   reads **`level / max`**, the max being the last whole level before its burst
-   (`maxOf`): the target is shown. Tied right at the max — "**At the max!**" —
+   points × (level / 100)² — and it floats away. The knot works with a second
+   finger while the first still presses the balloon (multi-touch). Above the
+   balloon a gauge reads, in points, **what it would bank now / what it would
+   bank at its max** — the max being the last whole level before its burst
+   (`maxOf`): the target is shown; the level itself is never shown. Tied right at the max — "**At the max!**" —
    it banks **+30** on top (`MAX_BONUS`), with a fanfare.
 6. If it reaches its burst level while pressed, it **bursts**: 0.
 7. The next balloon comes up after a short beat. After the 12th the player waits
@@ -70,8 +72,7 @@ alert and stop before it bursts. The colours are not explained.
 Lobby → 3·2·1 → round → results, portrait. The colours of all twelve are
 shown from the start, so a player can plan. The round: a sky; the balloon in the
 middle, drawn bigger for a richer colour, swelling with the finger, flashing
-with each warning pulse and trembling at the brink; the gauge `level / max` above it; the points it would bank
-now in big digits; the **knot button** at its bottom right (a photo of a tied balloon knot,
+with each warning pulse and trembling at the brink; the gauge `points now / points at the max` above it; the **knot button** at its bottom right (a photo of a tied balloon knot,
 `art/knot.webp`); a strip of twelve
 slots at the top (the points banked, 💥 burst, the current one ringed); under
 the balloon, the other players' avatars with how they did on **this** balloon

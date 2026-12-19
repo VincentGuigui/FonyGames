@@ -196,17 +196,26 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
     setMine([...mineRef.current, points ?? -1]);
   };
 
+  /** Every finger pressing the balloon: it keeps filling until the last one lifts. */
+  const fingers = useRef(new Set<number>());
   const press = (e: PointerEvent): void => {
     e.preventDefault();
     if (phaseRef.current.kind !== 'live' || !current() || !live()) return;
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    fingers.current.add(e.pointerId);
+    if (pressing.current) return;
     pressing.current = true;
     deflateTo.current = null;
     clearTimeout(leakTimer.current);
     pulseAt.current = performance.now();
     startFill();
   };
+  const lift = (e: PointerEvent): void => {
+    fingers.current.delete(e.pointerId);
+    if (fingers.current.size === 0) release();
+  };
   const release = (): void => {
+    fingers.current.clear();
     if (!pressing.current) return;
     pressing.current = false;
     // Let go, the air runs out — all of it, unless pressed again.
@@ -314,15 +323,15 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
           );
         })}
       </ol>
-      <div class="puff__sky" onPointerDown={press} onPointerUp={release} onPointerCancel={release} onContextMenu={(e) => e.preventDefault()}>
+      <div class="puff__sky" onPointerDown={press} onPointerUp={lift} onPointerCancel={lift} onContextMenu={(e) => e.preventDefault()}>
         {done ? (
           <p class="puff__done">
             {text({ en: `All twelve! ${total} pts — waiting for the others…`, fr: `Les douze ! ${total} pts — on attend les autres…` })}
           </p>
         ) : shown ? (
           <>
-            <p class="puff__gauge" aria-label={text({ en: 'Inflated', fr: 'Gonflage' })}>
-              <b>{Math.min(maxOf(shown), Math.floor(level))}</b> / {maxOf(shown)}
+            <p class="puff__gauge" aria-label={text({ en: 'Points now, out of the most it can bank', fr: 'Points maintenant, sur le maximum possible' })}>
+              <b>{pointsAt(shown.kind, Math.min(maxOf(shown), level))}</b> / {text({ en: `${pointsAt(shown.kind, maxOf(shown))} pts`, fr: `${pointsAt(shown.kind, maxOf(shown))} pts` })}
             </p>
             <div class="puff__stage">
               <div
@@ -339,7 +348,11 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
                   type="button"
                   class="puff__tie"
                   disabled={level < 1}
-                  onPointerDown={(e) => e.stopPropagation()}
+                  onPointerDown={(e) => {
+                    // A second finger: it ties off even while another still presses the balloon.
+                    e.preventDefault();
+                    tie(e);
+                  }}
                   onClick={tie}
                   aria-label={text({ en: 'Tie it off and bank the points', fr: 'Faire le nœud et encaisser les points' })}
                 >
@@ -364,7 +377,7 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
                     : `+${phase.points}`
                   : level < 0.5
                     ? text({ en: 'Press to inflate', fr: 'Appuyez pour gonfler' })
-                    : text({ en: `${pointsAt(shown.kind, level)} pts`, fr: `${pointsAt(shown.kind, level)} pts` })}
+                    : ''}
             </p>
           </>
         ) : null}
