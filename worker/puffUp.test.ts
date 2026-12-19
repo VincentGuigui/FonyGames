@@ -1,5 +1,5 @@
 import { PUFF_COUNTDOWN_MS, PUFF_ROUND_MS, type ServerMessage } from '../shared/protocol';
-import { BALLOONS, FASTEST, buildBalloons, pointsAt } from '../shared/puffUp';
+import { BALLOONS, FASTEST, MAX_BONUS, buildBalloons, pointsAt } from '../shared/puffUp';
 import { nextDeadline, onResult, startPuffUp, tick, toState, type Ctx, type PuffUp } from './puffUp';
 
 /** Puff Up's referee. Spec: docs/specs/games/puff-up.md §6–§8 */
@@ -51,7 +51,7 @@ check('nothing before the start', h.s().results[A]?.length === 0);
 h.advance(PUFF_COUNTDOWN_MS + 5000);
 const safe = b0.burst - 1;
 await onResult(h.ctx, A, 1, 0, safe + 0.5);
-check('tied under the burst: the referee scores it', h.s().results[A]?.[0] === pointsAt(b0.kind, safe + 0.5));
+check('tied at its maximum: the referee scores it, bonus included', h.s().results[A]?.[0] === pointsAt(b0.kind, safe + 0.5) + MAX_BONUS);
 await onResult(h.ctx, A, 1, 0, 5);
 await onResult(h.ctx, A, 1, 5, 5);
 check('in order only: a repeat or a skip is ignored', h.s().results[A]?.length === 1);

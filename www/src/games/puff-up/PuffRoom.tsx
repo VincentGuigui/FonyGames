@@ -3,7 +3,7 @@ import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
 import { PUFF_MAX_PLAYERS, PUFF_MIN_PLAYERS, type PuffState, type ServerMessage } from '../../../../shared/protocol';
 import { enoughToStart } from '../../../../shared/players';
-import { BALLOONS, DEFLATE_SPEED, KINDS, MAX_LEVEL, buildBalloons, fillSpeed, nearness, pointsAt, pulseGap, resultOf, totalOf, type Balloon, type Kind } from '../../../../shared/puffUp';
+import { BALLOONS, DEFLATE_DELAY_MS, DEFLATE_SPEED, KINDS, MAX_LEVEL, atMax, buildBalloons, fillSpeed, maxOf, nearness, pointsAt, pulseGap, resultOf, totalOf, type Balloon, type Kind } from '../../../../shared/puffUp';
 import { useGameRoom } from '../../core/room/useRoom';
 import { useSoloTesting } from '../../core/useSolo';
 import { RoomGate } from '../../lobby/RoomGate';
@@ -131,7 +131,7 @@ type PartyProps = {
 };
 
 /** The balloon in play: being filled, or its result showing for a beat. */
-type Phase = { kind: 'live' } | { kind: 'banked'; points: number; at: number } | { kind: 'popped'; at: number };
+type Phase = { kind: 'live' } | { kind: 'banked'; points: number; max: boolean; at: number } | { kind: 'popped'; at: number };
 
 function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Element {
   const text = useGameText();
@@ -147,10 +147,12 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
   mineRef.current = mine;
   const levelRef = useRef(0);
   const pressing = useRef(false);
-  /** Let go: the level the air runs out to. */
+  /** Let go: the level the air runs out to, and when it starts to. */
   const deflateTo = useRef<number | null>(null);
+  const deflateFrom = useRef(0);
   /** The last warning pulse: buzz, tick and throb, closer and closer as the burst nears. */
   const pulseAt = useRef(-Infinity);
+  const leakTimer = useRef(0);
   const sendRef = useRef(send);
   sendRef.current = send;
   const nowRef = useRef(now);
@@ -178,15 +180,18 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
     sendRef.current(i, levelRef.current);
     pressing.current = false;
     deflateTo.current = null;
+    clearTimeout(leakTimer.current);
     const at = performance.now();
     if (points === null) {
       popped();
       if ('vibrate' in navigator) navigator.vibrate?.([30, 30, 60]);
       setPhase({ kind: 'popped', at });
     } else {
-      tied(points);
-      if ('vibrate' in navigator) navigator.vibrate?.(15);
-      setPhase({ kind: 'banked', points, at });
+      const b = balloons[i] as Balloon;
+      const max = atMax(b, levelRef.current);
+      tied(points, max);
+      if ('vibrate' in navigator) navigator.vibrate?.(max ? [15, 40, 15, 40, 40] : 15);
+      setPhase({ kind: 'banked', points, max, at });
     }
     setMine([...mineRef.current, points ?? -1]);
   };
@@ -197,6 +202,7 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
     pressing.current = true;
     deflateTo.current = null;
+    clearTimeout(leakTimer.current);
     pulseAt.current = performance.now();
     startFill();
   };
@@ -205,7 +211,10 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
     pressing.current = false;
     // Let go, the air runs out — all of it, unless pressed again.
     deflateTo.current = 0;
-    deflate(levelRef.current / DEFLATE_SPEED);
+    deflateFrom.current = performance.now() + DEFLATE_DELAY_MS;
+    leakTimer.current = window.setTimeout(() => {
+      if (deflateTo.current !== null) deflate(levelRef.current / DEFLATE_SPEED);
+    }, DEFLATE_DELAY_MS);
   };
   /** The knot: tie it off, bank its points, let it fly. */
   const tie = (e: Event): void => {
@@ -253,7 +262,7 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
             finish(null);
             return;
           }
-        } else if (deflateTo.current !== null) {
+        } else if (deflateTo.current !== null && t >= deflateFrom.current) {
           l = Math.max(deflateTo.current, l - DEFLATE_SPEED * dt);
           if (l <= deflateTo.current) deflateTo.current = null;
         }
@@ -312,6 +321,9 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
           </p>
         ) : shown ? (
           <>
+            <p class="puff__gauge" aria-label={text({ en: 'Inflated', fr: 'Gonflage' })}>
+              <b>{Math.min(maxOf(shown), Math.floor(level))}</b> / {maxOf(shown)}
+            </p>
             <div class="puff__stage">
               <div
                 key={shownIndex}
@@ -347,7 +359,9 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
               {phase.kind === 'popped'
                 ? text({ en: 'Burst!', fr: 'Éclaté !' })
                 : phase.kind === 'banked'
-                  ? `+${phase.points}`
+                  ? phase.max
+                    ? text({ en: `At the max! +${phase.points}`, fr: `Au maximum ! +${phase.points}` })
+                    : `+${phase.points}`
                   : level < 0.5
                     ? text({ en: 'Press to inflate', fr: 'Appuyez pour gonfler' })
                     : text({ en: `${pointsAt(shown.kind, level)} pts`, fr: `${pointsAt(shown.kind, level)} pts` })}

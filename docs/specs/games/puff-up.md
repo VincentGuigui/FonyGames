@@ -34,13 +34,17 @@ alert and stop before it bursts. The colours are not explained.
    (0–100) each. 3·2·1, then **60 s**.
 2. **Press** anywhere: the balloon fills at its colour's speed. Within 12 levels
    of its burst it slows (down to 45 % at the brink) and trembles.
-3. **Let go**: the air runs out with a "pfff", all the way down to empty, at 18
-   levels a second — unless it is pressed again, any time, as often as wanted.
+3. **Let go**: it holds its air for 0.35 s — time to reach the knot — then the
+   air runs out with a "pfff", all the way down to empty, at 18 levels a second,
+   unless it is pressed again, any time, as often as wanted.
 4. **The warning pulse** beats while pressed — a tick and a flash on every
    device, a buzz where the phone can — 650 ms apart at first, closing to 70 ms
    at the burst, in proportion to how far the level still is from it.
 5. **Tie it** with the knot button: its points are banked — the colour's full
-   points × (level / 100)² — and it floats away.
+   points × (level / 100)² — and it floats away. Above the balloon a gauge
+   reads **`level / max`**, the max being the last whole level before its burst
+   (`maxOf`): the target is shown. Tied right at the max — "**At the max!**" —
+   it banks **+30** on top (`MAX_BONUS`), with a fanfare.
 6. If it reaches its burst level while pressed, it **bursts**: 0.
 7. The next balloon comes up after a short beat. After the 12th the player waits
    for the others. The round ends when everyone is through, or at 60 s.
@@ -66,7 +70,7 @@ alert and stop before it bursts. The colours are not explained.
 Lobby → 3·2·1 → round → results, portrait. The colours of all twelve are
 shown from the start, so a player can plan. The round: a sky; the balloon in the
 middle, drawn bigger for a richer colour, swelling with the finger, flashing
-with each warning pulse and trembling at the brink; the points it would bank
+with each warning pulse and trembling at the brink; the gauge `level / max` above it; the points it would bank
 now in big digits; the **knot button** at its bottom right (a photo of a tied balloon knot,
 `art/knot.webp`); a strip of twelve
 slots at the top (the points banked, 💥 burst, the current one ringed); under

@@ -33,7 +33,8 @@ export const FASTEST = Math.max(...Object.values(KINDS).map((k) => k.speed));
 export const NEAR = 12;
 /** At the burst point, what is left of the filling speed. */
 const SLOWEST = 0.45;
-/** Let go, a balloon empties at this many levels a second, unless pressed again. */
+/** Let go, a balloon holds its air this long — time to reach the knot — then empties at this many levels a second, unless pressed again. */
+export const DEFLATE_DELAY_MS = 350;
 export const DEFLATE_SPEED = 18;
 
 export function rng(seed: number): () => number {
@@ -81,10 +82,17 @@ export const pulseGap = (level: number, burst: number): number => PULSE_FAST_MS 
 /** What a balloon at `level` is worth: its colour's full points times the square of how full it is. */
 export const pointsAt = (kind: Kind, level: number): number => Math.round(KINDS[kind].max * (Math.max(0, Math.min(MAX_LEVEL, level)) / MAX_LEVEL) ** 2);
 
-/** Tied off at `level`: the points it banks, or null if it had burst. */
+/** The fullest a balloon can be tied at: the last whole level before its burst. Shown as its maximum. */
+export const maxOf = (b: Balloon): number => b.burst - 1;
+/** Tied right at its maximum: this much on top. */
+export const MAX_BONUS = 30;
+/** Tied at its maximum: a whole level of at least `maxOf`, still short of the burst. */
+export const atMax = (b: Balloon, level: number): boolean => level < b.burst && Math.floor(level) >= maxOf(b);
+
+/** Tied off at `level`: the points it banks — with the bonus at its maximum — or null if it had burst. */
 export function resultOf(b: Balloon, level: number): number | null {
   if (level >= b.burst) return null;
-  return pointsAt(b.kind, level);
+  return pointsAt(b.kind, level) + (atMax(b, level) ? MAX_BONUS : 0);
 }
 
 /** A player's results: points per balloon, -1 for a burst. Their total. */

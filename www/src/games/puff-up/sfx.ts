@@ -98,10 +98,10 @@ function tone(type: OscillatorType, from: number, to: number, len: number, vol: 
   o.stop(t + len + 0.02);
 }
 
-/** The warning pulse: a sharp, clear tick, heard on every phone and computer. */
+/** The warning pulse: a soft, clear tick, heard on every phone and computer. */
 export const tick = (): void => {
-  tone('square', 2000, 1600, 0.03, 0.09);
-  tone('sine', 1000, 1000, 0.05, 0.08);
+  tone('square', 2000, 1600, 0.03, 0.035);
+  tone('sine', 1000, 1000, 0.05, 0.03);
 };
 
 /** Let go: air rushing out for as long as the balloon takes to empty, with a low flutter of rubber. */
@@ -153,14 +153,16 @@ function stopLeak(): void {
   l.flutter.stop(c.currentTime + 0.06);
 }
 
-/** Tied off: a knot's squeak, then a bright pluck as it floats away, higher for more points. */
-export function tied(points: number): void {
+/** Tied off: a knot's squeak, then a bright pluck as it floats away, higher for more points; a fanfare at the max. */
+export function tied(points: number, max = false): void {
   stopFill();
   stopLeak();
   tone('sine', 900, 1300, 0.06, 0.07);
   const f = 440 + Math.min(160, points) * 3;
   tone('triangle', f, f, 0.18, 0.14, 0.07);
   tone('sine', f * 1.5, f * 1.5, 0.22, 0.08, 0.13);
+  // At the max: a rising fanfare on top.
+  if (max) [1, 1.25, 1.5, 2].forEach((m, i) => tone('triangle', 660 * m, 660 * m, 0.16, 0.1, 0.25 + i * 0.08));
 }
 
 /** Burst: a sharp crack of noise over a short low thump. */

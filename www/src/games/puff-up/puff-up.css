@@ -81,6 +81,19 @@
   to { translate: var(--shake) calc(var(--shake) * 0.5); }
 }
 
+/* How full it is, out of the fullest it can be tied at. */
+.puff__gauge {
+  margin: 0 0 var(--space-2);
+  font-size: 1.3rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 0 #fff;
+}
+
+.puff__gauge b {
+  font-size: 1.8rem;
+}
+
 /* Where the balloon and its knot button stand. */
 .puff__stage {
   position: relative;
