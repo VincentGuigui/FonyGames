@@ -303,6 +303,8 @@ export type ClientMessage =
    *  else's missile is still on screen (issue #34); it is clamped to
    *  `GRAVITY_MAX_FLIGHT_MS`, so claiming a long flight buys no extra time. */
   | { t: 'gravity-shot'; d: { roundId: number; angle: number; strength: number; hit: boolean; self: boolean; flightMs: number } }
+  /** Gravity Shooter: where my missile points while I aim, a few times a second, for the other to watch. */
+  | { t: 'gravity-aim'; d: { roundId: number; angle: number } }
   /**
    * Color Match: this phone's pick for the level in flight (spec §6). A
    * colour, never a score — the referee computes what it is worth, because a
@@ -1474,6 +1476,8 @@ export type ServerMessage =
   | { t: 'core-breaker'; s: number; d: CoreState }
   /** A shot, relayed for every phone to draw: fired by `id` at round time `at`. */
   | { t: 'core-shot'; s: number; d: CoreShot }
+  /** Gravity Shooter: the shooter's missile, turning as they aim — relayed, never stored. */
+  | { t: 'gravity-aim'; s: number; d: { roundId: number; id: PlayerId; angle: number } }
   | { t: 'orbit-hop'; s: number; d: OrbitState }
   /** A player's ball, relayed as they sent it: the phones fly it on from there. */
   | { t: 'orbit-ball'; s: number; d: { roundId: number; id: PlayerId; ball: OrbitBall } }
@@ -2249,6 +2253,7 @@ const CLIENT_TYPES = new Set([
   'popcorn-count',
   'puff-result',
   'core-shot',
+  'gravity-aim',
   'core-brick',
   'core-hit',
   'orbit-height',

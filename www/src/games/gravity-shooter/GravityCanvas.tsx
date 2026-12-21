@@ -94,9 +94,14 @@ type Props = {
    *  (`docs/design/illustrations.md` §4) when `/avatar-colors.json` has an
    *  entry for it, on top of the existing ship-a/ship-b art choice. */
   seatAvatars: [string, string];
+  /** The other player's aim as it last came in, while they think about their shot. */
+  theirAim?: () => { angle: number; at: number } | null;
 };
 
-export function GravityCanvas({ game, onFlightEnd, onShoot, dying = null, seatAvatars }: Props): JSX.Element {
+/** The other player's aim stops showing this long after it last moved: they let go, or dropped. */
+const THEIR_AIM_STALE_MS = 1500;
+
+export function GravityCanvas({ game, onFlightEnd, onShoot, dying = null, seatAvatars, theirAim }: Props): JSX.Element {
   const canvas = useRef<HTMLCanvasElement>(null);
   const latest = useRef({ game, onFlightEnd, onShoot, dying, seatAvatars });
   latest.current = { game, onFlightEnd, onShoot, dying, seatAvatars };
@@ -197,6 +202,13 @@ export function GravityCanvas({ game, onFlightEnd, onShoot, dying = null, seatAv
           // the dashed line cannot disagree about where a shot begins.
           const launchPx = toPixel(launchPosition(0));
           drawMissile(ctx, launchPx.x, launchPx.y, width, dpr, aimFromFinger(aim.x, aim.y).angle);
+        }
+
+        // The other player's missile, turning as they aim, at their ship's nose. Their "up" is my down.
+        const them = theirAim?.();
+        if (them && mySeat !== null && !game.isMyTurn && !game.activeShot && state.phase === 'running' && performance.now() - them.at < THEIR_AIM_STALE_MS) {
+          const nose = toPixel(toLocal(launchPosition(mySeat === 0 ? 1 : 0)));
+          drawMissile(ctx, nose.x, nose.y, width, dpr, them.angle + Math.PI);
         }
 
         // The missile in flight, or resolving (spec §2.3).

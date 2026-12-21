@@ -528,6 +528,7 @@ to fire. No sensors, no permissions, nothing to fall back from.
 | Message | Direction | Payload | Meaning |
 | --- | --- | --- | --- |
 | `gravity-shot` | client → server | `{roundId, angle, strength, hit, flightMs, self}` | This turn's shot, its own claimed outcome — trusted as reported (§8) — and how long it will be on screen, which both holds the next shot clock back and decides this hit's own damage (§2.4, clamped to `GRAVITY_MAX_FLIGHT_MS`) |
+| `gravity-aim` | client → server → both | `{roundId, angle}` (relayed with `id`) | The shooter's aim while they drag, five times a second when it moves: the other phone turns the missile on the shooter's nose with it, and drops it 1.5 s after the last one. Relayed from `seats[turn]` only, never stored |
 | `gravity` | server → both | see above | The planets (sent once, then echoed unchanged), health, whose turn it is, and the last shot's numbers for the receiver's own cosmetic replay (§2.3) |
 
 `gravity-shot` is only accepted from whoever `seats[turn]` actually is, and

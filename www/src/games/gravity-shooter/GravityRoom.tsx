@@ -20,6 +20,7 @@ import {
   GravityGame,
   GRAVITY_EXPLOSION_GIF_MS,
   GRAVITY_IMPACT_GIF_MS,
+  aimFromFinger,
   shipPosition,
   viewTransform,
   type Seat,
@@ -46,6 +47,8 @@ type Burst = { id: number; kind: 'missile' | 'explosion'; x: number; y: number }
 /** Each burst stays up for exactly as long as its own GIF runs — the real
  *  durations, measured off the files (`game.ts`), not padded guesses. */
 const BURST_MS: Record<Burst['kind'], number> = { missile: GRAVITY_IMPACT_GIF_MS, explosion: GRAVITY_EXPLOSION_GIF_MS };
+/** How often my aim goes to the other phone while I drag: five times a second. */
+const AIM_SEND_MS = 200;
 const BURST_ART: Record<Burst['kind'], string> = { missile: impactMissileGif, explosion: explosionGif };
 
 function GravityRoomInner({ game: card, code }: { game: GameCard; code: string }): JSX.Element {
@@ -86,8 +89,16 @@ function GravityRoomInner({ game: card, code }: { game: GameCard; code: string }
     setTimeout(() => setBursts((prev) => prev.filter((b) => b.id !== id)), BURST_MS[kind]);
   }, []);
 
+  /** The other player's missile while they aim: its angle, and when it last moved. */
+  const theirAim = useRef<{ angle: number; at: number } | null>(null);
+
   const onGame = useCallback(
     (msg: ServerMessage) => {
+      if (msg.t === 'gravity-aim') {
+        if (!game.isMyTurn) theirAim.current = { angle: msg.d.angle, at: performance.now() };
+        return;
+      }
+      if (msg.t === 'gravity') theirAim.current = null;
       game.apply(msg);
       /**
        * A turn that ran out the shot clock (spec §2.4): the referee marks it
@@ -127,6 +138,24 @@ function GravityRoomInner({ game: card, code }: { game: GameCard; code: string }
   useEffect(() => {
     if (client && myId) game.identify(myId, () => client.now());
   }, [game, client, myId]);
+
+  // While I aim, my missile's angle goes out five times a second, for the other to watch it turn.
+  useEffect(() => {
+    let sent: number | null = null;
+    const id = window.setInterval(() => {
+      const aim = game.aim;
+      const s = game.state;
+      if (!aim || !s || !game.canAim) {
+        sent = null;
+        return;
+      }
+      const { angle } = aimFromFinger(aim.x, aim.y);
+      if (sent !== null && Math.abs(angle - sent) < 0.01) return;
+      sent = angle;
+      client?.send({ t: 'gravity-aim', d: { roundId: s.roundId, angle } });
+    }, AIM_SEND_MS);
+    return () => clearInterval(id);
+  }, [game, client]);
 
   useEffect(() => {
     if (game.state) setDisplayedHealth(game.state.health);
@@ -250,6 +279,7 @@ function GravityRoomInner({ game: card, code }: { game: GameCard; code: string }
             onShoot={onShoot}
             dying={dying}
             seatAvatars={[avatarOf(state.seats[0]), avatarOf(state.seats[1])]}
+            theirAim={() => theirAim.current}
           />
           {bursts.map((b) => (
             <img

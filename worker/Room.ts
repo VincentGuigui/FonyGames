@@ -114,6 +114,7 @@ import {
 } from './tilesSurfer';
 import {
   nextDeadline as gravityDeadline,
+  onGravityAim,
   onGravityShot,
   onPlayerGone as gravityPlayerGone,
   startGravityShooter,
@@ -693,6 +694,11 @@ export class Room extends DurableObject<Env> {
             this.#tilesCtx(), id, msg.d.roundId, msg.d.score, msg.d.lives, msg.d.perfects, msg.d.longestStreak, msg.d.avgReactionMs,
           );
         }
+        return;
+      }
+      case 'gravity-aim': {
+        const id = this.#idOf(ws);
+        if (id) await onGravityAim(this.#gravityCtx(), id, msg.d.roundId, msg.d.angle);
         return;
       }
       case 'gravity-shot': {

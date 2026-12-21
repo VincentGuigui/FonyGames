@@ -540,6 +540,14 @@ function otherSeat(seat: 0 | 1): 0 | 1 {
  * always the one connected player, on either seat, so nothing extra is
  * needed to let a hotseat player fire for both ships in their own turn.
  */
+/** The shooter's aim while they think: relayed as it is, for the other phone to draw (spec §6). */
+export async function onGravityAim(ctx: Ctx, playerId: PlayerId, roundId: number, angle: unknown): Promise<void> {
+  const g = await ctx.load();
+  if (!g || g.phase !== 'running' || g.roundId !== roundId || g.seats[g.turn] !== playerId) return;
+  if (typeof angle !== 'number' || !Number.isFinite(angle) || Math.abs(angle) > Math.PI) return;
+  ctx.broadcast({ t: 'gravity-aim', s: ctx.nextSeq(), d: { roundId, id: playerId, angle } });
+}
+
 export async function onGravityShot(
   ctx: Ctx,
   playerId: PlayerId,

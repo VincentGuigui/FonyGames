@@ -24,6 +24,7 @@ import {
 } from '../shared/protocol';
 import {
   nextDeadline,
+  onGravityAim,
   onGravityShot,
   onPlayerGone,
   rollBoard,
@@ -156,6 +157,15 @@ async function shooting(): Promise<void> {
   const h = harness();
   await startGravityShooter(h.ctx, 1, [A, B]);
   h.clear();
+
+  await onGravityAim(h.ctx, A, 1, 0.3);
+  const aim = h.sent.find((m) => m.t === 'gravity-aim');
+  check('the shooter\'s aim is relayed as it turns, nothing stored', aim?.t === 'gravity-aim' && aim.d.id === A && aim.d.angle === 0.3 && h.last() === undefined);
+  h.clear();
+  await onGravityAim(h.ctx, B, 1, 0.3);
+  await onGravityAim(h.ctx, A, 1, Number.NaN);
+  await onGravityAim(h.ctx, A, 9, 0.3);
+  check('not from the other seat, junk or a stale round', h.sent.length === 0);
 
   await onGravityShot(h.ctx, B, 1, 0.4, 0.6, true, 0);
   check('a shot from the wrong seat is ignored', h.state()?.turn === 0, h.state()?.turn);
