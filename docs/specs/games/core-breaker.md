@@ -1,0 +1,164 @@
+# Core Breaker
+
+| | |
+| --- | --- |
+| **Slug** | `core-breaker` |
+| **Catchy sentence** | *Smash through the spinning rings, crack the core* (FR: *Traversez les anneaux qui tournent, brisez le noyau*) |
+| **Illustration** | `www/src/games/core-breaker/art/card.svg` — a glowing core at the centre of concentric rings of bricks, some gaps, a few grey steel and gold bricks; three launchers around the edge, balls with short trails flying in |
+| **Players** | 1–8 |
+| **Round length** | 1–3 min (ends when the core breaks, capped at 3 min) |
+| **Inputs** | touch |
+| **Accent colour** | `#FF6B00` |
+| **Status** | 📝 draft |
+
+## 1. Pitch
+
+Everyone sits around one round arena, each with a ball launcher on its edge; every
+phone shows its own launcher at the bottom. In the middle, a core hides behind ten
+rings of bricks, each ring turning the other way from its neighbours. Fire, watch
+the balls ricochet for five seconds, break a way in, and land the hits that crack
+the core.
+
+## 2. Core loop
+
+How to play (`card.ts`): concept *"Break a way through the spinning rings and hit
+the core."* — aim and let go to fire; gold bricks give you a bonus; grey bricks
+never break.
+
+1. The host starts; the referee draws one seed. Every phone builds the same arena
+   from it (`shared/coreBreaker.ts`): ten rings, each a ring of bricks of three
+   kinds, and the players' seats, evenly spaced around the edge. 3·2·1.
+2. **Aim and fire**: drag anywhere on the screen to aim the launcher (a dotted
+   guide shows the first stretch of the path); let go to fire. Up to **3 balls**
+   in flight per player, **0.6 s** between shots.
+3. **A ball lives 5 s**, bouncing without limit — off bricks, off the arena's
+   outer wall, off the core — then fades out.
+4. **The rings turn**, each at its own speed, in alternate directions; the same
+   on every phone (they turn with the round's clock).
+5. **Bricks**:
+   - **breakable** (most): one hit breaks it, the ball bounces;
+   - **steel** (grey): never breaks, the ball bounces;
+   - **gold**: breaks on a hit and gives its ball's owner a bonus (§2.1).
+   A broken brick is broken for everyone.
+6. **The core** at the centre: a ball that touches it lands **1 hit** and bursts.
+   The core cracks visibly as its hits add up; at **30 hits** in all it breaks.
+
+**Win condition:** whoever lands the hit that breaks the core. At the 3 min cap,
+the most hits on the core wins; equal at the top is a draw.
+**Solo:** break the core alone; the time it took is the score.
+**Scoring:** hits on the core, per player, shown on the edge of the arena by each
+launcher.
+
+### 2.1 Bonuses (gold bricks)
+
+| Bonus | Effect |
+| --- | --- |
+| **Triple** | Your next shot fires three balls in a fan |
+| **Fireball** | Your next ball goes straight through breakable bricks (bounces off steel) |
+| **Long life** | Your balls live 8 s instead of 5, for 10 s |
+| **Rapid fire** | No wait between shots, and 5 in flight, for 8 s |
+
+Drawn by the referee, announced with a toast to everyone ("Fireball for Ana!").
+
+### 2.2 The arena
+
+One logical circle, radius 1, drawn as big as the frame's width allows; every
+phone turns it so that its own seat is at the bottom.
+
+- Core radius 0.1. Ten rings from 0.16 to 0.86, each 0.06 thick with a small gap
+  between rings; ring *k* (1 inside, 10 outside) has `8 + 2k` bricks.
+- Kinds, drawn from the seed per ring: about 70 % breakable, 20 % steel, 10 %
+  gold — more steel in the inner rings, so the last stretch is the hardest.
+- Rings turn at 10–30° a second, alternating direction from one ring to the next.
+- Launchers sit on the outer wall at their seat; balls start there. Balls do not
+  collide with each other, and pass over other launchers.
+
+## 3. Modes / variations
+
+| Mode | Blurb | Difference from core |
+| --- | --- | --- |
+| `classic` | *Crack the core together — the last hit wins* | baseline, the only mode |
+
+## 4. Screens
+
+Lobby → countdown → round → results. Portrait, the arena fills the width; the
+status bar shows the clock and the core's hits left. Results: the winner (or the
+solo time) and every player's hits on the core.
+
+```
+┌──────────────────────┐
+│ ⏱ 2:41 · core 18/30  │
+│      ·  Ana 4  ·     │
+│    ◯◯◯◯◯◯◯◯◯◯◯◯      │
+│  ◯ ◯◯◯◯◯◯◯◯◯ ◯       │  rings turning, the core in the middle
+│  ◯ ◯   ◉   ◯ ◯       │
+│  ◯ ◯◯◯◯◯◯◯◯◯ ◯       │
+│    ◯◯◯◯◯◯◯◯◯◯◯◯      │
+│  Léo 2 ·    · Max 7  │
+│        ⤴ you 5       │
+└──────────────────────┘
+```
+
+Drawn on one plain `<canvas>` (as Neon Fall): no engine.
+
+## 5. Inputs & sensors
+
+Touch only: drag to aim, release to fire. Nothing to fall back from.
+
+## 6. Networking
+
+Each phone runs its own balls against the arena it has; the referee owns the
+bricks, the core, the bonuses, the clock and the winner. Other players' balls are
+replayed from their shots for show: they may differ slightly from their owner's,
+and only the owner's counts.
+
+| Message | Direction | Payload | Meaning |
+| --- | --- | --- | --- |
+| `core-shot` | client → server | `{roundId, angle, at}` | I fired; relayed so every phone shows the ball |
+| `core-brick` | client → server | `{roundId, ring, slot}` | My ball broke this brick (first report wins; gold pays its owner) |
+| `core-hit` | client → server | `{roundId}` | My ball touched the core |
+| `core-breaker` | server → all | `CoreState` | Seats, broken bricks, hits per player, bonuses running, shots to replay, phase, winner |
+
+A few messages a second per player at most, only when something happens. A brick
+another phone broke a moment ago may still stand on mine for 100–300 ms; a ball of
+mine that hits it bounces, which is fair enough at this pace.
+
+## 7. Failure & edge cases
+
+- **A player leaves:** their seat empties and their launcher goes; the round goes
+  on. Alone in a multi-player round, the last one plays on as solo.
+- **Network drop / screen lock:** that phone's balls stop; on return it rebuilds
+  the arena from the referee's state.
+- **Clock runs out** with the core whole: the most hits wins.
+
+## 8. Anti-cheat
+
+The referee takes a brick only if it stands, and a core hit only if the player
+has a ball that could be alive (one hit per shot fired in the last 8 s, none
+faster than 0.3 s apart). A party game, between people sitting round one table.
+
+## 9. Safety
+
+Nothing to add.
+
+## 10. Data & privacy
+
+Shots and game events, relayed within the room for the round. Nothing stored.
+
+## 11. Accessibility
+
+- Brick kinds differ by look as well as colour: steel is hatched, gold carries a ★.
+- Every bonus is announced as text (a toast and a live region).
+- Reduced motion: no screen shake, no trails.
+
+## 12. Open questions
+
+1. **The core**: one shared core, the last hit wins (the default here) — or
+   each player their own count, first to 30 wins?
+2. **A ball on the core**: it bursts after its hit (default), or bounces on and
+   may hit again?
+3. **Launcher**: fixed at its seat, aim only (default) — or does it also slide
+   along its stretch of the edge?
+4. **Broken bricks**: stay broken for the round (default), or grow back after a
+   while so the core never stays open?
+5. **Bonuses**: the four of §2.1 — any to add or drop? No malus here.
