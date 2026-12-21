@@ -47,8 +47,9 @@ export type Out = {
   passed: PongBall[];
   /** Owners whose ball hit a bonus brick here. */
   specials: PlayerId[];
-  /** Balls lost behind the paddle. */
+  /** Balls lost behind the paddle, and whose each was. */
   missed: number;
+  lost: PlayerId[];
   /** A ball bounced off something, for a sound. */
   bounced: boolean;
   /** The armed rocket went to a ball. */
@@ -106,6 +107,16 @@ export function silverFor(f: Field, owner: PlayerId): Field {
 /** A ball lost costs a life only when no other ball is left on this screen (or on its way to it). */
 export const costsALife = (missed: number, ballsLeft: number): boolean => missed > 0 && ballsLeft === 0;
 
+/**
+ * The other player's balls lost behind my paddle go back to them, to serve
+ * again: a ball never just vanishes from the table. When the loss costs me a
+ * life, my own serve stands in for one of them.
+ */
+export function returnsOf(lost: readonly PlayerId[], me: PlayerId, costLife: boolean): PlayerId[] {
+  const theirs = lost.filter((o) => o !== me);
+  return costLife && theirs.length === lost.length ? theirs.slice(1) : theirs;
+}
+
 export const ownBalls = (f: Field, me: PlayerId): number => f.balls.filter((b) => b.owner === me).length;
 
 export type Step = {
@@ -120,7 +131,7 @@ export type Step = {
 
 /** `dt` seconds pass; `ms` is the time since the start, after them. */
 export function step(f0: Field, s: Step, dt: number, ms: number): { field: Field; out: Out } {
-  const out: Out = { passed: [], specials: [], missed: 0, bounced: false, rocketUsed: false };
+  const out: Out = { passed: [], specials: [], missed: 0, lost: [], bounced: false, rocketUsed: false };
   const bricks = f0.bricks.map((b) => ({ ...b }));
   const speed = speedAt(ms);
   const balls: Ball[] = [];
@@ -232,6 +243,7 @@ export function step(f0: Field, s: Step, dt: number, ms: number): { field: Field
         out.bounced = true;
       } else if (b.y - BALL_R > FIELD_H) {
         out.missed++;
+        out.lost.push(b.owner);
         gone = true;
       }
     }

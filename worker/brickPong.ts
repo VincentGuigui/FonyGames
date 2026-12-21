@@ -96,6 +96,14 @@ export async function onPass(ctx: Ctx, playerId: PlayerId, roundId: number, rawB
   ctx.broadcast({ t: 'brick-pong-ball', s: ctx.nextSeq(), d: { roundId, to, ball } });
 }
 
+/** A ball of `owner`'s got past the other paddle: tell its owner to serve it again. */
+export async function onLost(ctx: Ctx, playerId: PlayerId, roundId: number, owner: unknown): Promise<void> {
+  const s = await ctx.load();
+  if (!live(s, roundId) || !s.seats.includes(playerId) || ctx.now() < s.startsAt) return;
+  if (typeof owner !== 'string' || owner === playerId || !s.seats.includes(owner)) return;
+  ctx.broadcast({ t: 'brick-pong-serve', s: ctx.nextSeq(), d: { roundId, to: owner } });
+}
+
 export async function onSpecial(ctx: Ctx, playerId: PlayerId, roundId: number, owner: unknown): Promise<void> {
   const s = await ctx.load();
   if (!live(s, roundId) || !s.seats.includes(playerId)) return;

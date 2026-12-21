@@ -40,7 +40,10 @@ the lobby's own.
    player whose paddle last sent it; it is who a gift brick pays.
 5. A ball past a paddle is lost. If it was the last ball on that screen (a serve
    already on its way counts), that player loses a **life** and serves a new ball a
-   second later; if others remain, nothing else happens.
+   second later; if others remain, nothing else happens to that player — but
+   a ball of the **other** player's lost this way goes back to them, served
+   again from their paddle a second later, so a ball never just vanishes from
+   the table.
 6. A screen whose breakable bricks are all gone fills up again after 3 s.
 
 **Win condition:** the other player reaches 0 lives. At the 5 min cap, more lives
@@ -107,7 +110,7 @@ Grid Attack).
 ```
 
 A toast names every draw for both players ("Multi-ball for Ana!", "Your bar
-shrinks!"). Results: the winner and both players' lives.
+shrinks!"). The lives read ❤️ for mine, the other player's name and ❤️ for theirs. Results: the winner and both players' lives.
 
 ## 5. Inputs & sensors
 
@@ -132,6 +135,8 @@ the draws, the clock and the winner.
 | `brick-pong-ball` | server → all | `{roundId, to, ball}` | Relayed: only `to` takes it |
 | `pong-special` | client → server | `{roundId, owner}` | A ball of `owner`'s hit a bonus brick on my screen |
 | `pong-miss` | client → server | `{roundId}` | The last ball on my screen got past my paddle |
+| `pong-lost` | client → server | `{roundId, owner}` | A ball of the other player's got past my paddle (and cost me no life) |
+| `brick-pong-serve` | server → all | `{roundId, to}` | Relayed: `to` serves one of theirs again |
 | `brick-pong` | server → all | `PongState` | Seats, lives, effect deadlines, the draws so far, phase, winner |
 
 Profile A: a handful of messages a second at most, only when something happens. A

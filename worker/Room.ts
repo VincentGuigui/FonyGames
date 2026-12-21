@@ -177,6 +177,7 @@ import {
 } from './vortex';
 import {
   nextDeadline as pongDeadline,
+  onLost as onPongLost,
   onMiss as onPongMiss,
   onPass as onPongPass,
   onPlayerGone as pongPlayerGone,
@@ -797,6 +798,11 @@ export class Room extends DurableObject<Env> {
       case 'pong-special': {
         const id = this.#idOf(ws);
         if (id) await onPongSpecial(this.#pongCtx(), id, msg.d.roundId, msg.d.owner);
+        return;
+      }
+      case 'pong-lost': {
+        const id = this.#idOf(ws);
+        if (id) await onPongLost(this.#pongCtx(), id, msg.d.roundId, msg.d.owner);
         return;
       }
       case 'pong-miss': {

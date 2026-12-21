@@ -14,7 +14,7 @@ import { useGameText } from '../../core/i18n/gameText';
 import { colorFor, loadAvatarColors } from '../../core/avatarColor';
 import { downVector } from '../../core/sensors/gravity';
 import { orientationSupport, requestOrientation, type OrientationSupport } from '../../core/sensors/orientation';
-import { MAX_OWN_BALLS, costsALife, SERVE_DELAY_MS, freshField, ownBalls, paddleWidth, receive, serve, silverFor, step, type Field } from './physics';
+import { MAX_OWN_BALLS, costsALife, returnsOf, SERVE_DELAY_MS, freshField, ownBalls, paddleWidth, receive, serve, silverFor, step, type Field } from './physics';
 import { draw, fieldX } from './render';
 import './brick-pong.css';
 
@@ -98,6 +98,8 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
   const stateRef = useRef<PongState | null>(null);
   const field = useRef<Field>(freshField());
   const inbox = useRef<Parameters<typeof receive>[1][]>([]);
+  /** My balls the other phone lost, to serve again. */
+  const returned = useRef(0);
 
   const onGame = useCallback((msg: ServerMessage) => {
     if (msg.t === 'brick-pong') {
@@ -105,6 +107,8 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
       setState(msg.d);
     } else if (msg.t === 'brick-pong-ball' && msg.d.to === myIdRef.current && msg.d.roundId === stateRef.current?.roundId) {
       inbox.current.push(msg.d.ball);
+    } else if (msg.t === 'brick-pong-serve' && msg.d.to === myIdRef.current && msg.d.roundId === stateRef.current?.roundId) {
+      returned.current += 1;
     }
   }, []);
   const { room, joinUrl, copied, showQr, share, toggleQr } = useGameRoom(code, card, onGame);
@@ -176,6 +180,7 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
     rocketArmed.current = false;
     rollZero.current = null;
     serveAt.current = [state.startsAt];
+    returned.current = 0;
   }, [state]);
 
   // The draws: act on the ones this phone has not seen yet, and say them.
@@ -243,6 +248,7 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
         let f = field.current;
         for (const b of inbox.current) f = receive(f, b);
         inbox.current = [];
+        for (; returned.current > 0; returned.current--) serveAt.current.push(at + SERVE_DELAY_MS);
         const due = serveAt.current.filter((x) => x <= at);
         serveAt.current = serveAt.current.filter((x) => x > at);
         for (let i = 0; i < due.length; i++) f = serve(f, paddleX.current, me, ms);
@@ -253,11 +259,13 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
         for (const ball of r.out.passed) c?.send({ t: 'pong-pass', d: { roundId: st.roundId, ball } });
         for (const owner of r.out.specials) c?.send({ t: 'pong-special', d: { roundId: st.roundId, owner } });
         // A ball lost costs a life only when it was the last one on this screen (a serve on its way counts).
-        if (costsALife(r.out.missed, r.field.balls.length + serveAt.current.length)) {
+        const life = costsALife(r.out.missed, r.field.balls.length + serveAt.current.length);
+        if (life) {
           c?.send({ t: 'pong-miss', d: { roundId: st.roundId } });
           serveAt.current.push(at + SERVE_DELAY_MS);
           if ('vibrate' in navigator) navigator.vibrate?.(80);
         }
+        if (!st.solo) for (const owner of returnsOf(r.out.lost, me, life)) c?.send({ t: 'pong-lost', d: { roundId: st.roundId, owner } });
       }
 
       const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -344,7 +352,7 @@ function Inner({ game: card, code }: { game: GameCard; code: string }): JSX.Elem
         />
         <div class="pong__hud">
           <span class="pong__lives">❤️ {hud.mine}</span>
-          {!state.solo && <span class="pong__lives pong__lives--them">{text({ en: `Them ❤️ ${hud.theirs}`, fr: `Eux ❤️ ${hud.theirs}` })}</span>}
+          {!state.solo && <span class="pong__lives pong__lives--them">{`${nameOf(state.seats.find((x) => x !== myId) ?? '')} ❤️ ${hud.theirs}`}</span>}
         </div>
         {hud.countdown > 0 && <p class="pong__overlay" aria-live="assertive">{hud.countdown}</p>}
         {toast && (

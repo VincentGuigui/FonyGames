@@ -10,6 +10,7 @@ import {
   brickRect,
   freshBricks,
   freshField,
+  returnsOf,
   paddleWidth,
   costsALife,
   receive,
@@ -136,6 +137,11 @@ for (let t = 0; t < 1200; t += 1000 / 60) {
 }
 check('a rocket flies a full loop in the middle of the screen', looped && hi - lo > 0.14 && lo < FIELD_H / 2 && hi > FIELD_H / 2 - 0.05, [lo, hi]);
 check('and carries on afterwards, no longer a rocket', f.balls.length === 0 || (f.balls[0]?.rocket === false && f.balls[0]?.loop === null));
+
+console.log('\nlost balls go home (§2)');
+check('the other\'s ball I miss goes back to them', returnsOf(['b'], 'a', false).join() === 'b');
+check('mine just goes', returnsOf(['a'], 'a', false).length === 0);
+check('when it costs me a life, my serve replaces it', returnsOf(['b'], 'a', true).length === 0 && returnsOf(['b', 'b'], 'a', true).join() === 'b' && returnsOf(['a', 'b'], 'a', true).join() === 'b');
 
 if (failures > 0) throw new Error(`${failures} of ${checks} check(s) failed`);
 console.log(`\nall ${checks} passed`);

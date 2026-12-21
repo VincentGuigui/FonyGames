@@ -420,6 +420,8 @@ export type ClientMessage =
   | { t: 'pong-special'; d: { roundId: number; owner: PlayerId } }
   /** Brick Pong: a ball got past my paddle. */
   | { t: 'pong-miss'; d: { roundId: number } }
+  /** Brick Pong: a ball of `owner`'s got past my paddle; it goes back to them. */
+  | { t: 'pong-lost'; d: { roundId: number; owner: PlayerId } }
   /** Beach Hunt: swipe segments dug since the last batch, `[x, y, dx, dy, shovel ? 1 : 0]` each (beach-hunt.md §6). */
   | { t: 'beach-dig'; d: { roundId: number; digs: number[][] } }
   /** Beach Hunt: a tool's action on an object (or `grab` / `drop` with the hand), and where for a sweep over scattered coins. */
@@ -1465,6 +1467,8 @@ export type ServerMessage =
   | { t: 'vortex'; s: number; d: VortexState }
   | { t: 'brick-pong'; s: number; d: PongState }
   | { t: 'brick-pong-ball'; s: number; d: { roundId: number; to: PlayerId; ball: PongBall } }
+  /** Relayed: `to` serves a ball again, one of theirs the other lost. */
+  | { t: 'brick-pong-serve'; s: number; d: { roundId: number; to: PlayerId } }
   | { t: 'popcorn'; s: number; d: PopcornState }
   | { t: 'puff-up'; s: number; d: PuffState }
   | { t: 'core-breaker'; s: number; d: CoreState }
@@ -2241,6 +2245,7 @@ const CLIENT_TYPES = new Set([
   'pong-pass',
   'pong-special',
   'pong-miss',
+  'pong-lost',
   'popcorn-count',
   'puff-result',
   'core-shot',

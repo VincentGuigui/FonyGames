@@ -1,6 +1,6 @@
 import { PONG_CAP_MS, PONG_COUNTDOWN_MS, PONG_EFFECT_MS, PONG_LIVES, PONG_SPECIAL_MIN_GAP_MS, type PongBall, type ServerMessage } from '../shared/protocol';
 import { FIELD_W, cleanBall, drawKind, mirror, targetOf } from '../shared/brickPong';
-import { onMiss, onPass, onPlayerGone, onSpecial, startBrickPong, tick, type BrickPong, type Ctx } from './brickPong';
+import { onLost, onMiss, onPass, onPlayerGone, onSpecial, startBrickPong, tick, type BrickPong, type Ctx } from './brickPong';
 
 /** Brick Pong's referee and shared rules. Spec: docs/specs/games/brick-pong.md §2, §6–§8 */
 
@@ -72,6 +72,17 @@ await onPass(h.ctx, A, 1, { x: 'junk' });
 await onPass(h.ctx, 'stranger', 1, across);
 await onPass(h.ctx, A, 9, across);
 check('junk, a stranger and a stale round are not relayed', h.sent.length === 0);
+
+console.log('\na ball lost behind the other paddle (§2)');
+h.sent.length = 0;
+await onLost(h.ctx, B, 1, A);
+const back = h.sent[0];
+check('a ball of A\'s that B missed goes back to A, to serve again', back?.t === 'brick-pong-serve' && back.d.to === A && h.state().players[B]?.lives === PONG_LIVES);
+h.sent.length = 0;
+await onLost(h.ctx, B, 1, B);
+await onLost(h.ctx, 'stranger', 1, A);
+await onLost(h.ctx, B, 9, A);
+check('not one\'s own, nor from a stranger or a stale round', h.sent.length === 0);
 
 console.log('\ndraws (§2.2)');
 const narrow = await playing([0.45]);
