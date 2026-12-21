@@ -1,0 +1,50 @@
+/* Core Breaker. Spec: docs/specs/games/core-breaker.md §4 */
+
+.core {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 50%, #2a1a3d, #0d0a16 75%);
+  color: #fff;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.core__arena {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.core__toast {
+  position: absolute;
+  top: 4.5rem;
+  left: 50%;
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  translate: -50% 0;
+  font-weight: 800;
+  white-space: nowrap;
+  color: #1d1630;
+  background: #ffc400;
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.core__countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-size: min(30cqw, 9rem);
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}

@@ -9,7 +9,7 @@
 | **Round length** | 1–3 min (ends when the core breaks, capped at 3 min) |
 | **Inputs** | touch |
 | **Accent colour** | `#FF6B00` |
-| **Status** | 📝 draft |
+| **Status** | 🚧 building |
 
 ## 1. Pitch
 
@@ -147,18 +147,13 @@ Shots and game events, relayed within the room for the round. Nothing stored.
 
 ## 11. Accessibility
 
-- Brick kinds differ by look as well as colour: steel is hatched, gold carries a ★.
+- Brick kinds differ by look as well as colour: steel has a light line along it, gold a white spark.
 - Every bonus is announced as text (a toast and a live region).
-- Reduced motion: no screen shake, no trails.
+- Reduced motion: the core does not pulse when hit.
 
-## 12. Open questions
+## 12. Decisions
 
-1. **The core**: one shared core, the last hit wins (the default here) — or
-   each player their own count, first to 30 wins?
-2. **A ball on the core**: it bursts after its hit (default), or bounces on and
-   may hit again?
-3. **Launcher**: fixed at its seat, aim only (default) — or does it also slide
-   along its stretch of the edge?
-4. **Broken bricks**: stay broken for the round (default), or grow back after a
-   while so the core never stays open?
-5. **Bonuses**: the four of §2.1 — any to add or drop? No malus here.
+Taken with the maintainer: one shared core, the last hit wins; a ball bursts on
+the core; launchers are fixed, aim only; broken bricks stay broken; the four
+bonuses of §2.1, no malus. Numbers to tune at playtest: speeds, ring shares, the
+30 hits, the 3 min cap.

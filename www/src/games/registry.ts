@@ -36,6 +36,7 @@ import { CARD as VORTEX_CARD } from './vortex/card';
 import { CARD as BRICK_PONG_CARD } from './brick-pong/card';
 import { CARD as POPCORN_CARD } from './popcorn/card';
 import { CARD as PUFF_CARD } from './puff-up/card';
+import { CARD as CORE_CARD } from './core-breaker/card';
 import { CARD as TALE_CLASH_CARD } from './tale-clash/card';
 import { CARD as BEACH_HUNT_CARD } from './beach-hunt/card';
 import { CARD as ORBIT_HOP_CARD } from './orbit-hop/card';
@@ -93,6 +94,7 @@ export const GAMES: GameCard[] = [
   BRICK_PONG_CARD,
   POPCORN_CARD,
   PUFF_CARD,
+  CORE_CARD,
   TALE_CLASH_CARD,
   BEACH_HUNT_CARD,
   ORBIT_HOP_CARD,
