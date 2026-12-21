@@ -432,6 +432,12 @@ export type ClientMessage =
   | { t: 'orbit-ball'; d: { roundId: number; ball: OrbitBall } }
   /** Puff Up: I let go of balloon `index` (or it burst) at `size` (puff-up.md §6). */
   | { t: 'puff-result'; d: { roundId: number; index: number; size: number } }
+  /** Core Breaker: I fired at `aim` (core-breaker.md §6). */
+  | { t: 'core-shot'; d: { roundId: number; aim: number } }
+  /** Core Breaker: my ball broke this brick. */
+  | { t: 'core-brick'; d: { roundId: number; ring: number; slot: number } }
+  /** Core Breaker: my ball touched the core. */
+  | { t: 'core-hit'; d: { roundId: number } }
   /** Popcorn: how many I have caught so far (popcorn.md §6). */
   | { t: 'popcorn-count'; d: { roundId: number; caught: number } }
   | { t: 'tentacules-let-go'; d: { roundId: number; arms: number[] } }
@@ -1461,6 +1467,9 @@ export type ServerMessage =
   | { t: 'brick-pong-ball'; s: number; d: { roundId: number; to: PlayerId; ball: PongBall } }
   | { t: 'popcorn'; s: number; d: PopcornState }
   | { t: 'puff-up'; s: number; d: PuffState }
+  | { t: 'core-breaker'; s: number; d: CoreState }
+  /** A shot, relayed for every phone to draw: fired by `id` at round time `at`. */
+  | { t: 'core-shot'; s: number; d: CoreShot }
   | { t: 'orbit-hop'; s: number; d: OrbitState }
   /** A player's ball, relayed as they sent it: the phones fly it on from there. */
   | { t: 'orbit-ball'; s: number; d: { roundId: number; id: PlayerId; ball: OrbitBall } }
@@ -2234,6 +2243,9 @@ const CLIENT_TYPES = new Set([
   'pong-miss',
   'popcorn-count',
   'puff-result',
+  'core-shot',
+  'core-brick',
+  'core-hit',
   'orbit-height',
   'orbit-ball',
   'tale-pick',
@@ -4374,6 +4386,44 @@ export type PuffState = {
   solo: boolean;
   winner: PlayerId | null;
 };
+
+/* ── Core Breaker ──────────────────────────────────────────────────────────────
+ * Spec: docs/specs/games/core-breaker.md
+ *
+ * Every phone builds the same arena from the seed and turns its rings with the
+ * round's clock; each runs its own balls. The referee keeps the bricks, the
+ * core, the bonuses and the clock.
+ */
+
+export const CORE_MIN_PLAYERS = PLAYERS['core-breaker'][0];
+export const CORE_MAX_PLAYERS = PLAYERS['core-breaker'][1];
+export const CORE_ROUND_MS = 180_000;
+export const CORE_COUNTDOWN_MS = 3000;
+
+export type CoreBonusState = { triple: boolean; fire: boolean; longUntil: number; rapidUntil: number };
+
+export type CoreState = {
+  roundId: number;
+  phase: 'playing' | 'done';
+  seed: number;
+  startsAt: number;
+  endsAt: number;
+  /** Everyone round the edge, seat 0 first. */
+  seats: PlayerId[];
+  /** Per ring, a bit per broken brick. */
+  broken: number[];
+  /** Each player's hits on the core. */
+  hits: Record<PlayerId, number>;
+  bonus: Record<PlayerId, CoreBonusState>;
+  /** The latest bonus drawn, to announce: `n` counts draws. */
+  draw: { n: number; id: PlayerId; bonus: 'triple' | 'fire' | 'long' | 'rapid' } | null;
+  solo: boolean;
+  winner: PlayerId | null;
+  /** When the core broke, or null. */
+  brokeAt: number | null;
+};
+
+export type CoreShot = { roundId: number; id: PlayerId; aim: number; at: number; triple: boolean; fire: boolean; life: number };
 
 /* ── Tale Clash ────────────────────────────────────────────────────────────────
  * Spec: docs/specs/games/tale-clash.md

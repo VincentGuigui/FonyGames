@@ -206,6 +206,17 @@ import {
   type PuffUp,
 } from './puffUp';
 import {
+  nextDeadline as coreDeadline,
+  onBrick as onCoreBrick,
+  onHit as onCoreHit,
+  onShot as onCoreShot,
+  startCoreBreaker,
+  tick as coreTick,
+  toState as coreToState,
+  type CoreBreaker,
+  type Ctx as CoreCtx,
+} from './coreBreaker';
+import {
   nextDeadline as orbitDeadline,
   onBall as onOrbitBall,
   onPlayerGone as orbitPlayerGone,
@@ -818,6 +829,21 @@ export class Room extends DurableObject<Env> {
         if (id) await onOrbitBall(this.#orbitCtx(), id, msg.d.roundId, msg.d.ball);
         return;
       }
+      case 'core-shot': {
+        const id = this.#idOf(ws);
+        if (id) await onCoreShot(this.#coreCtx(), id, msg.d.roundId, msg.d.aim);
+        return;
+      }
+      case 'core-brick': {
+        const id = this.#idOf(ws);
+        if (id) await onCoreBrick(this.#coreCtx(), id, msg.d.roundId, msg.d.ring, msg.d.slot);
+        return;
+      }
+      case 'core-hit': {
+        const id = this.#idOf(ws);
+        if (id) await onCoreHit(this.#coreCtx(), id, msg.d.roundId);
+        return;
+      }
       case 'puff-result': {
         const id = this.#idOf(ws);
         if (id) await onPuffResult(this.#puffCtx(), id, msg.d.roundId, msg.d.index, msg.d.size);
@@ -1087,6 +1113,12 @@ export class Room extends DurableObject<Env> {
       await this.#rearm();
       return;
     }
+    const coring = await this.#core();
+    if (coring && coring.phase !== 'done' && Date.now() >= coreDeadline(coring)) {
+      await coreTick(this.#coreCtx());
+      await this.#rearm();
+      return;
+    }
 
     const popping = await this.#popcorn();
     if (popping && popping.phase !== 'done' && Date.now() >= popcornDeadline(popping)) {
@@ -1340,6 +1372,8 @@ export class Room extends DurableObject<Env> {
     if (popping && popping.phase !== 'done') return;
     const puffing = await this.#puff();
     if (puffing && puffing.phase !== 'done') return;
+    const coring = await this.#core();
+    if (coring && coring.phase !== 'done') return;
     const orbiting = await this.#orbit();
     if (orbiting && orbiting.phase !== 'done') return;
     const clashing = await this.#tale();
@@ -1410,6 +1444,7 @@ export class Room extends DurableObject<Env> {
       || mode === 'pong'
       || mode === 'popcorn'
       || mode === 'puff'
+      || mode === 'core'
       || mode === 'tale'
       || mode === 'beach'
       || mode === 'orbit'
@@ -1453,6 +1488,7 @@ export class Room extends DurableObject<Env> {
       else if (mode === 'pong') started = await startBrickPong(this.#pongCtx(), roundId, ids, solo);
       else if (mode === 'popcorn') started = await startPopcorn(this.#popcornCtx(), roundId, ids, solo);
       else if (mode === 'puff') started = await startPuffUp(this.#puffCtx(), roundId, ids, solo);
+      else if (mode === 'core') started = await startCoreBreaker(this.#coreCtx(), roundId, ids, solo);
       else if (mode === 'orbit') started = await startOrbitHop(this.#orbitCtx(), roundId, ids, solo, orbit);
       else if (mode === 'tale') started = await startTaleClash(this.#taleCtx(), roundId, ids, solo);
       else if (mode === 'beach') started = await startBeachHunt(this.#beachCtx(), roundId, ids, solo);
@@ -1533,7 +1569,7 @@ export class Room extends DurableObject<Env> {
       this.#send(ws, { t: 'error', d: { code: 'bad-message', message: 'Game unavailable' } });
       return;
     }
-    for (const key of ['duel', 'bomb', 'steady', 'rush', 'hunt', 'spill', 'siege', 'sling', 'chase', 'grid', 'squash', 'neon', 'taptap', 'taps100', 'ufo-hunt', 'abduct', 'tiles', 'gravity', 'asteroid', 'color-match', 'color-hunt', 'math', 'tilt', 'scream', 'dark', 'tttt', 'fighter', 'crowd', 'rhino', 'jump', 'blink', 'merge', 'tentacules', 'vortex', 'brick-pong', 'popcorn', 'puff-up', 'tale-clash', 'beach-hunt', 'orbit-hop', 'roundId', 'scores', 'lobbyOptions']) {
+    for (const key of ['duel', 'bomb', 'steady', 'rush', 'hunt', 'spill', 'siege', 'sling', 'chase', 'grid', 'squash', 'neon', 'taptap', 'taps100', 'ufo-hunt', 'abduct', 'tiles', 'gravity', 'asteroid', 'color-match', 'color-hunt', 'math', 'tilt', 'scream', 'dark', 'tttt', 'fighter', 'crowd', 'rhino', 'jump', 'blink', 'merge', 'tentacules', 'vortex', 'brick-pong', 'popcorn', 'puff-up', 'core-breaker', 'tale-clash', 'beach-hunt', 'orbit-hop', 'roundId', 'scores', 'lobbyOptions']) {
       await this.ctx.storage.delete(key);
     }
     await this.#beachCtx().clearDigs();
@@ -1965,6 +2001,22 @@ export class Room extends DurableObject<Env> {
         const answer = await this.env.BOARDS.get(this.env.BOARDS.idFromName('global')).sync('orbit-hop', code, places, reached);
         return { crowd: answer.crowd as [number, number][], milestones: answer.milestones as [number, number][] };
       },
+    };
+  }
+
+  async #core(): Promise<CoreBreaker | null> {
+    return (await this.ctx.storage.get<CoreBreaker>('core-breaker')) ?? null;
+  }
+
+  #coreCtx(): CoreCtx {
+    return {
+      now: () => Date.now(),
+      nextSeq: () => this.#nextSeq(),
+      broadcast: (msg) => this.#broadcast(msg),
+      load: () => this.#core(),
+      save: (s) => this.ctx.storage.put('core-breaker', s),
+      setAlarm: () => this.#rearm(),
+      random: () => Math.random(),
     };
   }
 
@@ -2573,6 +2625,12 @@ export class Room extends DurableObject<Env> {
       this.#send(ws, { t: 'orbit-hop', s: this.#nextSeq(), d: orbitToState(orbiting) });
     }
 
+    /* Core Breaker: the arena as it stands, so a phone that comes back carries on. */
+    const coringBack = await this.#core();
+    if (coringBack && coringBack.phase !== 'done') {
+      this.#send(ws, { t: 'core-breaker', s: this.#nextSeq(), d: coreToState(coringBack) });
+    }
+
     /* Puff Up: the seed, the clock and everyone's results, so a phone that comes back carries on. */
     const puffingBack = await this.#puff();
     if (puffingBack && puffingBack.phase !== 'done') {
@@ -2940,6 +2998,8 @@ export class Room extends DurableObject<Env> {
     if (popping && popping.phase !== 'done') return popcornDeadline(popping);
     const puffing = await this.#puff();
     if (puffing && puffing.phase !== 'done') return puffDeadline(puffing);
+    const coring = await this.#core();
+    if (coring && coring.phase !== 'done') return coreDeadline(coring);
 
     const orbiting = await this.#orbit();
     if (orbiting && orbiting.phase !== 'done') return orbitDeadline(orbiting);
