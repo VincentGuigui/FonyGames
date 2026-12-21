@@ -12,16 +12,16 @@ import {
   BALL_LIFE_MS,
   BONUSES,
   CORE_HITS,
-  IN_FLIGHT,
   LONG_FOR_MS,
   LONG_LIFE_MS,
   RAPID_FOR_MS,
   RAPID_GAP_MS,
-  RAPID_IN_FLIGHT,
   RINGS,
   SHOT_GAP_MS,
+  breakableLeft,
   bricksIn,
   buildArena,
+  inFlightCap,
   isBroken,
 } from '../shared/coreBreaker';
 
@@ -102,7 +102,7 @@ export async function onShot(ctx: Ctx, id: PlayerId, roundId: number, aim: unkno
   const rapid = now < bonus.rapidUntil + SLACK_MS;
   const alive = flights.filter((f) => now < f.at + f.life + SLACK_MS);
   if (now - (s.lastShot[id] ?? 0) < (rapid ? RAPID_GAP_MS : SHOT_GAP_MS) - SLACK_MS / 2) return;
-  if (alive.length >= (rapid ? RAPID_IN_FLIGHT : IN_FLIGHT) + 1) return;
+  if (alive.length >= inFlightCap(rapid, breakableLeft(buildArena(s.seed), s.broken)) + 1) return;
   const life = now < bonus.longUntil + SLACK_MS ? LONG_LIFE_MS : BALL_LIFE_MS;
   const triple = bonus.triple;
   const fire = bonus.fire;

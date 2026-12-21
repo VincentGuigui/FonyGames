@@ -1,7 +1,7 @@
 /**
  * Core Breaker's arena and ball physics. Spec: docs/specs/games/core-breaker.md §2
  *
- * Pure, shared by the phones and the referee: the ten rings a seed builds, how
+ * Pure, shared by the phones and the referee: the five rings a seed builds, how
  * they turn with the round's clock, where the seats are, and how a ball moves,
  * bounces and breaks bricks. World coordinates: the rings fill the unit circle,
  * the arena's wall stands further out at `WALL_R`, y pointing down (as on a canvas), angles in radians.
@@ -11,17 +11,17 @@ export type BrickKind = 'brick' | 'steel' | 'gold';
 export type Bonus = 'triple' | 'fire' | 'long' | 'rapid';
 export const BONUSES: readonly Bonus[] = ['triple', 'fire', 'long', 'rapid'];
 
-export const RINGS = 10;
+export const RINGS = 5;
 export const CORE_R = 0.1;
 export const RING_W = 0.06;
 const RING_FIRST = 0.16;
-const RING_STEP = 0.07;
+const RING_STEP = 0.14;
 export const CORE_HITS = 30;
 
 export const BALL_R = 0.022;
 export const BALL_SPEED = 1.1;
-export const BALL_LIFE_MS = 5000;
-export const LONG_LIFE_MS = 8000;
+export const BALL_LIFE_MS = 10_000;
+export const LONG_LIFE_MS = 16_000;
 export const LONG_FOR_MS = 10_000;
 export const RAPID_FOR_MS = 8000;
 export const SHOT_GAP_MS = 600;
@@ -53,15 +53,15 @@ export function rng(seed: number): () => number {
  * Ring `k`'s turn, degrees a second: the innermost fastest, each one out a
  * little slower, along a curve — and the outermost turning the other way.
  */
-export const ringSpeed = (k: number): number => (k === RINGS - 1 ? -20 : 36 * 0.82 ** k);
+export const ringSpeed = (k: number): number => (k === RINGS - 1 ? -20 : 36 * 0.67 ** k);
 
 /** Ring `k` (0 inside) has this many bricks. */
-export const bricksIn = (k: number): number => 10 + 2 * k;
+export const bricksIn = (k: number): number => 10 + 4 * k;
 
 export function buildArena(seed: number): Arena {
   const r = rng(seed);
   return Array.from({ length: RINGS }, (_, k) => {
-    const steel = 0.32 - 0.02 * k;
+    const steel = 0.7 * (0.32 - 0.04 * k);
     const kinds = Array.from({ length: bricksIn(k) }, (): BrickKind => {
       const p = r();
       return p < steel ? 'steel' : p < steel + 0.1 ? 'gold' : 'brick';
@@ -78,6 +78,13 @@ export function buildArena(seed: number): Arena {
     };
   });
 }
+
+/** Is any brick still standing that a ball can break? Once none is, balls are unlimited. */
+export const breakableLeft = (arena: Arena, broken: readonly number[]): boolean =>
+  arena.some((ring, k) => ring.kinds.some((kind, slot) => kind !== 'steel' && !isBroken(broken, k, slot)));
+
+/** How many balls a player may have in flight: unlimited once nothing breakable is left. */
+export const inFlightCap = (rapid: boolean, breakable: boolean): number => (!breakable ? Infinity : rapid ? RAPID_IN_FLIGHT : IN_FLIGHT);
 
 /** How far ring `ring` has turned `ms` into the round. */
 export const ringAngle = (ring: Ring, ms: number): number => ring.phase + (ring.speed * ms) / 1000;

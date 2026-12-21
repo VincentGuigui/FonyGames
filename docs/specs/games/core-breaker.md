@@ -14,9 +14,8 @@
 ## 1. Pitch
 
 Everyone sits around one round arena, each with a ball launcher on its edge; every
-phone shows its own launcher at the bottom. In the middle, a core hides behind ten
-rings of bricks, each ring turning the other way from its neighbours. Fire, watch
-the balls ricochet for five seconds, break a way in, and land the hits that crack
+phone shows its own launcher at the bottom. In the middle, a core hides behind five
+rings of turning bricks. Fire, watch the balls ricochet for ten seconds, break a way in, and land the hits that crack
 the core.
 
 ## 2. Core loop
@@ -26,12 +25,14 @@ the core."* — aim and let go to fire; gold bricks give you a bonus; grey brick
 never break.
 
 1. The host starts; the referee draws one seed. Every phone builds the same arena
-   from it (`shared/coreBreaker.ts`): ten rings, each a ring of bricks of three
+   from it (`shared/coreBreaker.ts`): five rings, each a ring of bricks of three
    kinds, and the players' seats, evenly spaced around the edge. 3·2·1.
 2. **Aim and fire**: drag anywhere on the screen to aim the launcher (a dotted
    guide shows the first stretch of the path); let go to fire. Up to **3 balls**
-   in flight per player, **0.6 s** between shots.
-3. **A ball lives 5 s**, bouncing without limit — off bricks and off the arena's
+   in flight per player, **0.6 s** between shots; the balls still in hand are
+   stacked beside the launcher (no number). Once **no breakable brick is left**,
+   balls are unlimited — the stack turns gold.
+3. **A ball lives 10 s**, bouncing without limit — off bricks and off the arena's
    outer wall — then fades out.
 4. **The rings turn**, slower and slower from the centre out, the outermost the
    other way (§2.2); the same on every phone (they turn with the round's clock).
@@ -55,7 +56,7 @@ launcher.
 | --- | --- |
 | **Triple** | Your next shot fires three balls in a fan |
 | **Fireball** | Your next ball goes straight through breakable bricks (bounces off steel) |
-| **Long life** | Your balls live 8 s instead of 5, for 10 s |
+| **Long life** | Your balls live 16 s instead of 10, for 10 s |
 | **Rapid fire** | No wait between shots, and 5 in flight, for 8 s |
 
 Drawn by the referee, announced with a toast to everyone ("Fireball for Ana!").
@@ -68,12 +69,13 @@ that its own seat is at the bottom, and scales it so that its launcher sits at
 the bottom of the screen and the rings span the width — the wall's sides may run
 off screen; a seat off screen keeps its name and hits held at the edge.
 
-- Core radius 0.1. Ten rings from 0.16 to 0.86, each 0.06 thick with a small gap
-  between rings; ring *k* (1 inside, 10 outside) has `8 + 2k` bricks.
-- Kinds, drawn from the seed per ring: about 70 % breakable, 20 % steel, 10 %
-  gold — more steel in the inner rings, so the last stretch is the hardest.
-- Rings turn along a curve: the innermost at 36° a second, each ring out 18 %
-  slower (down to about 7° a second), and the outermost the other way, at 20°.
+- Core radius 0.1. Five rings from 0.16 to 0.78, each 0.06 thick with a wide
+  gap between rings; ring *k* (0 inside, 4 outside) has `10 + 4k` bricks.
+- Kinds, drawn from the seed per ring: steel from about 22 % (innermost) down
+  to 11 % (outermost), 10 % gold, the rest breakable — more steel inside, so the
+  last stretch is the hardest.
+- Rings turn along a curve: the innermost at 36° a second, each ring out a third
+  slower (down to about 11° a second), and the outermost the other way, at 20°.
 - Balls start at their launcher and fly at 1.1 a second. They do not collide
   with each other, and pass over other launchers.
 
@@ -86,7 +88,9 @@ off screen; a seat off screen keeps its name and hits held at the edge.
 ## 4. Screens
 
 Lobby → countdown → round → results. Portrait, the arena fills the width; the
-status bar shows the clock and the core's hits left. Results: the winner (or the
+status bar shows the clock and the core's hits left. Every sound is glass and
+crystal: a high ping to fire, a tinkle for a brick, a ring off steel, a chime for
+gold, a bell on the core, a shatter when it breaks. Results: the winner (or the
 solo time) and every player's hits on the core.
 
 ```
@@ -138,8 +142,7 @@ mine that hits it bounces, which is fair enough at this pace.
 ## 8. Anti-cheat
 
 The referee takes a brick only if it stands, and a core hit only if the player
-has a ball that could be alive (one hit per shot fired in the last 8 s, none
-faster than 0.3 s apart). A party game, between people sitting round one table.
+has a ball that could be alive (one hit per ball fired and still alive). A party game, between people sitting round one table.
 
 ## 9. Safety
 

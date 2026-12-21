@@ -8,15 +8,15 @@ import {
   BALL_R,
   CORE_HITS,
   CORE_R,
-  IN_FLIGHT,
   LAUNCH_R,
   LONG_LIFE_MS,
   RAPID_GAP_MS,
-  RAPID_IN_FLIGHT,
   SHOT_GAP_MS,
   WALL_R,
   advance,
+  breakableLeft,
   buildArena,
+  inFlightCap,
   clampAim,
   isBroken,
   ringAngle,
@@ -46,7 +46,7 @@ import './core-breaker.css';
 
 /** Seat colours round the edge, seat 0 first. */
 const SEAT = ['#FF6B00', '#5EEAD4', '#F472B6', '#FACC15', '#60A5FA', '#A3E635', '#C084FC', '#FB7185'];
-const BRICK = ['#7C5CFF', '#60A5FA', '#5EEAD4', '#A3E635', '#FACC15', '#FB923C', '#F472B6', '#C084FC', '#818CF8', '#38BDF8'];
+const BRICK = ['#7C5CFF', '#60A5FA', '#5EEAD4', '#A3E635', '#F472B6'];
 /** A brick I broke shows broken this long before the referee's word comes back. */
 const HOPE_MS = 1500;
 
@@ -269,7 +269,7 @@ function Party({ card, state, me, shots, avatarOf, nameOf, connected, now, send 
     const rapid = !!bonus && t < bonus.rapidUntil;
     const at = performance.now();
     if (at - lastShot.current < (rapid ? RAPID_GAP_MS : SHOT_GAP_MS)) return;
-    if (mine.current.length >= (rapid ? RAPID_IN_FLIGHT : IN_FLIGHT)) return;
+    if (mine.current.length >= inFlightCap(rapid, breakableLeft(arena, broken()))) return;
     lastShot.current = at;
     const ms = roundMs();
     const angle = Math.atan2(w.y - Math.sin(mySeat) * LAUNCH_R, w.x - Math.cos(mySeat) * LAUNCH_R);
@@ -327,7 +327,9 @@ function Party({ card, state, me, shots, avatarOf, nameOf, connected, now, send 
           return out.alive;
         });
       }
-      draw(canvas.current, { arena, broken: b, t, turn, s, me, mine: mine.current, theirs: theirs.current, aim: aim.current, mySeat, flash: flash.current, reduced, ...helpers.current });
+      const bonusNow = s.bonus[me];
+      const cap = inFlightCap(!!bonusNow && nowRef.current() < bonusNow.rapidUntil, breakableLeft(arena, b));
+      draw(canvas.current, { arena, broken: b, t, turn, s, me, stock: cap === Infinity ? Infinity : Math.max(0, cap - mine.current.length), mine: mine.current, theirs: theirs.current, aim: aim.current, mySeat, flash: flash.current, reduced, ...helpers.current });
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
@@ -385,6 +387,8 @@ type Scene = {
   turn: number;
   s: CoreState;
   me: string;
+  /** Balls I may still fire now; Infinity once nothing breakable is left. */
+  stock: number;
   mine: Flying[];
   theirs: Flying[];
   aim: { x: number; y: number } | null;
@@ -528,6 +532,16 @@ function draw(el: HTMLCanvasElement | null, sc: Scene): void {
   for (const f of sc.theirs) ball(f, SEAT[sc.s.seats.indexOf(f.owner) % SEAT.length] as string);
   for (const f of sc.mine) ball(f, '#fff');
   g.restore();
+
+  // My balls in hand, stacked beside my launcher: a full golden stack once they are unlimited.
+  const unlimited = sc.stock === Infinity;
+  const br = BALL_R * R * 1.15;
+  for (let i = 0; i < (unlimited ? 5 : sc.stock); i++) {
+    g.beginPath();
+    g.arc(cx + 0.2 * R, cy + (LAUNCH_R + 0.04) * R - i * br * 2.15, br, 0, Math.PI * 2);
+    g.fillStyle = unlimited ? '#FFC400' : '#fff';
+    g.fill();
+  }
 
   // Everyone's hits, upright, just inside their launcher — held on screen when their seat is off it.
   g.font = '700 15px system-ui, sans-serif';

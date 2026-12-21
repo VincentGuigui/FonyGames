@@ -89,6 +89,20 @@ console.log('\nbonuses (§2.1)');
   check('which fires three, and spends it', s?.t === 'core-shot' && s.d.triple && t.s().bonus[A]?.triple === false);
 }
 
+{
+  const t = harness(0.9);
+  await startCoreBreaker(t.ctx, 1, [A]);
+  t.advance(CORE_COUNTDOWN_MS + 10);
+  const all = buildArena(t.s().seed).flatMap((r, k) => r.kinds.map((kind, slot) => ({ k, slot, kind }))).filter((b) => b.kind !== 'steel');
+  for (const b of all) await onBrick(t.ctx, A, 1, b.k, b.slot);
+  t.sent.length = 0;
+  for (let i = 0; i < 8; i++) {
+    t.advance(SHOT_GAP_MS);
+    await onShot(t.ctx, A, 1, 0);
+  }
+  check('nothing breakable left: as many balls as you like', t.sent.filter((m) => m.t === 'core-shot').length === 8);
+}
+
 console.log('\nthe core (§2)');
 await onHit(h.ctx, B, 1);
 check('no ball in flight, no hit', h.s().hits[B] === 0);

@@ -1,7 +1,7 @@
 /**
- * Core Breaker's sounds, synthesised so they cost no file: a shot, a brick
- * breaking, steel ringing, a gold chime, the core taking a hit, and the core
- * breaking. Spec: docs/specs/games/core-breaker.md §4
+ * Core Breaker's sounds, synthesised so they cost no file, all glass and
+ * crystal: a shot, a brick breaking, steel ringing, a gold chime, the core
+ * taking a hit, and the core shattering. Spec: docs/specs/games/core-breaker.md §4
  */
 
 let context: AudioContext | null = null;
@@ -71,16 +71,27 @@ function crunch(len: number, vol: number, cutoff: number): void {
   src.stop(t + len + 0.02);
 }
 
-export const shot = (): void => tone('square', 320, 760, 0.07, 0.05);
-export const broke = (): void => crunch(0.09, 0.35, 1800);
-export const clink = (): void => tone('triangle', 2400, 2200, 0.08, 0.05);
-export const gold = (): void => [1, 1.25, 1.5].forEach((m, i) => tone('triangle', 880 * m, 880 * m, 0.12, 0.08, i * 0.06));
+/** A struck glass: a pure tone with its bright, slightly out-of-tune partials, ringing out. */
+function bell(f: number, len: number, vol: number, at = 0): void {
+  tone('sine', f, f, len, vol, at);
+  tone('sine', f * 2.76, f * 2.76, len * 0.6, vol * 0.45, at);
+  tone('sine', f * 5.4, f * 5.4, len * 0.35, vol * 0.2, at);
+}
+
+export const shot = (): void => tone('sine', 1400, 2200, 0.08, 0.05);
+export function broke(): void {
+  const f = 1800 + Math.random() * 900;
+  bell(f, 0.22, 0.07);
+  bell(f * 1.5, 0.15, 0.04, 0.03);
+  crunch(0.04, 0.08, 6000);
+}
+export const clink = (): void => bell(3200, 0.12, 0.035);
+export const gold = (): void => [1, 1.25, 1.5, 2].forEach((m, i) => bell(1320 * m, 0.35, 0.05, i * 0.07));
 export function coreHit(): void {
-  tone('sine', 180, 60, 0.22, 0.3);
-  tone('triangle', 660, 520, 0.12, 0.06, 0.02);
+  bell(880, 0.6, 0.1);
+  bell(1320, 0.45, 0.05, 0.02);
 }
 export function shattered(): void {
-  crunch(0.7, 0.6, 600);
-  tone('sine', 120, 35, 0.8, 0.35);
-  [1, 1.5, 2].forEach((m, i) => tone('triangle', 520 * m, 520 * m, 0.3, 0.08, 0.15 + i * 0.1));
+  crunch(0.5, 0.25, 5000);
+  [1, 1.26, 1.5, 2, 2.52, 3].forEach((m, i) => bell(660 * m, 0.9, 0.06, i * 0.05 + Math.random() * 0.03));
 }
