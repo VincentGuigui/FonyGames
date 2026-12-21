@@ -3,8 +3,8 @@
  *
  * Pure, shared by the phones and the referee: the ten rings a seed builds, how
  * they turn with the round's clock, where the seats are, and how a ball moves,
- * bounces and breaks bricks. World coordinates: the arena is the unit circle,
- * y pointing down (as on a canvas), angles in radians.
+ * bounces and breaks bricks. World coordinates: the rings fill the unit circle,
+ * the arena's wall stands further out at `WALL_R`, y pointing down (as on a canvas), angles in radians.
  */
 
 export type BrickKind = 'brick' | 'steel' | 'gold';
@@ -19,7 +19,7 @@ const RING_STEP = 0.07;
 export const CORE_HITS = 30;
 
 export const BALL_R = 0.022;
-export const BALL_SPEED = 0.95;
+export const BALL_SPEED = 1.1;
 export const BALL_LIFE_MS = 5000;
 export const LONG_LIFE_MS = 8000;
 export const LONG_FOR_MS = 10_000;
@@ -28,8 +28,9 @@ export const SHOT_GAP_MS = 600;
 export const RAPID_GAP_MS = 150;
 export const IN_FLIGHT = 3;
 export const RAPID_IN_FLIGHT = 5;
-/** Where a launcher stands, and how far from straight in it may aim. */
-export const LAUNCH_R = 0.93;
+/** The arena's outer wall, where a launcher stands, and how far from straight in it may aim. */
+export const WALL_R = 1.6;
+export const LAUNCH_R = 1.52;
 export const AIM_SPREAD = (75 * Math.PI) / 180;
 /** A triple shot's fan, either side of the aim. */
 export const TRIPLE_FAN = (12 * Math.PI) / 180;
@@ -48,6 +49,12 @@ export function rng(seed: number): () => number {
   };
 }
 
+/**
+ * Ring `k`'s turn, degrees a second: the innermost fastest, each one out a
+ * little slower, along a curve — and the outermost turning the other way.
+ */
+export const ringSpeed = (k: number): number => (k === RINGS - 1 ? -20 : 36 * 0.82 ** k);
+
 /** Ring `k` (0 inside) has this many bricks. */
 export const bricksIn = (k: number): number => 10 + 2 * k;
 
@@ -61,13 +68,13 @@ export function buildArena(seed: number): Arena {
     });
     // Never a ring of steel all round, nor one with no way through at all.
     if (!kinds.some((x) => x !== 'steel')) kinds[0] = 'brick';
-    const degrees = 10 + r() * 20;
+    const degrees = ringSpeed(k);
     return {
       inner: RING_FIRST + k * RING_STEP,
       outer: RING_FIRST + k * RING_STEP + RING_W,
       kinds,
       phase: r() * Math.PI * 2,
-      speed: ((k % 2 ? -1 : 1) * degrees * Math.PI) / 180,
+      speed: (degrees * Math.PI) / 180,
     };
   });
 }
@@ -141,7 +148,7 @@ export function advance(b: Ball, arena: Arena, broken: number[], from: number, t
       hits.push({ kind: 'core' });
       return { hits, alive: false };
     }
-    if (d + BALL_R >= 1) {
+    if (d + BALL_R >= WALL_R) {
       away(b, b.x / d, b.y / d, -1);
       b.x = px;
       b.y = py;

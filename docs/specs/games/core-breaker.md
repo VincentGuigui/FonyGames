@@ -31,10 +31,10 @@ never break.
 2. **Aim and fire**: drag anywhere on the screen to aim the launcher (a dotted
    guide shows the first stretch of the path); let go to fire. Up to **3 balls**
    in flight per player, **0.6 s** between shots.
-3. **A ball lives 5 s**, bouncing without limit — off bricks, off the arena's
-   outer wall, off the core — then fades out.
-4. **The rings turn**, each at its own speed, in alternate directions; the same
-   on every phone (they turn with the round's clock).
+3. **A ball lives 5 s**, bouncing without limit — off bricks and off the arena's
+   outer wall — then fades out.
+4. **The rings turn**, slower and slower from the centre out, the outermost the
+   other way (§2.2); the same on every phone (they turn with the round's clock).
 5. **Bricks**:
    - **breakable** (most): one hit breaks it, the ball bounces;
    - **steel** (grey): never breaks, the ball bounces;
@@ -62,16 +62,20 @@ Drawn by the referee, announced with a toast to everyone ("Fireball for Ana!").
 
 ### 2.2 The arena
 
-One logical circle, radius 1, drawn as big as the frame's width allows; every
-phone turns it so that its own seat is at the bottom.
+The rings fill a circle of radius 1; the arena's wall stands further out, at
+1.6, and the launchers just inside it, at 1.52. Every phone turns the arena so
+that its own seat is at the bottom, and scales it so that its launcher sits at
+the bottom of the screen and the rings span the width — the wall's sides may run
+off screen; a seat off screen keeps its name and hits held at the edge.
 
 - Core radius 0.1. Ten rings from 0.16 to 0.86, each 0.06 thick with a small gap
   between rings; ring *k* (1 inside, 10 outside) has `8 + 2k` bricks.
 - Kinds, drawn from the seed per ring: about 70 % breakable, 20 % steel, 10 %
   gold — more steel in the inner rings, so the last stretch is the hardest.
-- Rings turn at 10–30° a second, alternating direction from one ring to the next.
-- Launchers sit on the outer wall at their seat; balls start there. Balls do not
-  collide with each other, and pass over other launchers.
+- Rings turn along a curve: the innermost at 36° a second, each ring out 18 %
+  slower (down to about 7° a second), and the outermost the other way, at 20°.
+- Balls start at their launcher and fly at 1.1 a second. They do not collide
+  with each other, and pass over other launchers.
 
 ## 3. Modes / variations
 

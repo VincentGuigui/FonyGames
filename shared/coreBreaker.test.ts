@@ -1,4 +1,4 @@
-import { BALL_LIFE_MS, BALL_R, CORE_R, RINGS, advance, bricksIn, buildArena, clampAim, isBroken, ringAngle, seatAngle, shoot, slotAt, type Ball } from './coreBreaker';
+import { BALL_LIFE_MS, BALL_R, CORE_R, RINGS, WALL_R, advance, bricksIn, buildArena, clampAim, isBroken, ringAngle, seatAngle, shoot, slotAt, type Ball } from './coreBreaker';
 
 /** Core Breaker's arena and balls. Module: shared/coreBreaker.ts · spec §2 */
 
@@ -18,7 +18,7 @@ const arena = buildArena(7);
 check(`${RINGS} rings, the same for a seed`, arena.length === RINGS && JSON.stringify(buildArena(7)) === JSON.stringify(arena) && JSON.stringify(buildArena(8)) !== JSON.stringify(arena));
 check('more bricks the further out', arena.every((r, k) => r.kinds.length === bricksIn(k)) && bricksIn(9) > bricksIn(0));
 check('rings nest outside the core, inside the edge', arena[0]!.inner > CORE_R && arena[9]!.outer < 0.9 && arena.every((r, k) => k === 0 || r.inner > arena[k - 1]!.outer));
-check('neighbouring rings turn opposite ways', arena.every((r, k) => k === 0 || Math.sign(r.speed) !== Math.sign(arena[k - 1]!.speed)));
+check('each ring out turns slower than the last, the outermost the other way', arena.slice(0, -1).every((r, k) => r.speed > 0 && (k === 0 || r.speed < arena[k - 1]!.speed)) && arena[RINGS - 1]!.speed < 0);
 const all = Array.from({ length: 200 }, (_, i) => buildArena(i)).flat();
 const share = (kind: string): number => all.flatMap((r) => r.kinds).filter((k) => k === kind).length / all.flatMap((r) => r.kinds).length;
 check('mostly breakable, some steel, a few gold', share('brick') > 0.55 && share('steel') > 0.15 && share('steel') < 0.3 && share('gold') > 0.07 && share('gold') < 0.13);
@@ -43,17 +43,15 @@ const none = (): number[] => arena.map((r) => (1 << r.kinds.length) - 1);
   check('through an empty arena, straight at the core: it hits and dies', out.hits.at(-1)?.kind === 'core' && !out.alive && Math.hypot(b.x, b.y) <= CORE_R + BALL_R + 0.01);
 }
 {
-  const b: Ball = { x: 0, y: 0.95, vx: 0.95, vy: 0, born: 0, life: BALL_LIFE_MS, fire: false };
-  b.x = 0.3;
-  b.y = 0.5;
+  const b: Ball = { x: 0.3, y: 1.2, vx: 1.1, vy: 0, born: 0, life: BALL_LIFE_MS, fire: false };
   const out = advance(b, arena, none(), 0, 6000, true);
-  check('it bounces off the edge, never leaves, and dies at the end of its life', out.hits.some((h) => h.kind === 'wall') && !out.alive && Math.hypot(b.x, b.y) < 1);
+  check('it bounces off the edge, never leaves, and dies at the end of its life', out.hits.some((h) => h.kind === 'wall') && !out.alive && Math.hypot(b.x, b.y) < WALL_R);
 }
 {
   const broken = none();
   broken[9] = 0;
   const b = shoot(seat, seat + Math.PI, 0, { triple: false, fire: false, life: BALL_LIFE_MS })[0]!;
-  const out = advance(b, arena, broken, 0, 120, true);
+  const out = advance(b, arena, broken, 0, 700, true);
   const first = out.hits.find((h) => h.kind === 'brick');
   check('it meets the outer ring first and bounces back out', first?.kind === 'brick' && first.ring === 9 && b.vx * b.x + b.vy * b.y > 0);
   if (first?.kind === 'brick' && first.brick !== 'steel') check('a breakable brick it hits breaks', isBroken(broken, 9, first.slot));

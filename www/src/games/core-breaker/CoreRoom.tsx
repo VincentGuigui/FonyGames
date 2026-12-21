@@ -14,6 +14,7 @@ import {
   RAPID_GAP_MS,
   RAPID_IN_FLIGHT,
   SHOT_GAP_MS,
+  WALL_R,
   advance,
   buildArena,
   clampAim,
@@ -372,9 +373,9 @@ function Party({ card, state, me, shots, avatarOf, nameOf, connected, now, send 
   );
 }
 
-/** The arena's centre and radius on a canvas this size, with room for the names outside the edge. */
+/** The arena's centre and scale on a canvas this size: my launcher near the bottom, the rings across the width. */
 function frameOf(w: number, h: number): { cx: number; cy: number; R: number } {
-  return { cx: w / 2, cy: h / 2, R: Math.min(w / 2, h / 2) * 0.84 };
+  return { cx: w / 2, cy: h / 2, R: Math.min((h / 2 - 36) / LAUNCH_R, w / 2 / 0.92) };
 }
 
 type Scene = {
@@ -414,9 +415,9 @@ function draw(el: HTMLCanvasElement | null, sc: Scene): void {
   g.rotate(sc.turn);
   const px = 1 / R;
 
-  // The edge.
+  // The wall.
   g.beginPath();
-  g.arc(0, 0, 1, 0, Math.PI * 2);
+  g.arc(0, 0, WALL_R, 0, Math.PI * 2);
   g.fillStyle = 'rgba(255,255,255,0.03)';
   g.fill();
   g.lineWidth = 2 * px;
@@ -479,32 +480,18 @@ function draw(el: HTMLCanvasElement | null, sc: Scene): void {
     g.stroke();
   }
 
-  // The launchers, and everyone's hits outside the edge.
+  // The launchers.
   const n = sc.s.seats.length;
+  const here = sc.s.seats.filter((id) => id === sc.me || sc.connected(id));
   sc.s.seats.forEach((id, i) => {
-    if (id !== sc.me && !sc.connected(id)) return;
-    const a = seatAngle(i, n);
-    const colour = SEAT[i % SEAT.length] as string;
+    if (!here.includes(id)) return;
     g.save();
-    g.rotate(a);
+    g.rotate(seatAngle(i, n));
     g.translate(LAUNCH_R + 0.03, 0);
-    g.fillStyle = colour;
+    g.fillStyle = SEAT[i % SEAT.length] as string;
     g.beginPath();
     g.roundRect(-0.03, -0.07, 0.05, 0.14, 0.025);
     g.fill();
-    g.restore();
-    // Upright text, outside the edge.
-    const x = Math.cos(a) * 1.12;
-    const y = Math.sin(a) * 1.12;
-    g.save();
-    g.translate(x, y);
-    g.rotate(-sc.turn);
-    g.scale(px, px);
-    g.font = '700 15px system-ui, sans-serif';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillStyle = colour;
-    g.fillText(`${sc.avatarOf(id)} ${sc.s.hits[id] ?? 0}`, 0, 0);
     g.restore();
   });
 
@@ -541,4 +528,16 @@ function draw(el: HTMLCanvasElement | null, sc: Scene): void {
   for (const f of sc.theirs) ball(f, SEAT[sc.s.seats.indexOf(f.owner) % SEAT.length] as string);
   for (const f of sc.mine) ball(f, '#fff');
   g.restore();
+
+  // Everyone's hits, upright, just inside their launcher — held on screen when their seat is off it.
+  g.font = '700 15px system-ui, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  sc.s.seats.forEach((id, i) => {
+    if (!here.includes(id)) return;
+    const a = seatAngle(i, n) + sc.turn;
+    const r = (LAUNCH_R - 0.16) * R;
+    g.fillStyle = SEAT[i % SEAT.length] as string;
+    g.fillText(`${sc.avatarOf(id)} ${sc.s.hits[id] ?? 0}`, Math.max(30, Math.min(w - 30, cx + Math.cos(a) * r)), Math.max(16, Math.min(h - 16, cy + Math.sin(a) * r)));
+  });
 }
