@@ -4414,7 +4414,7 @@ export const CORE_COUNTDOWN_MS = 3000;
 export const CORE_MODES = ['classic', 'avalanche'] as const;
 export type CoreMode = (typeof CORE_MODES)[number];
 
-export type CoreBonusState = { triple: boolean; fire: boolean; longUntil: number; rapidUntil: number };
+export type CoreBonusState = { triple: boolean; fire: boolean; bomb: boolean; longUntil: number; rapidUntil: number; magnetUntil: number; drillUntil: number };
 
 export type CoreState = {
   roundId: number;
@@ -4425,7 +4425,7 @@ export type CoreState = {
   endsAt: number;
   /** Everyone round the edge, seat 0 first. */
   seats: PlayerId[];
-  /** Per ring and brick, the round time until which it is broken (0: standing); it then grows back. */
+  /** Per ring and brick, the round time until which it is broken (0: never broken). A ring rebuilds whole. */
   gone: number[][];
   /** Each player's hits on the core. */
   hits: Record<PlayerId, number>;
@@ -4433,7 +4433,9 @@ export type CoreState = {
   left: Record<PlayerId, number>;
   bonus: Record<PlayerId, CoreBonusState>;
   /** The latest bonus drawn, to announce: `n` counts draws. */
-  draw: { n: number; id: PlayerId; bonus: 'triple' | 'fire' | 'long' | 'rapid' } | null;
+  draw: { n: number; id: PlayerId; bonus: 'triple' | 'fire' | 'long' | 'rapid' | 'magnet' | 'drill' | 'bomb' } | null;
+  /** The round time from which the core fights back, or null while it has more than half its hits. */
+  rageAt: number | null;
   solo: boolean;
   winner: PlayerId | null;
   /** When the core broke, or null. */
@@ -4442,7 +4444,7 @@ export type CoreState = {
   target: number;
 };
 
-export type CoreShot = { roundId: number; id: PlayerId; aim: number; at: number; triple: boolean; fire: boolean; life: number };
+export type CoreShot = { roundId: number; id: PlayerId; aim: number; at: number; triple: boolean; fire: boolean; life: number; magnet: boolean; drill: boolean; bomb: boolean };
 
 /* ── Tale Clash ────────────────────────────────────────────────────────────────
  * Spec: docs/specs/games/tale-clash.md

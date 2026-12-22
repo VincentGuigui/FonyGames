@@ -1,4 +1,4 @@
-import { BALL_LIFE_MS, BALL_R, CORE_R, MAG, RELOAD_MS, RINGS, WALL_R, advance, ammoNow, breakableLeft, brokenAt, bricksIn, buildArena, clampAim, isBroken, ringAngle, seatAngle, shoot, slotAt, type Ball } from './coreBreaker';
+import { BALL_LIFE_MS, BALL_R, CORE_R, MAG, RELOAD_MS, RINGS, WALL_R, WAVE_EVERY_MS, WAVE_FIRST_MS, advance, ammoNow, breakableLeft, brokenAt, ringFallen, waveAt, bricksIn, buildArena, clampAim, isBroken, ringAngle, seatAngle, shoot, slotAt, type Ball } from './coreBreaker';
 
 /** Core Breaker's arena and balls. Module: shared/coreBreaker.ts · spec §2 */
 
@@ -77,6 +77,42 @@ check('a breakable brick standing, or none', breakableLeft(arena, arena.map(() =
 check('a brick is broken until it grows back', brokenAt([[0, 500, 2000]], 1000)[0] === 0b100 && brokenAt([[0, 500, 2000]], 100)[0] === 0b110);
 const plain = buildArena(7, false);
 check('no gold: gold bricks are plain, the rest the same', plain.every((r, k) => r.kinds.every((kind, slot) => kind !== 'gold' && (kind === 'steel') === (arena[k]!.kinds[slot] === 'steel'))));
+
+console.log('\nthe core fights back (§2)');
+const inner = arena[0]!;
+check('the rings spin faster from then on, without jumping', Math.abs(ringAngle(inner, 5000, 5000) - ringAngle(inner, 5000)) < 1e-9 && ringAngle(inner, 7000, 5000) > ringAngle(inner, 7000));
+const first = 1000 + WAVE_FIRST_MS;
+check('no wave before, then one after another', waveAt(9000, null) === null && waveAt(first - 10, 1000) === null && waveAt(first, 1000) === CORE_R && waveAt(first + WAVE_EVERY_MS, 1000) === CORE_R && waveAt(first + WAVE_EVERY_MS - 100, 1000) === null);
+{
+  // Empty arena, a ball heading for the core just as the wave leaves it.
+  const b: Ball = { x: 0, y: 0.5, vx: 0, vy: -1.35, born: first, life: BALL_LIFE_MS, fire: false };
+  const out = advance(b, arena, none(), first, first + 400, true, 1000);
+  check('a shockwave throws a ball back', !out.hits.some((h) => h.kind === 'core') && b.vy > 0, { y: b.y, vy: b.vy });
+}
+
+console.log('\nball bonuses (§2.1)');
+{
+  const b: Ball = { x: 0.5, y: 1.2, vx: -0.3, vy: -1.3, born: 0, life: BALL_LIFE_MS, fire: false, magnet: true };
+  const plain: Ball = { ...b, magnet: false };
+  const out = advance(b, arena, none(), 0, 1500, true);
+  const without = advance(plain, arena, none(), 0, 1500, true);
+  check('a magnet bends a near miss into the core', out.hits.some((h) => h.kind === 'core') && !without.hits.some((h) => h.kind === 'core'));
+}
+{
+  const steel = arena.map((r) => ({ ...r, kinds: r.kinds.map(() => 'steel' as const) }));
+  const b: Ball = { x: 0, y: 1.2, vx: 0, vy: -1.35, born: 0, life: BALL_LIFE_MS, fire: false, drill: true };
+  const out = advance(b, steel, steel.map(() => 0), 0, 2000, true);
+  check('a drill goes through steel to the core', out.hits.at(-1)?.kind === 'core' && !out.hits.some((h) => h.kind === 'brick'));
+}
+{
+  const soft = arena.map((r) => ({ ...r, kinds: r.kinds.map(() => 'brick' as const) }));
+  const broken = soft.map(() => 0);
+  const b: Ball = { x: 0, y: 1.2, vx: 0, vy: -1.35, born: 0, life: BALL_LIFE_MS, fire: false, bomb: true };
+  const out = advance(b, soft, broken, 0, 500, true);
+  const gone = out.hits.filter((h) => h.kind === 'brick');
+  check('a bomb takes its neighbours with it, once', out.hits.filter((h) => h.kind === 'boom').length === 1 && !b.bomb && gone.length >= 4 && new Set(gone.map((h) => (h.kind === 'brick' ? h.ring : -1))).size === 2, gone);
+}
+check('a ring is down once its breakable bricks are', ringFallen(arena[0]!, 0, [(1 << bricksIn(0)) - 1]) && !ringFallen(arena[0]!, 0, [0]));
 
 if (failures > 0) throw new Error(`${failures} of ${checks} check(s) failed`);
 console.log(`\nall passed (${checks} checks)`);

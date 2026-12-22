@@ -1,5 +1,5 @@
 import { CORE_COUNTDOWN_MS, CORE_ROUND_MS, type ServerMessage } from '../shared/protocol';
-import { AVALANCHE_BALLS, CORE_HITS, MAG, REGROW_MS, RELOAD_MS, SHOT_GAP_MS, brokenAt, buildArena, isBroken } from '../shared/coreBreaker';
+import { AVALANCHE_BALLS, CORE_HITS, CORE_HITS_EACH, MAG, REBUILD_MS, RELOAD_MS, SHOT_GAP_MS, brokenAt, buildArena, isBroken } from '../shared/coreBreaker';
 import { nextDeadline, onBrick, onHit, onShot, startCoreBreaker, tick, toState, type CoreBreaker, type Ctx } from './coreBreaker';
 
 /** Core Breaker's referee. Spec: docs/specs/games/core-breaker.md §6–§8 */
@@ -83,11 +83,15 @@ check('first report wins: a broken gold pays once', h.s().draw?.n === 1);
   const t = harness();
   await startCoreBreaker(t.ctx, 1, [A]);
   t.advance(CORE_COUNTDOWN_MS + 10);
-  await onBrick(t.ctx, A, 1, brick.k, brick.slot);
-  t.advance(REGROW_MS - 100);
-  check('a broken brick stays broken a while', isBroken(brokenAt(t.s().gone, t.now()), brick.k, brick.slot));
+  const ring = buildArena(t.s().seed)[0]!.kinds.map((kind, slot) => ({ slot, kind })).filter((b) => b.kind !== 'steel');
+  await onBrick(t.ctx, A, 1, 0, ring[0]!.slot);
+  t.advance(60_000);
+  check('a broken brick stays broken while its ring stands', isBroken(brokenAt(t.s().gone, t.now()), 0, ring[0]!.slot));
+  for (const b of ring.slice(1)) await onBrick(t.ctx, A, 1, 0, b.slot);
+  t.advance(REBUILD_MS - 100);
+  check('the last one fells the ring', ring.every((b) => isBroken(brokenAt(t.s().gone, t.now()), 0, b.slot)));
   t.advance(200);
-  check('then grows back, to be broken again', !isBroken(brokenAt(t.s().gone, t.now()), brick.k, brick.slot));
+  check('which then comes back whole', ring.every((b) => !isBroken(brokenAt(t.s().gone, t.now()), 0, b.slot)));
 }
 
 console.log('\nbonuses (§2.1)');
@@ -150,13 +154,16 @@ check('one hit per ball', h.s().hits[B] === 1);
   const t = harness();
   await startCoreBreaker(t.ctx, 1, [A, B]);
   t.advance(CORE_COUNTDOWN_MS);
+  let early: number | null = null;
   for (let i = 0; i < t.s().target; i++) {
+    if (i === Math.ceil(t.s().target / 2) - 1) early = t.s().rageAt;
     const who = i % 3 === 2 ? B : A;
     t.advance(RELOAD_MS);
     await onShot(t.ctx, who, 1, 0);
     await onHit(t.ctx, who, 1);
   }
-  check(`two players: the core takes ${CORE_HITS * 2}`, t.s().target === CORE_HITS * 2);
+  check(`two players: the core takes ${CORE_HITS + CORE_HITS_EACH}`, t.s().target === CORE_HITS + CORE_HITS_EACH);
+  check('at half its hits, and not before, the core fights back', early === null && t.s().rageAt !== null && t.s().rageAt! > 0);
   check('at that many hits the core breaks; whoever hit last wins', t.s().phase === 'done' && t.s().brokeAt !== null && t.s().winner === A, t.s().hits);
 }
 {

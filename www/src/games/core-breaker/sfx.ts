@@ -1,7 +1,8 @@
 /**
  * Core Breaker's sounds, synthesised so they cost no file, all glass and
  * crystal: a shot, a brick breaking, steel ringing, a gold chime, the core
- * taking a hit (rising with a combo), the core shattering, and a dry tick. Spec: docs/specs/games/core-breaker.md §4
+ * taking a hit (rising with a combo), the core shattering, a dry tick, a bomb,
+ * a ring falling and coming back, and the core fighting back. Spec: docs/specs/games/core-breaker.md §4
  */
 
 let context: AudioContext | null = null;
@@ -99,3 +100,18 @@ export function shattered(): void {
   crunch(0.5, 0.25, 5000);
   [1, 1.26, 1.5, 2, 2.52, 3].forEach((m, i) => bell(660 * m, 0.9, 0.06, i * 0.05 + Math.random() * 0.03));
 }
+
+export function boom(): void {
+  crunch(0.3, 0.22, 900);
+  tone('sine', 220, 45, 0.3, 0.16);
+}
+/** A whole ring down: a falling chime. */
+export const ringDown = (): void => [2, 1.5, 1.25, 1].forEach((m, i) => bell(990 * m, 0.4, 0.05, i * 0.06));
+/** And back: a rising one, softer. */
+export const ringUp = (): void => [1, 1.5, 2].forEach((m, i) => bell(520 * m, 0.3, 0.035, i * 0.08));
+/** The core fighting back. */
+export function roar(): void {
+  tone('sawtooth', 90, 240, 0.9, 0.09);
+  tone('sine', 55, 110, 1.1, 0.16);
+}
+export const wave = (): void => tone('sine', 420, 90, 0.5, 0.08);

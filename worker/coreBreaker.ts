@@ -17,10 +17,13 @@ import {
   AVALANCHE_BALLS,
   FOREVER_MS,
   MAG,
+  DRILL_FOR_MS,
+  MAGNET_FOR_MS,
+  RAGE_DELAY_MS,
   RAPID_FOR_MS,
   RAPID_GAP_MS,
   RAPID_RELOAD_MS,
-  REGROW_MS,
+  REBUILD_MS,
   RELOAD_MS,
   RINGS,
   SHOT_GAP_MS,
@@ -93,12 +96,13 @@ export async function startCoreBreaker(ctx: Ctx, roundId: number, connected: Pla
     gone: Array.from({ length: RINGS }, (_, k) => Array.from({ length: bricksIn(k) }, () => 0)),
     hits: each(() => 0),
     left: each(() => (mode === 'avalanche' ? AVALANCHE_BALLS : 0)),
-    bonus: each(() => ({ triple: false, fire: false, longUntil: 0, rapidUntil: 0 })),
+    bonus: each(() => ({ triple: false, fire: false, bomb: false, longUntil: 0, rapidUntil: 0, magnetUntil: 0, drillUntil: 0 })),
     draw: null,
     solo: solo || connected.length < 2,
     winner: null,
     brokeAt: null,
     target: coreHits(connected.length),
+    rageAt: null,
     flights: each(() => []),
     lastShot: each(() => 0),
     ammo: each(() => ({ n: MAG, at: startsAt })),
@@ -133,14 +137,18 @@ export async function onShot(ctx: Ctx, id: PlayerId, roundId: number, aim: unkno
   const life = avalanche ? FOREVER_MS : now < bonus.longUntil + SLACK_MS ? LONG_LIFE_MS : BALL_LIFE_MS;
   const triple = bonus.triple;
   const fire = bonus.fire;
+  const bomb = bonus.bomb;
+  const magnet = now < bonus.magnetUntil + SLACK_MS;
+  const drill = now < bonus.drillUntil + SLACK_MS;
   bonus.triple = false;
   bonus.fire = false;
+  bonus.bomb = false;
   for (let i = 0; i < (triple ? 3 : 1); i++) alive.push({ at: now, life });
   s.flights[id] = alive;
   s.lastShot[id] = now;
   await ctx.save(s);
-  ctx.broadcast({ t: 'core-shot', s: ctx.nextSeq(), d: { roundId, id, aim, at: now - s.startsAt, triple, fire, life } });
-  if (triple || fire || avalanche) broadcast(ctx, s);
+  ctx.broadcast({ t: 'core-shot', s: ctx.nextSeq(), d: { roundId, id, aim, at: now - s.startsAt, triple, fire, life, magnet, drill, bomb } });
+  if (triple || fire || bomb || avalanche) broadcast(ctx, s);
 }
 
 export async function onBrick(ctx: Ctx, id: PlayerId, roundId: number, ring: unknown, slot: unknown): Promise<void> {
@@ -152,15 +160,21 @@ export async function onBrick(ctx: Ctx, id: PlayerId, roundId: number, ring: unk
   const t = ctx.now() - s.startsAt;
   const gone = s.gone[ring];
   if (!kind || kind === 'steel' || !gone || (gone[slot] ?? 0) > t) return;
-  gone[slot] = t + REGROW_MS;
+  gone[slot] = t + FOREVER_MS;
+  // The last breakable brick of a ring brings the whole ring back a little later.
+  const kinds = arenaOf(s)[ring]!.kinds;
+  if (kinds.every((k, i) => k === 'steel' || (gone[i] ?? 0) > t)) kinds.forEach((k, i) => k !== 'steel' && (gone[i] = t + REBUILD_MS));
   if (kind === 'gold') {
     const bonus = BONUSES[Math.min(BONUSES.length - 1, Math.floor(ctx.random() * BONUSES.length))]!;
     const mine = s.bonus[id]!;
     const now = ctx.now();
     if (bonus === 'triple') mine.triple = true;
     else if (bonus === 'fire') mine.fire = true;
+    else if (bonus === 'bomb') mine.bomb = true;
     else if (bonus === 'long') mine.longUntil = now + LONG_FOR_MS;
-    else mine.rapidUntil = now + RAPID_FOR_MS;
+    else if (bonus === 'rapid') mine.rapidUntil = now + RAPID_FOR_MS;
+    else if (bonus === 'magnet') mine.magnetUntil = now + MAGNET_FOR_MS;
+    else mine.drillUntil = now + DRILL_FOR_MS;
     s.draw = { n: (s.draw?.n ?? 0) + 1, id, bonus };
   }
   await ctx.save(s);
@@ -179,6 +193,8 @@ export async function onHit(ctx: Ctx, id: PlayerId, roundId: number): Promise<vo
   flights.splice(0, i + 1);
   s.hits[id] += 1;
   const total = Object.values(s.hits).reduce((a, b) => a + b, 0);
+  // Half its hits gone: the core fights back.
+  if (s.rageAt === null && total >= Math.ceil(s.target / 2)) s.rageAt = now - s.startsAt + RAGE_DELAY_MS;
   if (total >= s.target) {
     s.brokeAt = now;
     s.winner = s.solo ? null : id;

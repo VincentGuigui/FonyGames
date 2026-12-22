@@ -18,6 +18,8 @@ import {
   ammoNow,
   breakableLeft,
   brokenAt,
+  ringFallen,
+  waveAt,
   buildArena,
   clampAim,
   normaliseCoreMode,
@@ -37,7 +39,7 @@ import { StatusBar } from '../../core/ui/StatusBar';
 import { GameOverScreen } from '../../core/ui/GameOver';
 import { useT } from '../../core/i18n/strings';
 import { useGameText } from '../../core/i18n/gameText';
-import { broke, clink, coreHit, dry, gold, prepareSounds, shattered, shot } from './sfx';
+import { boom, broke, clink, coreHit, dry, gold, prepareSounds, ringDown, ringUp, roar, shattered, shot, wave } from './sfx';
 import { CORE_COLOURS, brickAt, burst, draw, float, frameOf, newFx, shake, trail, type Flying, type Hand } from './render';
 import './core-breaker.css';
 
@@ -101,6 +103,9 @@ const BONUS_NAME: Record<Bonus, { en: string; fr: string }> = {
   fire: { en: 'Fireball', fr: 'Boule de feu' },
   long: { en: 'Long life', fr: 'Longue vie' },
   rapid: { en: 'Rapid fire', fr: 'Tir rapide' },
+  magnet: { en: 'Magnet', fr: 'Aimant' },
+  drill: { en: 'Drill', fr: 'Foreuse' },
+  bomb: { en: 'Bomb', fr: 'Bombe' },
 };
 
 export function CoreRoom(props: { game: GameCard }): JSX.Element {
@@ -245,7 +250,10 @@ function Party({ card, state, me, shots, avatarOf, nameOf, connected, now, send 
   const hoped = useRef<{ ring: number; slot: number; at: number }[]>([]);
   const lastShot = useRef(-Infinity);
   /** A bonus spent by a shot, until the referee's next word. */
-  const spent = useRef({ triple: false, fire: false });
+  const spent = useRef({ triple: false, fire: false, bomb: false });
+  /** Which rings are down, and whether a shockwave is out, to mark the moment each changes. */
+  const fallen_ = useRef<boolean[] | null>(null);
+  const waving = useRef(false);
   /** Classic: my stack, in round time. Avalanche: shots fired that the referee's count has not caught up with yet. */
   const ammo = useRef<Ammo>({ n: MAG, at: 0 });
   const pending = useRef(0);
@@ -259,7 +267,7 @@ function Party({ card, state, me, shots, avatarOf, nameOf, connected, now, send 
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
-    spent.current = { triple: false, fire: false };
+    spent.current = { triple: false, fire: false, bomb: false };
     pending.current = 0;
   }, [state]);
   const ballsLeft = (): number => Math.max(0, (stateRef.current.left[me] ?? 0) - pending.current);
@@ -272,6 +280,8 @@ function Party({ card, state, me, shots, avatarOf, nameOf, connected, now, send 
     ammo.current = { n: MAG, at: 0 };
     fx.current = newFx();
     seen.current = null;
+    fallen_.current = null;
+    waving.current = false;
     combo.current = { n: 0, at: -Infinity };
     setToast(null);
   }, [state.roundId]);
@@ -299,6 +309,17 @@ function Party({ card, state, me, shots, avatarOf, nameOf, connected, now, send 
       burst(fx.current, Math.cos(a) * CORE_R, Math.sin(a) * CORE_R, 6, [colours[i] as string, '#fff'], { speed: 0.8, life: 350, size: 0.016, dir: a, spread: Math.PI });
     }
   }, [state.hits]);
+
+  // Half way: the core fights back.
+  useEffect(() => {
+    if (state.rageAt === null || state.phase !== 'playing') return;
+    roar();
+    if ('vibrate' in navigator) navigator.vibrate?.([60, 40, 60]);
+    shake(fx.current, 10);
+    setToast(text({ en: '💢 The core fights back!', fr: '💢 Le noyau riposte !' }));
+    const id = window.setTimeout(() => setToast(null), 2000);
+    return () => clearTimeout(id);
+  }, [state.rageAt !== null]);
 
   // The end: the core shatters, or the clock runs out.
   useEffect(() => {
@@ -383,9 +404,12 @@ function Party({ card, state, me, shots, avatarOf, nameOf, connected, now, send 
     const balls = shoot(mySeat, angle, ms, {
       triple: !!bonus?.triple && !spent.current.triple,
       fire: !!bonus?.fire && !spent.current.fire,
+      bomb: !!bonus?.bomb && !spent.current.bomb,
+      magnet: !!bonus && t < bonus.magnetUntil,
+      drill: !!bonus && t < bonus.drillUntil,
       life: h.kind === 'avalanche' ? FOREVER_MS : bonus && t < bonus.longUntil ? LONG_LIFE_MS : BALL_LIFE_MS,
     });
-    spent.current = { triple: true, fire: true };
+    spent.current = { triple: true, fire: true, bomb: true };
     for (const b of balls) mine.current.push({ ball: b, at: ms, owner: me, trail: [] });
     fx.current.aims[me] = angle;
     fx.current.recoil[me] = at;
@@ -458,7 +482,7 @@ function Party({ card, state, me, shots, avatarOf, nameOf, connected, now, send 
       }
       if (playing) {
         mine.current = mine.current.filter((fl) => {
-          const out = advance(fl.ball, arena, b, fl.at, t, true);
+          const out = advance(fl.ball, arena, b, fl.at, t, true, s.rageAt);
           fl.at = t;
           trail(fl);
           for (const h of out.hits) {
@@ -472,11 +496,16 @@ function Party({ card, state, me, shots, avatarOf, nameOf, connected, now, send 
                 sendRef.current({ t: 'core-brick', d: { roundId: s.roundId, ring: h.ring, slot: h.slot } });
               }
             } else if (h.kind === 'core') hitCore(fl.ball, s.roundId);
+            else if (h.kind === 'boom') {
+              boom();
+              shake(f, 9);
+              burst(f, fl.ball.x, fl.ball.y, 30, ['#fff', '#FFC400', '#ff3b1f'], { speed: 1.3, life: 500, size: 0.026 });
+            }
           }
           return out.alive;
         });
         theirs.current = theirs.current.filter((fl) => {
-          const out = advance(fl.ball, arena, b.slice(), fl.at, t, false);
+          const out = advance(fl.ball, arena, b.slice(), fl.at, t, false, s.rageAt);
           fl.at = t;
           trail(fl);
           return out.alive;
@@ -490,12 +519,29 @@ function Party({ card, state, me, shots, avatarOf, nameOf, connected, now, send 
           let fresh = bits & ~(before[k] ?? 0);
           for (let slot = 0; fresh; slot++, fresh >>>= 1) {
             if (!(fresh & 1)) continue;
-            const p = brickAt(arena, k, slot, t);
+            const p = brickAt(arena, k, slot, t, s.rageAt);
             burst(f, p.x, p.y, 9, [p.colour, p.colour, '#fff'], { speed: 0.7, life: 600, size: 0.022 });
           }
         });
       }
       seen.current = now;
+      // A ring falling is a moment; so is its coming back.
+      const fallen = arena.map((ring, k) => ringFallen(ring, k, now));
+      const was = fallen_.current;
+      if (was && playing) {
+        if (fallen.some((x, k) => x && !was[k])) {
+          ringDown();
+          shake(f, 8);
+        }
+        if (fallen.some((x, k) => !x && was[k])) ringUp();
+      }
+      fallen_.current = fallen;
+      const front = playing && waveAt(t, s.rageAt) !== null;
+      if (front && !waving.current) {
+        wave();
+        shake(f, 6);
+      }
+      waving.current = front;
       draw(canvas.current, { arena, broken: now, t, turn, s, me, hand: hand(now), mine: mine.current, theirs: theirs.current, aim: held, mySeat, reduced, ...helpers.current }, f);
     };
     raf = requestAnimationFrame(frame);
@@ -506,7 +552,17 @@ function Party({ card, state, me, shots, avatarOf, nameOf, connected, now, send 
   const left = Math.max(0, Math.ceil((state.endsAt - clock) / 1000));
   const mm = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
   const bonus = state.bonus[me];
-  const marks = [bonus?.triple ? '×3' : '', bonus?.fire ? '🔥' : '', bonus && clock < bonus.longUntil ? '⏳' : '', bonus && clock < bonus.rapidUntil ? '⚡' : ''].filter(Boolean).join(' ');
+  const marks = [
+    bonus?.triple ? '×3' : '',
+    bonus?.fire ? '🔥' : '',
+    bonus?.bomb ? '💣' : '',
+    bonus && clock < bonus.longUntil ? '⏳' : '',
+    bonus && clock < bonus.rapidUntil ? '⚡' : '',
+    bonus && clock < bonus.magnetUntil ? '🧲' : '',
+    bonus && clock < bonus.drillUntil ? '🔩' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
     <div class="core" style={{ '--game-accent': card.accent } as JSX.CSSProperties}>

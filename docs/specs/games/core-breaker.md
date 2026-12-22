@@ -35,8 +35,8 @@ grey bricks never break.
    **Balls in hand reload**: a stack of **5** beside the launcher (no number), one
    ball back every **0.9 s**, the next one growing in its empty slot. A tap with
    none in hand gives a dull tick and the stack shakes red. While **no breakable
-   brick is left**, balls are unlimited — the stack turns gold — until bricks
-   grow back.
+   brick is left** (every ring down at once), balls are unlimited — the stack
+   turns gold — until a ring is rebuilt.
 3. **A ball lives 10 s**, bouncing without limit — off bricks and off the arena's
    outer wall — then fades out.
 4. **The rings turn**, slower and slower from the centre out, the outermost the
@@ -45,15 +45,18 @@ grey bricks never break.
    - **breakable** (most): one hit breaks it, the ball bounces;
    - **steel** (grey): never breaks, the ball bounces;
    - **gold**: breaks on a hit and gives its ball's owner a bonus (§2.1).
-   A broken brick is broken for everyone, and **grows back 15 s later** (it
-   fades in, white at first): a breach closes up behind you, so the rings stay
-   in play all round long.
+   A broken brick is broken for everyone. Once a ring has **no breakable brick
+   left**, it falls (a chime, a shake) and is **rebuilt whole 5 s later** — a
+   dashed ghost and an arc running out show how long the way stays open.
 6. **The core** at the centre: a ball that touches it lands **1 hit** and bursts.
-   The core cracks visibly as its hits add up; it breaks at **40 hits per
-   player** in all (40 alone, 80 for two, 320 for eight) — more players fire more
-   balls, and a crowd would otherwise break it in seconds. A simulation of every
-   player firing straight at the core without a break puts the round at about
-   1 min 40 alone, 45 s for two, 30 s for four or more; real aim, slower.
+   The core cracks visibly as its hits add up; it breaks at **30 hits** in all
+   alone, **20 more for each player beyond** (50 for two, 90 for four, 170 for
+   eight) — more players fire more balls, and a crowd would otherwise break it in
+   seconds.
+7. **The core fights back** at half its hits, for the rest of the round: a roar
+   and a warning, then 1.2 s later the rings turn **1.7× faster** and every **6 s**
+   the core sends a **shockwave** (it swells just before) that throws back every
+   ball it meets, out to beyond the outer ring.
 
 **Win condition:** whoever lands the hit that breaks the core. At the 3 min cap,
 the most hits on the core wins; equal at the top is a draw.
@@ -69,6 +72,9 @@ launcher.
 | **Fireball** | Your next ball goes straight through breakable bricks (bounces off steel) |
 | **Long life** | Your balls live 16 s instead of 10, for 10 s |
 | **Rapid fire** | A ball back every 0.2 s, and less wait between shots, for 8 s |
+| **Magnet** | Balls fired in the next 8 s curve towards the core |
+| **Drill** | Balls fired in the next 8 s go through steel |
+| **Bomb** | Your next ball explodes on the first brick it meets, taking the bricks beside it and just inside and outside it |
 
 Drawn by the referee, announced with a toast to everyone ("Fireball for Ana!").
 
@@ -116,7 +122,10 @@ When it breaks, it shatters across the arena with a big shake, and the arena
 holds a moment on the toast (*"💥 Ana breaks the core!"*, solo: the time) before
 the results; at the clock, *"⏱ Time!"*.
 
-Every sound is glass and crystal: a high ping to fire, a tinkle for a brick, a
+A ball shows what a bonus gave it: a gold rim (fireball), a violet halo
+(magnet), a white spike (drill), a flickering fuse (bomb).
+
+Every sound is glass and crystal (a bomb and the core's roar rumble): a high ping to fire, a tinkle for a brick, a
 ring off steel, a chime for gold, a bell on the core, a shatter when it breaks, a
 dull tick for an empty hand. Results: the winner (or the solo time) and every
 player's hits on the core.
@@ -150,7 +159,7 @@ and only the owner's counts.
 
 | Message | Direction | Payload | Meaning |
 | --- | --- | --- | --- |
-| `core-shot` | client → server | `{roundId, angle, at}` | I fired; relayed so every phone shows the ball |
+| `core-shot` | client → server | `{roundId, aim}` | I fired; relayed with its round time and bonuses so every phone shows the ball |
 | `core-brick` | client → server | `{roundId, ring, slot}` | My ball broke this brick (first report wins; gold pays its owner) |
 | `core-hit` | client → server | `{roundId}` | My ball touched the core |
 | `core-breaker` | server → all | `CoreState` | Seats, broken bricks, hits per player, bonuses running, shots to replay, phase, winner |
@@ -186,16 +195,18 @@ Shots and game events, relayed within the room for the round. Nothing stored.
 
 - Brick kinds differ by look as well as colour: steel has a light line along it, gold a white spark.
 - Every bonus is announced as text (a toast and a live region).
-- Reduced motion: no shake, no recoil, no pulsing or throbbing core.
+- Reduced motion: no shake, no recoil, no pulsing, throbbing or swelling core.
 
 ## 12. Decisions
 
 Taken with the maintainer: one shared core, the last hit wins; a ball bursts on
 the core; launchers are fixed, aim only; the four
 bonuses of §2.1, no malus. Numbers to tune at playtest: speeds, ring shares, the
-core's hits (40 a player), the reload, the regrowth, the 3 min cap.
+core's hits (30, +20 a player), the reload, the rebuild delay, the shockwaves,
+the 3 min cap.
 Then, for pace and feel: fire on touch and hold to keep firing, a reloading
 stack rather than a cap on balls in flight (no dead time waiting for balls to
-fade), faster balls, bricks that grow back (cleared rings had left nothing to
-play for but the core), the effects of §4, and a moment on the shattered core
+fade), faster balls, fallen rings rebuilt whole (cleared rings had left nothing
+to play for but the core), a core that fights back at half way, three more
+bonuses (magnet, drill, bomb), the effects of §4, and a moment on the shattered core
 before the results. Avalanche has no bonuses.

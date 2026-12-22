@@ -1,5 +1,5 @@
 import type { CoreState } from '../../../../shared/protocol';
-import { BALL_R, CORE_R, LAUNCH_R, MAG, WALL_R, clampAim, inDanger, isBroken, ringAngle, seatAngle, type Arena, type Ball } from '../../../../shared/coreBreaker';
+import { BALL_R, CORE_R, LAUNCH_R, MAG, REBUILD_MS, WALL_R, clampAim, inDanger, isBroken, ringAngle, ringFallen, seatAngle, waveAt, waveIn, type Arena, type Ball } from '../../../../shared/coreBreaker';
 
 /**
  * Core Breaker's drawing and its effects: shards, sparks, rising numbers,
@@ -66,9 +66,9 @@ export function trail(f: Flying): void {
 }
 
 /** Where brick `slot` of ring `k` stands at round time `t`. */
-export function brickAt(arena: Arena, k: number, slot: number, t: number): { x: number; y: number; colour: string } {
+export function brickAt(arena: Arena, k: number, slot: number, t: number, rageAt: number | null): { x: number; y: number; colour: string } {
   const ring = arena[k]!;
-  const a = ringAngle(ring, t) + ((slot + 0.5) * Math.PI * 2) / ring.kinds.length;
+  const a = ringAngle(ring, t, rageAt) + ((slot + 0.5) * Math.PI * 2) / ring.kinds.length;
   const mid = (ring.inner + ring.outer) / 2;
   const kind = ring.kinds[slot];
   return { x: Math.cos(a) * mid, y: Math.sin(a) * mid, colour: kind === 'gold' ? GOLD : kind === 'steel' ? STEEL : (BRICK[k] as string) };
@@ -135,14 +135,32 @@ export function draw(el: HTMLCanvasElement | null, sc: Scene, fx: Fx): void {
   // The rings, brick by brick.
   const gap = 1.2 * px;
   sc.arena.forEach((ring, k) => {
-    const base = ringAngle(ring, sc.t);
+    const base = ringAngle(ring, sc.t, sc.s.rageAt);
     const step = (Math.PI * 2) / ring.kinds.length;
     const mid = (ring.inner + ring.outer) / 2;
+    // A fallen ring: a dashed ghost, and an arc running out until it comes back.
+    const back = Math.max(0, ...(sc.s.gone[k] ?? [])) - sc.t;
+    if (back > 0 && back <= REBUILD_MS && ringFallen(ring, k, sc.broken)) {
+      g.setLineDash([4 * px, 8 * px]);
+      g.lineWidth = 1.5 * px;
+      g.strokeStyle = 'rgba(255,255,255,0.25)';
+      g.beginPath();
+      g.arc(0, 0, mid, 0, Math.PI * 2);
+      g.stroke();
+      g.setLineDash([]);
+      const top = -Math.PI / 2 - sc.turn;
+      g.lineWidth = 3 * px;
+      g.strokeStyle = BRICK[k] as string;
+      g.beginPath();
+      g.arc(0, 0, mid, top, top + Math.PI * 2 * (1 - back / REBUILD_MS));
+      g.stroke();
+    }
     ring.kinds.forEach((kind, slot) => {
       if (isBroken(sc.broken, k, slot)) return;
       // Growing back: it fades in, white at first.
-      const grown = sc.t - (sc.s.gone[k]?.[slot] ?? 0);
-      const fresh = grown >= 0 && grown < GROW_MS ? grown / GROW_MS : 1;
+      const until = sc.s.gone[k]?.[slot] ?? 0;
+      const grown = sc.t - until;
+      const fresh = until > 0 && grown >= 0 && grown < GROW_MS ? grown / GROW_MS : 1;
       const a0 = base + slot * step + gap / mid;
       const a1 = base + (slot + 1) * step - gap / mid;
       g.beginPath();
@@ -181,10 +199,15 @@ export function draw(el: HTMLCanvasElement | null, sc: Scene, fx: Fx): void {
   if (sc.s.brokeAt === null) {
     const since = now - fx.flash;
     const danger = inDanger(left, sc.s.target);
+    // Fighting back: it burns red, and swells just before each shockwave leaves.
+    const raging = sc.s.rageAt !== null && sc.t >= sc.s.rageAt;
+    const next = waveIn(sc.t, sc.s.rageAt);
+    const charge = next !== null && next < 800 ? 1 - next / 800 : 0;
     let pulse = since < 220 && !sc.reduced ? 1 + 0.2 * (1 - since / 220) : 1;
     if (danger && !sc.reduced) pulse *= 1 + 0.06 * Math.sin(now / 80);
+    if (!sc.reduced) pulse *= 1 + 0.25 * charge;
     const glow = g.createRadialGradient(0, 0, CORE_R * 0.5, 0, 0, CORE_R * 2.2);
-    glow.addColorStop(0, danger ? 'rgba(255,60,40,0.45)' : 'rgba(255,107,0,0.35)');
+    glow.addColorStop(0, charge > 0 ? `rgba(255,255,255,${0.25 + 0.5 * charge})` : danger || raging ? 'rgba(255,60,40,0.45)' : 'rgba(255,107,0,0.35)');
     glow.addColorStop(1, 'rgba(255,107,0,0)');
     g.beginPath();
     g.arc(0, 0, CORE_R * 2.2, 0, Math.PI * 2);
@@ -192,7 +215,7 @@ export function draw(el: HTMLCanvasElement | null, sc: Scene, fx: Fx): void {
     g.fill();
     const grad = g.createRadialGradient(-CORE_R * 0.3, -CORE_R * 0.3, 0, 0, 0, CORE_R * pulse);
     grad.addColorStop(0, '#fff3c4');
-    grad.addColorStop(0.45, danger ? '#ff3b1f' : '#FF6B00');
+    grad.addColorStop(0.45, danger || raging ? '#ff3b1f' : '#FF6B00');
     grad.addColorStop(1, '#8a2300');
     g.beginPath();
     g.arc(0, 0, CORE_R * pulse, 0, Math.PI * 2);
@@ -227,6 +250,19 @@ export function draw(el: HTMLCanvasElement | null, sc: Scene, fx: Fx): void {
       g.stroke();
     }
     g.lineCap = 'butt';
+  }
+
+  // The shockwave.
+  const front = sc.s.brokeAt === null ? waveAt(sc.t, sc.s.rageAt) : null;
+  if (front !== null) {
+    g.beginPath();
+    g.arc(0, 0, front, 0, Math.PI * 2);
+    g.lineWidth = 0.045;
+    g.strokeStyle = 'rgba(255,90,60,0.35)';
+    g.stroke();
+    g.lineWidth = 3 * px;
+    g.strokeStyle = 'rgba(255,220,200,0.9)';
+    g.stroke();
   }
 
   // The launchers: a pad on the wall and a barrel that follows the aim and kicks back on each shot.
@@ -294,10 +330,34 @@ export function draw(el: HTMLCanvasElement | null, sc: Scene, fx: Fx): void {
     g.beginPath();
     g.arc(f.ball.x, f.ball.y, BALL_R, 0, Math.PI * 2);
     g.fill();
+    // What a bonus gave this ball shows on it: a gold rim for fire, violet for the magnet,
+    // a white spike for the drill, a fuse's flicker for the bomb.
     if (f.ball.fire) {
       g.lineWidth = 3 * px;
       g.strokeStyle = GOLD;
       g.stroke();
+    }
+    if (f.ball.magnet) {
+      g.beginPath();
+      g.arc(f.ball.x, f.ball.y, BALL_R * 1.55, 0, Math.PI * 2);
+      g.lineWidth = 2 * px;
+      g.strokeStyle = '#c084fc';
+      g.stroke();
+    }
+    if (f.ball.drill) {
+      const v = Math.hypot(f.ball.vx, f.ball.vy) || 1;
+      g.beginPath();
+      g.moveTo(f.ball.x, f.ball.y);
+      g.lineTo(f.ball.x + (f.ball.vx / v) * BALL_R * 2.4, f.ball.y + (f.ball.vy / v) * BALL_R * 2.4);
+      g.lineWidth = 3 * px;
+      g.strokeStyle = '#fff';
+      g.stroke();
+    }
+    if (f.ball.bomb) {
+      g.beginPath();
+      g.arc(f.ball.x, f.ball.y, BALL_R * 0.55, 0, Math.PI * 2);
+      g.fillStyle = sc.reduced || Math.floor(now / 110) % 2 ? '#1d1630' : '#ff3b1f';
+      g.fill();
     }
     g.globalAlpha = 1;
   };
