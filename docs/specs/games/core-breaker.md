@@ -27,9 +27,10 @@ never break.
 1. The host starts; the referee draws one seed. Every phone builds the same arena
    from it (`shared/coreBreaker.ts`): five rings, each a ring of bricks of three
    kinds, and the players' seats, evenly spaced around the edge. 3·2·1.
-2. **Aim and fire**: drag anywhere on the screen to aim the launcher (a dotted
-   guide shows the first stretch of the path); let go to fire. Up to **3 balls**
-   in flight per player, **0.6 s** between shots; the balls still in hand are
+2. **Tap to fire**: a touch anywhere fires at once, from the launcher towards
+   the finger (no waiting for it to lift; several fingers, several shots); while
+   the finger stays down, a dotted guide follows it. Up to **3 balls** in flight
+   per player, **0.2 s** between shots; the balls still in hand are
    stacked beside the launcher (no number). Once **no breakable brick is left**,
    balls are unlimited — the stack turns gold.
 3. **A ball lives 10 s**, bouncing without limit — off bricks and off the arena's
@@ -83,12 +84,16 @@ off screen; a seat off screen keeps its name and hits held at the edge.
 
 | Mode | Blurb | Difference from core |
 | --- | --- | --- |
-| `classic` | *Crack the core together — the last hit wins* | baseline, the only mode |
+| `classic` | *Balls come back. The last hit wins.* | baseline |
+| `quota` | *50 balls each, never back, never fading.* | Each player has **50 shots** for the round, shown as small balls in columns of ten beside the launcher; no limit in flight, and balls **never fade** — they bounce until they reach the core or the round ends. No Long life bonus (it would do nothing). |
 
 ## 4. Screens
 
 Lobby → countdown → round → results. Portrait, the arena fills the width; the
-status bar shows the clock and the core's hits left. Every sound is glass and
+status bar shows the clock and the core's hits left. Each player's balls,
+launcher and hits are in **their avatar's colour** (the seat's own when the
+avatar has none); a colour too close to one already taken is turned a little
+round the colour wheel, so no two players look alike (`colours.ts`). Every sound is glass and
 crystal: a high ping to fire, a tinkle for a brick, a ring off steel, a chime for
 gold, a bell on the core, a shatter when it breaks. Results: the winner (or the
 solo time) and every player's hits on the core.

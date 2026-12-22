@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
-import { CORE_MAX_PLAYERS, CORE_MIN_PLAYERS, type CoreShot, type CoreState, type ServerMessage } from '../../../../shared/protocol';
+import { CORE_MAX_PLAYERS, CORE_MIN_PLAYERS, CORE_MODES, type CoreMode, type CoreShot, type CoreState, type ServerMessage } from '../../../../shared/protocol';
 import { enoughToStart } from '../../../../shared/players';
 import {
   BALL_LIFE_MS,
@@ -10,6 +10,7 @@ import {
   CORE_R,
   LAUNCH_R,
   LONG_LIFE_MS,
+  QUOTA_LIFE_MS,
   RAPID_GAP_MS,
   SHOT_GAP_MS,
   WALL_R,
@@ -19,13 +20,17 @@ import {
   inFlightCap,
   clampAim,
   isBroken,
+  normaliseCoreMode,
   ringAngle,
   seatAngle,
   shoot,
   type Ball,
   type Bonus,
 } from '../../../../shared/coreBreaker';
+import { useLobbyOptions } from '../../core/room/useLobbyOptions';
 import { useGameRoom } from '../../core/room/useRoom';
+import { colorFor, loadAvatarColors } from '../../core/avatarColor';
+import { seatColours } from './colours';
 import { useSoloTesting } from '../../core/useSolo';
 import { RoomGate } from '../../lobby/RoomGate';
 import { GameLobby } from '../../lobby/GameLobby';
@@ -44,7 +49,42 @@ import './core-breaker.css';
  * else's balls are replayed from their relayed shots, for show.
  */
 
-/** Seat colours round the edge, seat 0 first. */
+loadAvatarColors();
+
+type Options = { mode: CoreMode };
+const DEFAULT_OPTIONS: Options = { mode: 'classic' };
+const normaliseOptions = (raw: unknown): Options => ({ mode: normaliseCoreMode(raw) });
+
+const MODE_TEXT: Record<CoreMode, { name: { en: string; fr: string }; blurb: { en: string; fr: string } }> = {
+  classic: { name: { en: 'Classic', fr: 'Classique' }, blurb: { en: 'Balls come back. The last hit wins.', fr: 'Les balles reviennent. Le dernier coup gagne.' } },
+  quota: { name: { en: 'Quota', fr: 'Quota' }, blurb: { en: '50 balls each, never back, never fading.', fr: '50 balles chacun, sans retour, qui ne s’éteignent jamais.' } },
+};
+
+function Options({ value, onChange, editable }: { value: Options; onChange: (o: Options) => void; editable: boolean }): JSX.Element {
+  const text = useGameText();
+  return (
+    <fieldset class="core-options" disabled={!editable}>
+      <legend class="core-options__legend">{text({ en: 'Mode', fr: 'Mode' })}</legend>
+      {CORE_MODES.map((mode) => (
+        <button
+          key={mode}
+          type="button"
+          role="radio"
+          aria-checked={value.mode === mode}
+          class={`core-options__mode${value.mode === mode ? ' core-options__mode--on' : ''}`}
+          disabled={!editable}
+          onClick={() => onChange({ mode })}
+        >
+          <b>{text(MODE_TEXT[mode].name)}</b>
+          <span>{text(MODE_TEXT[mode].blurb)}</span>
+        </button>
+      ))}
+      {!editable && <p class="howto__aside">{text({ en: 'The host picks the mode.', fr: 'L’hôte choisit le mode.' })}</p>}
+    </fieldset>
+  );
+}
+
+/** Seat colours round the edge, seat 0 first, for players whose avatar has no tint. */
 const SEAT = ['#FF6B00', '#5EEAD4', '#F472B6', '#FACC15', '#60A5FA', '#A3E635', '#C084FC', '#FB7185'];
 const BRICK = ['#7C5CFF', '#60A5FA', '#5EEAD4', '#A3E635', '#F472B6'];
 /** A brick I broke shows broken this long before the referee's word comes back. */
@@ -80,9 +120,10 @@ function CoreRoomInner({ game: card, code }: { game: GameCard; code: string }): 
   const nameOf = (id: string): string => players.find((p) => p.id === id)?.name ?? text({ en: 'Someone', fr: 'Quelqu’un' });
   const avatarOf = (id: string): string => players.find((p) => p.id === id)?.avatar ?? '🙂';
 
+  const [options, setOptions] = useLobbyOptions<Options>(room, normaliseOptions, DEFAULT_OPTIONS);
   const start = useCallback(() => {
-    clientRef.current?.send({ t: 'start', d: { mode: 'core', solo } });
-  }, [solo]);
+    clientRef.current?.send({ t: 'start', d: { mode: 'core', solo, core: { ...options } } });
+  }, [solo, options]);
   const canStart = room.isHost && enoughToStart(room.connected, [CORE_MIN_PLAYERS, CORE_MAX_PLAYERS], solo);
 
   if (state && state.phase === 'done') {
@@ -144,6 +185,7 @@ function CoreRoomInner({ game: card, code }: { game: GameCard; code: string }): 
       canStart={canStart}
       startLabel={t.common.startRound}
       onStart={start}
+      extras={<Options value={options} onChange={setOptions} editable={room.isHost} />}
     />
   );
 }
@@ -178,8 +220,11 @@ function Party({ card, state, me, shots, avatarOf, nameOf, connected, now, send 
   nowRef.current = now;
   const sendRef = useRef(send);
   sendRef.current = send;
-  const helpers = useRef({ avatarOf, connected });
-  helpers.current = { avatarOf, connected };
+  const colours = seatColours(state.seats.map((id) => colorFor(avatarOf(id))), SEAT);
+  const helpers = useRef({ avatarOf, connected, colours });
+  helpers.current = { avatarOf, connected, colours };
+  /** Quota mode: shots fired that the referee's count has not caught up with yet. */
+  const pending = useRef(0);
   const reduced = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, []);
 
   const mine = useRef<Flying[]>([]);
@@ -196,7 +241,9 @@ function Party({ card, state, me, shots, avatarOf, nameOf, connected, now, send 
 
   useEffect(() => {
     spent.current = { triple: false, fire: false };
+    pending.current = 0;
   }, [state]);
+  const quotaLeft = (): number => Math.max(0, (stateRef.current.left[me] ?? 0) - pending.current);
 
   useEffect(() => {
     mine.current = [];
@@ -251,32 +298,37 @@ function Party({ card, state, me, shots, avatarOf, nameOf, connected, now, send 
     return { x: sx * c - sy * s, y: sx * s + sy * c };
   };
 
+  // A touch fires at once, towards the finger: no waiting for it to lift.
   const down = (e: PointerEvent): void => {
     e.preventDefault();
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    aim.current = toWorld(e);
+    const w = toWorld(e);
+    aim.current = w;
+    if (w) fire(w);
   };
   const move = (e: PointerEvent): void => {
-    if (aim.current) aim.current = toWorld(e);
+    if (aim.current && e.buttons) aim.current = toWorld(e);
   };
-  const up = (e: PointerEvent): void => {
-    const w = toWorld(e) ?? aim.current;
+  const up = (): void => {
     aim.current = null;
-    if (!w || !live()) return;
+  };
+  const fire = (w: { x: number; y: number }): void => {
+    if (!live()) return;
     const s = stateRef.current;
     const bonus = s.bonus[me];
     const t = nowRef.current();
     const rapid = !!bonus && t < bonus.rapidUntil;
     const at = performance.now();
     if (at - lastShot.current < (rapid ? RAPID_GAP_MS : SHOT_GAP_MS)) return;
-    if (mine.current.length >= inFlightCap(rapid, breakableLeft(arena, broken()))) return;
+    const quota = s.mode === 'quota';
+    if (quota ? quotaLeft() <= 0 : mine.current.length >= inFlightCap(rapid, breakableLeft(arena, broken()))) return;
+    if (quota) pending.current += 1;
     lastShot.current = at;
     const ms = roundMs();
     const angle = Math.atan2(w.y - Math.sin(mySeat) * LAUNCH_R, w.x - Math.cos(mySeat) * LAUNCH_R);
     const balls = shoot(mySeat, angle, ms, {
       triple: !!bonus?.triple && !spent.current.triple,
       fire: !!bonus?.fire && !spent.current.fire,
-      life: bonus && t < bonus.longUntil ? LONG_LIFE_MS : BALL_LIFE_MS,
+      life: quota ? QUOTA_LIFE_MS : bonus && t < bonus.longUntil ? LONG_LIFE_MS : BALL_LIFE_MS,
     });
     spent.current = { triple: true, fire: true };
     for (const b of balls) mine.current.push({ ball: b, at: ms, owner: me });
@@ -329,7 +381,8 @@ function Party({ card, state, me, shots, avatarOf, nameOf, connected, now, send 
       }
       const bonusNow = s.bonus[me];
       const cap = inFlightCap(!!bonusNow && nowRef.current() < bonusNow.rapidUntil, breakableLeft(arena, b));
-      draw(canvas.current, { arena, broken: b, t, turn, s, me, stock: cap === Infinity ? Infinity : Math.max(0, cap - mine.current.length), mine: mine.current, theirs: theirs.current, aim: aim.current, mySeat, flash: flash.current, reduced, ...helpers.current });
+      const stock = s.mode === 'quota' ? quotaLeft() : cap === Infinity ? Infinity : Math.max(0, cap - mine.current.length);
+      draw(canvas.current, { arena, broken: b, t, turn, s, me, stock, mine: mine.current, theirs: theirs.current, aim: aim.current, mySeat, flash: flash.current, reduced, ...helpers.current });
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
@@ -360,7 +413,7 @@ function Party({ card, state, me, shots, avatarOf, nameOf, connected, now, send 
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
-        onPointerCancel={() => (aim.current = null)}
+        onPointerCancel={up}
         onContextMenu={(e) => e.preventDefault()}
         role="img"
         aria-label={text({ en: `The arena: the core has taken ${total} of ${CORE_HITS} hits`, fr: `L’arène : le noyau a encaissé ${total} touches sur ${CORE_HITS}` })}
@@ -397,6 +450,7 @@ type Scene = {
   reduced: boolean;
   avatarOf: (id: string) => string;
   connected: (id: string) => boolean;
+  colours: string[];
 };
 
 function draw(el: HTMLCanvasElement | null, sc: Scene): void {
@@ -492,7 +546,7 @@ function draw(el: HTMLCanvasElement | null, sc: Scene): void {
     g.save();
     g.rotate(seatAngle(i, n));
     g.translate(LAUNCH_R + 0.03, 0);
-    g.fillStyle = SEAT[i % SEAT.length] as string;
+    g.fillStyle = sc.colours[i] as string;
     g.beginPath();
     g.roundRect(-0.03, -0.07, 0.05, 0.14, 0.025);
     g.fill();
@@ -514,7 +568,7 @@ function draw(el: HTMLCanvasElement | null, sc: Scene): void {
     g.setLineDash([]);
   }
 
-  // The balls: mine white, the others' in their seat's colour, a fireball orange.
+  // The balls, each in its player's colour; a fireball orange.
   const ball = (f: Flying, colour: string): void => {
     const left = f.ball.born + f.ball.life - sc.t;
     g.globalAlpha = Math.max(0.2, Math.min(1, left / 600));
@@ -529,17 +583,22 @@ function draw(el: HTMLCanvasElement | null, sc: Scene): void {
     }
     g.globalAlpha = 1;
   };
-  for (const f of sc.theirs) ball(f, SEAT[sc.s.seats.indexOf(f.owner) % SEAT.length] as string);
-  for (const f of sc.mine) ball(f, '#fff');
+  const mineColour = sc.colours[sc.s.seats.indexOf(sc.me)] ?? '#fff';
+  for (const f of sc.theirs) ball(f, sc.colours[sc.s.seats.indexOf(f.owner)] ?? '#fff');
+  for (const f of sc.mine) ball(f, mineColour);
   g.restore();
 
-  // My balls in hand, stacked beside my launcher: a full golden stack once they are unlimited.
+  // My balls in hand, stacked beside my launcher: a full golden stack once they are unlimited;
+  // in quota mode, small balls in columns of ten.
   const unlimited = sc.stock === Infinity;
-  const br = BALL_R * R * 1.15;
+  const quota = sc.s.mode === 'quota';
+  const br = BALL_R * R * (quota ? 0.6 : 1.15);
   for (let i = 0; i < (unlimited ? 5 : sc.stock); i++) {
+    const col = quota ? Math.floor(i / 10) : 0;
+    const row = quota ? i % 10 : i;
     g.beginPath();
-    g.arc(cx + 0.2 * R, cy + (LAUNCH_R + 0.04) * R - i * br * 2.15, br, 0, Math.PI * 2);
-    g.fillStyle = unlimited ? '#FFC400' : '#fff';
+    g.arc(cx + 0.2 * R + col * br * 2.3, cy + (LAUNCH_R + 0.04) * R - row * br * 2.15, br, 0, Math.PI * 2);
+    g.fillStyle = unlimited ? '#FFC400' : mineColour;
     g.fill();
   }
 
@@ -551,7 +610,7 @@ function draw(el: HTMLCanvasElement | null, sc: Scene): void {
     if (!here.includes(id)) return;
     const a = seatAngle(i, n) + sc.turn;
     const r = (LAUNCH_R - 0.16) * R;
-    g.fillStyle = SEAT[i % SEAT.length] as string;
+    g.fillStyle = sc.colours[i] as string;
     g.fillText(`${sc.avatarOf(id)} ${sc.s.hits[id] ?? 0}`, Math.max(30, Math.min(w - 30, cx + Math.cos(a) * r)), Math.max(16, Math.min(h - 16, cy + Math.sin(a) * r)));
   });
 }

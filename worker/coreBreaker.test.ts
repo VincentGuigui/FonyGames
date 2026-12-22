@@ -1,5 +1,5 @@
 import { CORE_COUNTDOWN_MS, CORE_ROUND_MS, type ServerMessage } from '../shared/protocol';
-import { CORE_HITS, SHOT_GAP_MS, buildArena, isBroken } from '../shared/coreBreaker';
+import { CORE_HITS, QUOTA, SHOT_GAP_MS, buildArena, isBroken } from '../shared/coreBreaker';
 import { nextDeadline, onBrick, onHit, onShot, startCoreBreaker, tick, toState, type CoreBreaker, type Ctx } from './coreBreaker';
 
 /** Core Breaker's referee. Spec: docs/specs/games/core-breaker.md §6–§8 */
@@ -101,6 +101,26 @@ console.log('\nbonuses (§2.1)');
     await onShot(t.ctx, A, 1, 0);
   }
   check('nothing breakable left: as many balls as you like', t.sent.filter((m) => m.t === 'core-shot').length === 8);
+}
+
+console.log('\nquota mode (§3)');
+{
+  const t = harness();
+  await startCoreBreaker(t.ctx, 1, [A, B], false, { mode: 'quota' });
+  check('each player gets the quota', t.s().mode === 'quota' && t.s().left[A] === QUOTA && t.s().left[B] === QUOTA);
+  t.advance(CORE_COUNTDOWN_MS + 10);
+  t.sent.length = 0;
+  for (let i = 0; i < QUOTA + 3; i++) {
+    t.advance(SHOT_GAP_MS);
+    await onShot(t.ctx, A, 1, 0);
+  }
+  check('as many in flight as you like, but the quota never comes back', t.sent.filter((m) => m.t === 'core-shot').length === QUOTA && t.s().left[A] === 0);
+  t.advance(60_000);
+  await onHit(t.ctx, A, 1);
+  check('a ball fired a minute ago still counts on the core', t.s().hits[A] === 1);
+  const classic = harness();
+  await startCoreBreaker(classic.ctx, 1, [A], false, { mode: 'nonsense' });
+  check('anything else is classic', classic.s().mode === 'classic');
 }
 
 console.log('\nthe core (§2)');

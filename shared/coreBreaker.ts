@@ -24,16 +24,25 @@ export const BALL_LIFE_MS = 10_000;
 export const LONG_LIFE_MS = 16_000;
 export const LONG_FOR_MS = 10_000;
 export const RAPID_FOR_MS = 8000;
-export const SHOT_GAP_MS = 600;
-export const RAPID_GAP_MS = 150;
+export const SHOT_GAP_MS = 200;
+export const RAPID_GAP_MS = 80;
 export const IN_FLIGHT = 3;
 export const RAPID_IN_FLIGHT = 5;
+/** Quota mode: the shots each player has for the round, and balls that never fade. */
+export const QUOTA = 50;
+export const QUOTA_LIFE_MS = 3_600_000;
 /** The arena's outer wall, where a launcher stands, and how far from straight in it may aim. */
 export const WALL_R = 1.6;
 export const LAUNCH_R = 1.52;
 export const AIM_SPREAD = (75 * Math.PI) / 180;
 /** A triple shot's fan, either side of the aim. */
 export const TRIPLE_FAN = (12 * Math.PI) / 180;
+
+/** A mode from the lobby, or Classic. */
+export const normaliseCoreMode = (raw: unknown): 'classic' | 'quota' => {
+  const mode = raw && typeof raw === 'object' ? (raw as { mode?: unknown }).mode : raw;
+  return mode === 'quota' ? 'quota' : 'classic';
+};
 
 export type Ring = { inner: number; outer: number; kinds: BrickKind[]; phase: number; speed: number };
 export type Arena = Ring[];

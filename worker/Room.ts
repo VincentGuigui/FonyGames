@@ -617,7 +617,7 @@ export class Room extends DurableObject<Env> {
         });
         return;
       case 'start':
-        await this.#onStart(ws, msg.d.mode, msg.d.drag, msg.d.roles, msg.d.symbols, msg.d.math, msg.d.blink, msg.d.merge, msg.d.tentacules, msg.d.solo === true, msg.d.orbit);
+        await this.#onStart(ws, msg.d.mode, msg.d.drag, msg.d.roles, msg.d.symbols, msg.d.math, msg.d.blink, msg.d.merge, msg.d.tentacules, msg.d.solo === true, msg.d.orbit, msg.d.core);
         return;
       case 'tap':
         await this.#onTap(ws, msg.d);
@@ -1318,6 +1318,8 @@ export class Room extends DurableObject<Env> {
     solo = false,
     /** Orbit Hop's mode, sanitised by `normaliseOrbitMode`. */
     orbit?: unknown,
+    /** Core Breaker's mode, sanitised by `normaliseCoreMode`. */
+    core?: unknown,
   ): Promise<void> {
     const id = this.#idOf(ws);
     const hostId = (await this.ctx.storage.get<PlayerId>('hostId')) ?? null;
@@ -1500,7 +1502,7 @@ export class Room extends DurableObject<Env> {
       else if (mode === 'pong') started = await startBrickPong(this.#pongCtx(), roundId, ids, solo);
       else if (mode === 'popcorn') started = await startPopcorn(this.#popcornCtx(), roundId, ids, solo);
       else if (mode === 'puff') started = await startPuffUp(this.#puffCtx(), roundId, ids, solo);
-      else if (mode === 'core') started = await startCoreBreaker(this.#coreCtx(), roundId, ids, solo);
+      else if (mode === 'core') started = await startCoreBreaker(this.#coreCtx(), roundId, ids, solo, core);
       else if (mode === 'orbit') started = await startOrbitHop(this.#orbitCtx(), roundId, ids, solo, orbit);
       else if (mode === 'tale') started = await startTaleClash(this.#taleCtx(), roundId, ids, solo);
       else if (mode === 'beach') started = await startBeachHunt(this.#beachCtx(), roundId, ids, solo);

@@ -14,12 +14,12 @@ export const CARD: GameCard = {
   title: 'Core Breaker',
   pitch: 'Smash through the spinning rings, crack the core',
   concept: 'Break a way through the spinning rings and hit the core.',
-  rules: ['Aim, and let go to fire.', 'Gold bricks give you a bonus.', 'Grey bricks never break.'],
+  rules: ['Tap where you want to fire.', 'Gold bricks give you a bonus.', 'Grey bricks never break.'],
   art: { src: art, alt: 'A glowing core inside rings of bricks, three launchers round the edge firing balls in' },
   fr: {
     pitch: 'Traversez les anneaux qui tournent, brisez le noyau',
     concept: 'Frayez-vous un chemin entre les anneaux qui tournent et touchez le noyau.',
-    rules: ['Visez, et lâchez pour tirer.', 'Les briques dorées donnent un bonus.', 'Les briques grises ne cassent jamais.'],
+    rules: ['Touchez là où vous voulez tirer.', 'Les briques dorées donnent un bonus.', 'Les briques grises ne cassent jamais.'],
     art: { alt: 'Un noyau lumineux au cœur d’anneaux de briques, trois lanceurs autour qui tirent des balles' },
   },
   accent: '#FF6B00',
@@ -27,6 +27,9 @@ export const CARD: GameCard = {
   duration: '3 min',
   inputs: ['touch'],
   tags: ['party', 'arcade'],
-  modes: [],
+  modes: [
+    { id: 'classic', name: 'Classic', blurb: 'Balls come back. The last hit wins.' },
+    { id: 'quota', name: 'Quota', blurb: '50 balls each, never back, never fading.' },
+  ],
   status: 'live',
 };

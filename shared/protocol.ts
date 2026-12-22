@@ -145,6 +145,8 @@ export type ClientMessage =
         tentacules?: { mode?: string };
         /** Orbit Hop's mode (orbit-hop.md §3), sanitised by `normaliseOrbitMode`. */
         orbit?: { mode?: string };
+        /** Core Breaker's mode (core-breaker.md §3), sanitised by `normaliseCoreMode`. */
+        core?: { mode?: string };
         /**
          * Solo test mode — start with one player, for looking at a game rather than
          * playing it. Set by a browser that has signed into the admin centre; the
@@ -4409,11 +4411,14 @@ export const CORE_MIN_PLAYERS = PLAYERS['core-breaker'][0];
 export const CORE_MAX_PLAYERS = PLAYERS['core-breaker'][1];
 export const CORE_ROUND_MS = 180_000;
 export const CORE_COUNTDOWN_MS = 3000;
+export const CORE_MODES = ['classic', 'quota'] as const;
+export type CoreMode = (typeof CORE_MODES)[number];
 
 export type CoreBonusState = { triple: boolean; fire: boolean; longUntil: number; rapidUntil: number };
 
 export type CoreState = {
   roundId: number;
+  mode: CoreMode;
   phase: 'playing' | 'done';
   seed: number;
   startsAt: number;
@@ -4424,6 +4429,8 @@ export type CoreState = {
   broken: number[];
   /** Each player's hits on the core. */
   hits: Record<PlayerId, number>;
+  /** Quota mode: each player's shots left. */
+  left: Record<PlayerId, number>;
   bonus: Record<PlayerId, CoreBonusState>;
   /** The latest bonus drawn, to announce: `n` counts draws. */
   draw: { n: number; id: PlayerId; bonus: 'triple' | 'fire' | 'long' | 'rapid' } | null;

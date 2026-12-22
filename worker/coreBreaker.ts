@@ -14,6 +14,8 @@ import {
   CORE_HITS,
   LONG_FOR_MS,
   LONG_LIFE_MS,
+  QUOTA,
+  QUOTA_LIFE_MS,
   RAPID_FOR_MS,
   RAPID_GAP_MS,
   RINGS,
@@ -22,6 +24,7 @@ import {
   bricksIn,
   buildArena,
   inFlightCap,
+  normaliseCoreMode,
   isBroken,
 } from '../shared/coreBreaker';
 
@@ -65,12 +68,14 @@ function broadcast(ctx: Ctx, s: CoreBreaker): void {
 const playing = (ctx: Ctx, s: CoreBreaker | null, roundId: number): s is CoreBreaker =>
   !!s && s.roundId === roundId && s.phase === 'playing' && ctx.now() >= s.startsAt && ctx.now() < s.endsAt;
 
-export async function startCoreBreaker(ctx: Ctx, roundId: number, connected: PlayerId[], solo = false): Promise<boolean> {
+export async function startCoreBreaker(ctx: Ctx, roundId: number, connected: PlayerId[], solo = false, options?: unknown): Promise<boolean> {
   if (!enoughToStart(connected.length, [CORE_MIN_PLAYERS, CORE_MAX_PLAYERS], solo)) return false;
   const startsAt = ctx.now() + CORE_COUNTDOWN_MS;
   const each = <T>(v: () => T): Record<PlayerId, T> => Object.fromEntries(connected.map((id) => [id, v()]));
+  const mode = normaliseCoreMode(options);
   const s: CoreBreaker = {
     roundId,
+    mode,
     phase: 'playing',
     seed: Math.floor(ctx.random() * 2 ** 31),
     startsAt,
@@ -78,6 +83,7 @@ export async function startCoreBreaker(ctx: Ctx, roundId: number, connected: Pla
     seats: [...connected],
     broken: Array.from({ length: RINGS }, () => 0),
     hits: each(() => 0),
+    left: each(() => (mode === 'quota' ? QUOTA : 0)),
     bonus: each(() => ({ triple: false, fire: false, longUntil: 0, rapidUntil: 0 })),
     draw: null,
     solo: solo || connected.length < 2,
@@ -101,9 +107,13 @@ export async function onShot(ctx: Ctx, id: PlayerId, roundId: number, aim: unkno
   const now = ctx.now();
   const rapid = now < bonus.rapidUntil + SLACK_MS;
   const alive = flights.filter((f) => now < f.at + f.life + SLACK_MS);
-  if (now - (s.lastShot[id] ?? 0) < (rapid ? RAPID_GAP_MS : SHOT_GAP_MS) - SLACK_MS / 2) return;
-  if (alive.length >= inFlightCap(rapid, breakableLeft(buildArena(s.seed), s.broken)) + 1) return;
-  const life = now < bonus.longUntil + SLACK_MS ? LONG_LIFE_MS : BALL_LIFE_MS;
+  // Half the gap: a phone's clock and the network may bunch two honest shots up.
+  if (now - (s.lastShot[id] ?? 0) < (rapid ? RAPID_GAP_MS : SHOT_GAP_MS) / 2) return;
+  const quota = s.mode === 'quota';
+  if (quota && (s.left[id] ?? 0) <= 0) return;
+  if (!quota && alive.length >= inFlightCap(rapid, breakableLeft(buildArena(s.seed), s.broken)) + 1) return;
+  if (quota) s.left[id] = (s.left[id] ?? 0) - 1;
+  const life = quota ? QUOTA_LIFE_MS : now < bonus.longUntil + SLACK_MS ? LONG_LIFE_MS : BALL_LIFE_MS;
   const triple = bonus.triple;
   const fire = bonus.fire;
   bonus.triple = false;
@@ -113,7 +123,7 @@ export async function onShot(ctx: Ctx, id: PlayerId, roundId: number, aim: unkno
   s.lastShot[id] = now;
   await ctx.save(s);
   ctx.broadcast({ t: 'core-shot', s: ctx.nextSeq(), d: { roundId, id, aim, at: now - s.startsAt, triple, fire, life } });
-  if (triple || fire) broadcast(ctx, s);
+  if (triple || fire || quota) broadcast(ctx, s);
 }
 
 export async function onBrick(ctx: Ctx, id: PlayerId, roundId: number, ring: unknown, slot: unknown): Promise<void> {
@@ -125,7 +135,9 @@ export async function onBrick(ctx: Ctx, id: PlayerId, roundId: number, ring: unk
   if (!kind || kind === 'steel' || isBroken(s.broken, ring, slot)) return;
   s.broken[ring] = (s.broken[ring] ?? 0) | (1 << slot);
   if (kind === 'gold') {
-    const bonus = BONUSES[Math.min(BONUSES.length - 1, Math.floor(ctx.random() * BONUSES.length))]!;
+    // Balls that never fade have no use for a longer life.
+    const pool = s.mode === 'quota' ? BONUSES.filter((b) => b !== 'long') : BONUSES;
+    const bonus = pool[Math.min(pool.length - 1, Math.floor(ctx.random() * pool.length))]!;
     const mine = s.bonus[id]!;
     const now = ctx.now();
     if (bonus === 'triple') mine.triple = true;
