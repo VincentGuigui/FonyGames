@@ -11,21 +11,26 @@ import { enoughToStart } from '../shared/players';
 import {
   BALL_LIFE_MS,
   BONUSES,
-  CORE_HITS,
+  coreHits,
   LONG_FOR_MS,
   LONG_LIFE_MS,
-  QUOTA,
-  QUOTA_LIFE_MS,
+  AVALANCHE_BALLS,
+  FOREVER_MS,
+  MAG,
   RAPID_FOR_MS,
   RAPID_GAP_MS,
+  RAPID_RELOAD_MS,
+  REGROW_MS,
+  RELOAD_MS,
   RINGS,
   SHOT_GAP_MS,
+  ammoNow,
+  brokenAt,
   breakableLeft,
   bricksIn,
   buildArena,
-  inFlightCap,
   normaliseCoreMode,
-  isBroken,
+  type Ammo,
 } from '../shared/coreBreaker';
 
 /**
@@ -36,8 +41,8 @@ import {
  * are each phone's own.
  */
 
-/** The referee's own book: when each player's balls were fired, to check a core hit could come from one. */
-export type CoreBreaker = CoreState & { flights: Record<PlayerId, { at: number; life: number }[]>; lastShot: Record<PlayerId, number> };
+/** The referee's own book: when each player's balls were fired, to check a core hit could come from one, and the balls each holds. */
+export type CoreBreaker = CoreState & { flights: Record<PlayerId, { at: number; life: number }[]>; lastShot: Record<PlayerId, number>; ammo: Record<PlayerId, Ammo> };
 
 export type Ctx = {
   now(): number;
@@ -51,13 +56,17 @@ export type Ctx = {
 
 /** Time the phones are allowed to be off from the referee's clock. */
 const SLACK_MS = 400;
+/** The referee reloads this much faster than a phone, so a late or bunched shot is never refused. */
+const RELOAD_SLACK = 0.7;
+
+const arenaOf = (s: CoreState): ReturnType<typeof buildArena> => buildArena(s.seed, s.mode !== 'avalanche');
 
 export function nextDeadline(s: CoreBreaker): number {
   return s.phase === 'done' ? Infinity : s.endsAt;
 }
 
 export function toState(s: CoreBreaker): CoreState {
-  const { flights: _f, lastShot: _l, ...state } = s;
+  const { flights: _f, lastShot: _l, ammo: _a, ...state } = s;
   return state;
 }
 
@@ -81,16 +90,18 @@ export async function startCoreBreaker(ctx: Ctx, roundId: number, connected: Pla
     startsAt,
     endsAt: startsAt + CORE_ROUND_MS,
     seats: [...connected],
-    broken: Array.from({ length: RINGS }, () => 0),
+    gone: Array.from({ length: RINGS }, (_, k) => Array.from({ length: bricksIn(k) }, () => 0)),
     hits: each(() => 0),
-    left: each(() => (mode === 'quota' ? QUOTA : 0)),
+    left: each(() => (mode === 'avalanche' ? AVALANCHE_BALLS : 0)),
     bonus: each(() => ({ triple: false, fire: false, longUntil: 0, rapidUntil: 0 })),
     draw: null,
     solo: solo || connected.length < 2,
     winner: null,
     brokeAt: null,
+    target: coreHits(connected.length),
     flights: each(() => []),
     lastShot: each(() => 0),
+    ammo: each(() => ({ n: MAG, at: startsAt })),
   };
   await ctx.save(s);
   broadcast(ctx, s);
@@ -109,11 +120,17 @@ export async function onShot(ctx: Ctx, id: PlayerId, roundId: number, aim: unkno
   const alive = flights.filter((f) => now < f.at + f.life + SLACK_MS);
   // Half the gap: a phone's clock and the network may bunch two honest shots up.
   if (now - (s.lastShot[id] ?? 0) < (rapid ? RAPID_GAP_MS : SHOT_GAP_MS) / 2) return;
-  const quota = s.mode === 'quota';
-  if (quota && (s.left[id] ?? 0) <= 0) return;
-  if (!quota && alive.length >= inFlightCap(rapid, breakableLeft(buildArena(s.seed), s.broken)) + 1) return;
-  if (quota) s.left[id] = (s.left[id] ?? 0) - 1;
-  const life = quota ? QUOTA_LIFE_MS : now < bonus.longUntil + SLACK_MS ? LONG_LIFE_MS : BALL_LIFE_MS;
+  const avalanche = s.mode === 'avalanche';
+  if (avalanche) {
+    if ((s.left[id] ?? 0) <= 0) return;
+    s.left[id] = (s.left[id] ?? 0) - 1;
+  } else if (breakableLeft(arenaOf(s), brokenAt(s.gone, now - s.startsAt))) {
+    // Once nothing breakable is left, balls are unlimited.
+    const have = ammoNow(s.ammo[id] ?? { n: MAG, at: now }, now, (rapid ? RAPID_RELOAD_MS : RELOAD_MS) * RELOAD_SLACK);
+    if (have < 1 - RELOAD_SLACK / 4) return;
+    s.ammo[id] = { n: Math.max(0, have - 1), at: now };
+  }
+  const life = avalanche ? FOREVER_MS : now < bonus.longUntil + SLACK_MS ? LONG_LIFE_MS : BALL_LIFE_MS;
   const triple = bonus.triple;
   const fire = bonus.fire;
   bonus.triple = false;
@@ -123,7 +140,7 @@ export async function onShot(ctx: Ctx, id: PlayerId, roundId: number, aim: unkno
   s.lastShot[id] = now;
   await ctx.save(s);
   ctx.broadcast({ t: 'core-shot', s: ctx.nextSeq(), d: { roundId, id, aim, at: now - s.startsAt, triple, fire, life } });
-  if (triple || fire || quota) broadcast(ctx, s);
+  if (triple || fire || avalanche) broadcast(ctx, s);
 }
 
 export async function onBrick(ctx: Ctx, id: PlayerId, roundId: number, ring: unknown, slot: unknown): Promise<void> {
@@ -131,13 +148,13 @@ export async function onBrick(ctx: Ctx, id: PlayerId, roundId: number, ring: unk
   if (!playing(ctx, s, roundId) || !s.bonus[id]) return;
   if (typeof ring !== 'number' || !Number.isInteger(ring) || ring < 0 || ring >= RINGS) return;
   if (typeof slot !== 'number' || !Number.isInteger(slot) || slot < 0 || slot >= bricksIn(ring)) return;
-  const kind = buildArena(s.seed)[ring]?.kinds[slot];
-  if (!kind || kind === 'steel' || isBroken(s.broken, ring, slot)) return;
-  s.broken[ring] = (s.broken[ring] ?? 0) | (1 << slot);
+  const kind = arenaOf(s)[ring]?.kinds[slot];
+  const t = ctx.now() - s.startsAt;
+  const gone = s.gone[ring];
+  if (!kind || kind === 'steel' || !gone || (gone[slot] ?? 0) > t) return;
+  gone[slot] = t + REGROW_MS;
   if (kind === 'gold') {
-    // Balls that never fade have no use for a longer life.
-    const pool = s.mode === 'quota' ? BONUSES.filter((b) => b !== 'long') : BONUSES;
-    const bonus = pool[Math.min(pool.length - 1, Math.floor(ctx.random() * pool.length))]!;
+    const bonus = BONUSES[Math.min(BONUSES.length - 1, Math.floor(ctx.random() * BONUSES.length))]!;
     const mine = s.bonus[id]!;
     const now = ctx.now();
     if (bonus === 'triple') mine.triple = true;
@@ -162,7 +179,7 @@ export async function onHit(ctx: Ctx, id: PlayerId, roundId: number): Promise<vo
   flights.splice(0, i + 1);
   s.hits[id] += 1;
   const total = Object.values(s.hits).reduce((a, b) => a + b, 0);
-  if (total >= CORE_HITS) {
+  if (total >= s.target) {
     s.brokeAt = now;
     s.winner = s.solo ? null : id;
     s.phase = 'done';

@@ -4411,7 +4411,7 @@ export const CORE_MIN_PLAYERS = PLAYERS['core-breaker'][0];
 export const CORE_MAX_PLAYERS = PLAYERS['core-breaker'][1];
 export const CORE_ROUND_MS = 180_000;
 export const CORE_COUNTDOWN_MS = 3000;
-export const CORE_MODES = ['classic', 'quota'] as const;
+export const CORE_MODES = ['classic', 'avalanche'] as const;
 export type CoreMode = (typeof CORE_MODES)[number];
 
 export type CoreBonusState = { triple: boolean; fire: boolean; longUntil: number; rapidUntil: number };
@@ -4425,11 +4425,11 @@ export type CoreState = {
   endsAt: number;
   /** Everyone round the edge, seat 0 first. */
   seats: PlayerId[];
-  /** Per ring, a bit per broken brick. */
-  broken: number[];
+  /** Per ring and brick, the round time until which it is broken (0: standing); it then grows back. */
+  gone: number[][];
   /** Each player's hits on the core. */
   hits: Record<PlayerId, number>;
-  /** Quota mode: each player's shots left. */
+  /** Avalanche: each player's balls left. */
   left: Record<PlayerId, number>;
   bonus: Record<PlayerId, CoreBonusState>;
   /** The latest bonus drawn, to announce: `n` counts draws. */
@@ -4438,6 +4438,8 @@ export type CoreState = {
   winner: PlayerId | null;
   /** When the core broke, or null. */
   brokeAt: number | null;
+  /** The hits the core takes before it breaks. */
+  target: number;
 };
 
 export type CoreShot = { roundId: number; id: PlayerId; aim: number; at: number; triple: boolean; fire: boolean; life: number };

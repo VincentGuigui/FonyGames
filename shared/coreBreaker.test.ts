@@ -1,4 +1,4 @@
-import { BALL_LIFE_MS, BALL_R, CORE_R, IN_FLIGHT, RINGS, WALL_R, advance, breakableLeft, inFlightCap, bricksIn, buildArena, clampAim, isBroken, ringAngle, seatAngle, shoot, slotAt, type Ball } from './coreBreaker';
+import { BALL_LIFE_MS, BALL_R, CORE_R, MAG, RELOAD_MS, RINGS, WALL_R, advance, ammoNow, breakableLeft, brokenAt, bricksIn, buildArena, clampAim, isBroken, ringAngle, seatAngle, shoot, slotAt, type Ball } from './coreBreaker';
 
 /** Core Breaker's arena and balls. Module: shared/coreBreaker.ts · spec §2 */
 
@@ -70,9 +70,13 @@ const none = (): number[] => arena.map((r) => (1 << r.kinds.length) - 1);
 }
 
 console.log('\nballs in hand (§2)');
-check('a few balls in flight at a time, while bricks stand', inFlightCap(false, true) === IN_FLIGHT && breakableLeft(arena, arena.map(() => 0)));
+check('an empty hand reloads one ball at a time', ammoNow({ n: 0, at: 0 }, RELOAD_MS / 2, RELOAD_MS) === 0.5 && ammoNow({ n: 0, at: 0 }, RELOAD_MS, RELOAD_MS) === 1);
+check('up to a full stack, no more', ammoNow({ n: MAG - 1, at: 0 }, RELOAD_MS * 10, RELOAD_MS) === MAG);
 const steelOnly = arena.map((r) => r.kinds.reduce((m, kind, slot) => (kind === 'steel' ? m : m | (1 << slot)), 0));
-check('nothing breakable left: unlimited', !breakableLeft(arena, steelOnly) && inFlightCap(false, false) === Infinity);
+check('a breakable brick standing, or none', breakableLeft(arena, arena.map(() => 0)) && !breakableLeft(arena, steelOnly));
+check('a brick is broken until it grows back', brokenAt([[0, 500, 2000]], 1000)[0] === 0b100 && brokenAt([[0, 500, 2000]], 100)[0] === 0b110);
+const plain = buildArena(7, false);
+check('no gold: gold bricks are plain, the rest the same', plain.every((r, k) => r.kinds.every((kind, slot) => kind !== 'gold' && (kind === 'steel') === (arena[k]!.kinds[slot] === 'steel'))));
 
 if (failures > 0) throw new Error(`${failures} of ${checks} check(s) failed`);
 console.log(`\nall passed (${checks} checks)`);

@@ -6,9 +6,9 @@
  */
 
 /** Hues closer than this, in degrees, count as the same colour. */
-const CLOSE = 14;
+const CLOSE = 28;
 /** How far a clash is turned each time. */
-const TURN = 28;
+const TURN = 32;
 
 type Hsl = { h: number; s: number; l: number };
 

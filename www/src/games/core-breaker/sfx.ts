@@ -1,7 +1,7 @@
 /**
  * Core Breaker's sounds, synthesised so they cost no file, all glass and
  * crystal: a shot, a brick breaking, steel ringing, a gold chime, the core
- * taking a hit, and the core shattering. Spec: docs/specs/games/core-breaker.md §4
+ * taking a hit (rising with a combo), the core shattering, and a dry tick. Spec: docs/specs/games/core-breaker.md §4
  */
 
 let context: AudioContext | null = null;
@@ -87,10 +87,14 @@ export function broke(): void {
 }
 export const clink = (): void => bell(3200, 0.12, 0.035);
 export const gold = (): void => [1, 1.25, 1.5, 2].forEach((m, i) => bell(1320 * m, 0.35, 0.05, i * 0.07));
-export function coreHit(): void {
-  bell(880, 0.6, 0.1);
-  bell(1320, 0.45, 0.05, 0.02);
+/** Each hit of a combo a semitone higher. */
+export function coreHit(combo = 1): void {
+  const m = 2 ** (Math.min(combo - 1, 12) / 12);
+  bell(880 * m, 0.6, 0.1);
+  bell(1320 * m, 0.45, 0.05, 0.02);
 }
+/** A tap with nothing in hand: a dull tick. */
+export const dry = (): void => tone('triangle', 240, 150, 0.06, 0.06);
 export function shattered(): void {
   crunch(0.5, 0.25, 5000);
   [1, 1.26, 1.5, 2, 2.52, 3].forEach((m, i) => bell(660 * m, 0.9, 0.06, i * 0.05 + Math.random() * 0.03));

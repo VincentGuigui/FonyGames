@@ -16,21 +16,29 @@ export const CORE_R = 0.1;
 export const RING_W = 0.06;
 const RING_FIRST = 0.16;
 const RING_STEP = 0.14;
-export const CORE_HITS = 30;
+/** The hits the core takes: this many alone, and more for each player beyond, so a crowd does not end it in seconds. */
+export const CORE_HITS = 40;
+export const coreHits = (players: number): number => CORE_HITS * Math.max(1, players);
+/** A broken brick grows back this long after, so the rings close up again behind a breach. */
+export const REGROW_MS = 15_000;
+/** In its last sixth, the core throbs red. */
+export const inDanger = (left: number, target: number): boolean => left <= Math.max(5, Math.round(target / 6));
 
 export const BALL_R = 0.022;
-export const BALL_SPEED = 1.1;
+export const BALL_SPEED = 1.35;
 export const BALL_LIFE_MS = 10_000;
 export const LONG_LIFE_MS = 16_000;
 export const LONG_FOR_MS = 10_000;
 export const RAPID_FOR_MS = 8000;
-export const SHOT_GAP_MS = 200;
-export const RAPID_GAP_MS = 80;
-export const IN_FLIGHT = 3;
-export const RAPID_IN_FLIGHT = 5;
-/** Quota mode: the shots each player has for the round, and balls that never fade. */
-export const QUOTA = 50;
-export const QUOTA_LIFE_MS = 3_600_000;
+export const SHOT_GAP_MS = 120;
+export const RAPID_GAP_MS = 70;
+/** Classic: the balls a player holds at most, and how long each takes to come back. */
+export const MAG = 5;
+export const RELOAD_MS = 900;
+export const RAPID_RELOAD_MS = 200;
+/** Avalanche: the balls each player has for the round, which never fade. */
+export const AVALANCHE_BALLS = 50;
+export const FOREVER_MS = 3_600_000;
 /** The arena's outer wall, where a launcher stands, and how far from straight in it may aim. */
 export const WALL_R = 1.6;
 export const LAUNCH_R = 1.52;
@@ -39,10 +47,15 @@ export const AIM_SPREAD = (75 * Math.PI) / 180;
 export const TRIPLE_FAN = (12 * Math.PI) / 180;
 
 /** A mode from the lobby, or Classic. */
-export const normaliseCoreMode = (raw: unknown): 'classic' | 'quota' => {
+export const normaliseCoreMode = (raw: unknown): 'classic' | 'avalanche' => {
   const mode = raw && typeof raw === 'object' ? (raw as { mode?: unknown }).mode : raw;
-  return mode === 'quota' ? 'quota' : 'classic';
+  return mode === 'avalanche' ? 'avalanche' : 'classic';
 };
+
+/** Balls in hand: `n` (fractional while one reloads) at time `at`. */
+export type Ammo = { n: number; at: number };
+/** How many balls `a` holds at `now`, reloading one every `reload` ms up to a full stack. */
+export const ammoNow = (a: Ammo, now: number, reload: number): number => Math.min(MAG, a.n + Math.max(0, now - a.at) / reload);
 
 export type Ring = { inner: number; outer: number; kinds: BrickKind[]; phase: number; speed: number };
 export type Arena = Ring[];
@@ -67,13 +80,14 @@ export const ringSpeed = (k: number): number => (k === RINGS - 1 ? -20 : 36 * 0.
 /** Ring `k` (0 inside) has this many bricks. */
 export const bricksIn = (k: number): number => 10 + 4 * k;
 
-export function buildArena(seed: number): Arena {
+/** The arena a seed builds; with no `gold` (Avalanche), gold bricks are plain ones. */
+export function buildArena(seed: number, gold = true): Arena {
   const r = rng(seed);
   return Array.from({ length: RINGS }, (_, k) => {
     const steel = 0.7 * (0.32 - 0.04 * k);
     const kinds = Array.from({ length: bricksIn(k) }, (): BrickKind => {
       const p = r();
-      return p < steel ? 'steel' : p < steel + 0.1 ? 'gold' : 'brick';
+      return p < steel ? 'steel' : p < steel + 0.1 && gold ? 'gold' : 'brick';
     });
     // Never a ring of steel all round, nor one with no way through at all.
     if (!kinds.some((x) => x !== 'steel')) kinds[0] = 'brick';
@@ -92,9 +106,6 @@ export function buildArena(seed: number): Arena {
 export const breakableLeft = (arena: Arena, broken: readonly number[]): boolean =>
   arena.some((ring, k) => ring.kinds.some((kind, slot) => kind !== 'steel' && !isBroken(broken, k, slot)));
 
-/** How many balls a player may have in flight: unlimited once nothing breakable is left. */
-export const inFlightCap = (rapid: boolean, breakable: boolean): number => (!breakable ? Infinity : rapid ? RAPID_IN_FLIGHT : IN_FLIGHT);
-
 /** How far ring `ring` has turned `ms` into the round. */
 export const ringAngle = (ring: Ring, ms: number): number => ring.phase + (ring.speed * ms) / 1000;
 
@@ -108,6 +119,10 @@ export const slotAt = (ring: Ring, a: number, ms: number): number => Math.floor(
 export const seatAngle = (i: number, n: number): number => Math.PI / 2 + (TAU * i) / Math.max(1, n);
 
 export const isBroken = (broken: readonly number[], k: number, slot: number): boolean => ((broken[k] ?? 0) & (1 << slot)) !== 0;
+
+/** The bricks broken at round time `t`, a bit per brick per ring, from when each grows back. */
+export const brokenAt = (gone: readonly (readonly number[])[], t: number): number[] =>
+  gone.map((ring) => ring.reduce((bits, until, slot) => (until > t ? bits | (1 << slot) : bits), 0));
 
 /** Aim from seat angle `seat` towards `aim`, held within reach of straight in. */
 export function clampAim(seat: number, aim: number): number {

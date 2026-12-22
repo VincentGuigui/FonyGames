@@ -5,26 +5,25 @@ import { CORE_MAX_PLAYERS, CORE_MIN_PLAYERS, CORE_MODES, type CoreMode, type Cor
 import { enoughToStart } from '../../../../shared/players';
 import {
   BALL_LIFE_MS,
-  BALL_R,
-  CORE_HITS,
   CORE_R,
+  FOREVER_MS,
   LAUNCH_R,
   LONG_LIFE_MS,
-  QUOTA_LIFE_MS,
+  MAG,
   RAPID_GAP_MS,
+  RAPID_RELOAD_MS,
+  RELOAD_MS,
   SHOT_GAP_MS,
-  WALL_R,
   advance,
+  ammoNow,
   breakableLeft,
+  brokenAt,
   buildArena,
-  inFlightCap,
   clampAim,
-  isBroken,
   normaliseCoreMode,
-  ringAngle,
   seatAngle,
   shoot,
-  type Ball,
+  type Ammo,
   type Bonus,
 } from '../../../../shared/coreBreaker';
 import { useLobbyOptions } from '../../core/room/useLobbyOptions';
@@ -38,7 +37,8 @@ import { StatusBar } from '../../core/ui/StatusBar';
 import { GameOverScreen } from '../../core/ui/GameOver';
 import { useT } from '../../core/i18n/strings';
 import { useGameText } from '../../core/i18n/gameText';
-import { broke, clink, coreHit, gold, prepareSounds, shattered, shot } from './sfx';
+import { broke, clink, coreHit, dry, gold, prepareSounds, shattered, shot } from './sfx';
+import { CORE_COLOURS, brickAt, burst, draw, float, frameOf, newFx, shake, trail, type Flying, type Hand } from './render';
 import './core-breaker.css';
 
 /**
@@ -56,8 +56,8 @@ const DEFAULT_OPTIONS: Options = { mode: 'classic' };
 const normaliseOptions = (raw: unknown): Options => ({ mode: normaliseCoreMode(raw) });
 
 const MODE_TEXT: Record<CoreMode, { name: { en: string; fr: string }; blurb: { en: string; fr: string } }> = {
-  classic: { name: { en: 'Classic', fr: 'Classique' }, blurb: { en: 'Balls come back. The last hit wins.', fr: 'Les balles reviennent. Le dernier coup gagne.' } },
-  quota: { name: { en: 'Quota', fr: 'Quota' }, blurb: { en: '50 balls each, never back, never fading.', fr: '50 balles chacun, sans retour, qui ne s’éteignent jamais.' } },
+  classic: { name: { en: 'Classic', fr: 'Classique' }, blurb: { en: 'Your balls reload. Gold bricks give bonuses.', fr: 'Vos balles se rechargent. Les briques dorées donnent des bonus.' } },
+  avalanche: { name: { en: 'Avalanche', fr: 'Avalanche' }, blurb: { en: '50 balls each, bouncing until they hit the core. No bonuses.', fr: '50 balles chacun, qui rebondissent jusqu’au noyau. Sans bonus.' } },
 };
 
 function Options({ value, onChange, editable }: { value: Options; onChange: (o: Options) => void; editable: boolean }): JSX.Element {
@@ -86,9 +86,15 @@ function Options({ value, onChange, editable }: { value: Options; onChange: (o: 
 
 /** Seat colours round the edge, seat 0 first, for players whose avatar has no tint. */
 const SEAT = ['#FF6B00', '#5EEAD4', '#F472B6', '#FACC15', '#60A5FA', '#A3E635', '#C084FC', '#FB7185'];
-const BRICK = ['#7C5CFF', '#60A5FA', '#5EEAD4', '#A3E635', '#F472B6'];
 /** A brick I broke shows broken this long before the referee's word comes back. */
 const HOPE_MS = 1500;
+/** A finger held down keeps firing, this often. */
+const AUTO_GAP_MS = 220;
+/** Core hits this close together build a combo. */
+const COMBO_MS = 1500;
+/** How long the shattered core, or the clock run out, shows before the results. */
+const BROKE_SHOW_MS = 2400;
+const TIME_SHOW_MS = 1400;
 
 const BONUS_NAME: Record<Bonus, { en: string; fr: string }> = {
   triple: { en: 'Triple', fr: 'Triple' },
@@ -126,7 +132,16 @@ function CoreRoomInner({ game: card, code }: { game: GameCard; code: string }): 
   }, [solo, options]);
   const canStart = room.isHost && enoughToStart(room.connected, [CORE_MIN_PLAYERS, CORE_MAX_PLAYERS], solo);
 
-  if (state && state.phase === 'done') {
+  // The end shows in the arena a moment before the results take over.
+  const [over, setOver] = useState(false);
+  useEffect(() => {
+    setOver(false);
+    if (state?.phase !== 'done') return;
+    const id = window.setTimeout(() => setOver(true), state.brokeAt !== null ? BROKE_SHOW_MS : TIME_SHOW_MS);
+    return () => clearTimeout(id);
+  }, [state?.phase, state?.roundId]);
+
+  if (state && state.phase === 'done' && over) {
     const secs = state.brokeAt === null ? null : Math.round((state.brokeAt - state.startsAt) / 100) / 10;
     const rows = Object.entries(state.hits)
       .sort((a, b) => b[1] - a[1])
@@ -135,7 +150,7 @@ function CoreRoomInner({ game: card, code }: { game: GameCard; code: string }): 
         avatar: avatarOf(id),
         name: nameOf(id),
         value: state.solo && secs !== null ? `${secs} s` : text({ en: `${n} hits`, fr: `${n} touches` }),
-        detail: state.solo ? text({ en: `core ${n}/${CORE_HITS}`, fr: `noyau ${n}/${CORE_HITS}` }) : '🎯',
+        detail: state.solo ? text({ en: `core ${n}/${state.target}`, fr: `noyau ${n}/${state.target}` }) : '🎯',
         out: false,
       }));
     return (
@@ -204,11 +219,10 @@ type PartyProps = {
   send: Send;
 };
 
-type Flying = { ball: Ball; at: number; owner: string };
-
 function Party({ card, state, me, shots, avatarOf, nameOf, connected, now, send }: PartyProps): JSX.Element {
   const text = useGameText();
-  const arena = useMemo(() => buildArena(state.seed), [state.seed]);
+  const avalanche = state.mode === 'avalanche';
+  const arena = useMemo(() => buildArena(state.seed, !avalanche), [state.seed, avalanche]);
   const seat = Math.max(0, state.seats.indexOf(me));
   const n = state.seats.length;
   const mySeat = seatAngle(seat, n);
@@ -223,8 +237,6 @@ function Party({ card, state, me, shots, avatarOf, nameOf, connected, now, send 
   const colours = seatColours(state.seats.map((id) => colorFor(avatarOf(id))), SEAT);
   const helpers = useRef({ avatarOf, connected, colours });
   helpers.current = { avatarOf, connected, colours };
-  /** Quota mode: shots fired that the referee's count has not caught up with yet. */
-  const pending = useRef(0);
   const reduced = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, []);
 
   const mine = useRef<Flying[]>([]);
@@ -234,8 +246,15 @@ function Party({ card, state, me, shots, avatarOf, nameOf, connected, now, send 
   const lastShot = useRef(-Infinity);
   /** A bonus spent by a shot, until the referee's next word. */
   const spent = useRef({ triple: false, fire: false });
-  const aim = useRef<{ x: number; y: number } | null>(null);
-  const flash = useRef(0);
+  /** Classic: my stack, in round time. Avalanche: shots fired that the referee's count has not caught up with yet. */
+  const ammo = useRef<Ammo>({ n: MAG, at: 0 });
+  const pending = useRef(0);
+  /** Fingers down, latest last: each keeps firing where it points. */
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
+  const fx = useRef(newFx());
+  const seen = useRef<number[] | null>(null);
+  const combo = useRef({ n: 0, at: -Infinity });
+  const lastHits = useRef(state.hits);
   const [clock, setClock] = useState(now());
   const [toast, setToast] = useState<string | null>(null);
 
@@ -243,13 +262,18 @@ function Party({ card, state, me, shots, avatarOf, nameOf, connected, now, send 
     spent.current = { triple: false, fire: false };
     pending.current = 0;
   }, [state]);
-  const quotaLeft = (): number => Math.max(0, (stateRef.current.left[me] ?? 0) - pending.current);
+  const ballsLeft = (): number => Math.max(0, (stateRef.current.left[me] ?? 0) - pending.current);
 
   useEffect(() => {
     mine.current = [];
     theirs.current = [];
     hoped.current = [];
     shots.current = [];
+    ammo.current = { n: MAG, at: 0 };
+    fx.current = newFx();
+    seen.current = null;
+    combo.current = { n: 0, at: -Infinity };
+    setToast(null);
   }, [state.roundId]);
 
   // A bonus drawn: everyone hears who got what.
@@ -263,12 +287,38 @@ function Party({ card, state, me, shots, avatarOf, nameOf, connected, now, send 
     return () => clearTimeout(id);
   }, [state.draw?.n]);
 
-  const total = Object.values(state.hits).reduce((a, b) => a + b, 0);
-  const lastTotal = useRef(total);
+  // Someone else hits the core: it flashes, sparks fly on their side.
   useEffect(() => {
-    if (total > lastTotal.current) flash.current = performance.now();
-    lastTotal.current = total;
-  }, [total]);
+    const before = lastHits.current;
+    lastHits.current = state.hits;
+    for (const [id, hits] of Object.entries(state.hits)) {
+      const i = state.seats.indexOf(id);
+      if (id === me || i < 0 || hits <= (before[id] ?? 0)) continue;
+      const a = seatAngle(i, n);
+      fx.current.flash = performance.now();
+      burst(fx.current, Math.cos(a) * CORE_R, Math.sin(a) * CORE_R, 6, [colours[i] as string, '#fff'], { speed: 0.8, life: 350, size: 0.016, dir: a, spread: Math.PI });
+    }
+  }, [state.hits]);
+
+  // The end: the core shatters, or the clock runs out.
+  useEffect(() => {
+    if (state.phase !== 'done') return;
+    fingers.current.clear();
+    if (state.brokeAt === null) {
+      setToast(text({ en: '⏱ Time!', fr: '⏱ Temps écoulé !' }));
+      return;
+    }
+    shattered();
+    if ('vibrate' in navigator) navigator.vibrate?.([40, 30, 90]);
+    fx.current.flash = performance.now();
+    burst(fx.current, 0, 0, 110, CORE_COLOURS, { speed: 2.2, life: 1400, size: 0.035 });
+    shake(fx.current, 16);
+    const secs = Math.round((state.brokeAt - state.startsAt) / 100) / 10;
+    const who = state.winner === me ? text({ en: 'You break', fr: 'Vous brisez' }) : state.winner ? text({ en: `${nameOf(state.winner)} breaks`, fr: `${nameOf(state.winner)} brise` }) : null;
+    setToast(who ? text({ en: `💥 ${who} the core!`, fr: `💥 ${who} le noyau !` }) : text({ en: `💥 Broken in ${secs} s!`, fr: `💥 Brisé en ${secs} s !` }));
+  }, [state.phase]);
+
+  const total = Object.values(state.hits).reduce((a, b) => a + b, 0);
 
   const roundMs = (): number => nowRef.current() - stateRef.current.startsAt;
   const live = (): boolean => {
@@ -280,10 +330,18 @@ function Party({ card, state, me, shots, avatarOf, nameOf, connected, now, send 
   const broken = (): number[] => {
     const at = performance.now();
     hoped.current = hoped.current.filter((h) => at - h.at < HOPE_MS);
-    const b = stateRef.current.broken.slice();
+    const b = brokenAt(stateRef.current.gone, roundMs());
     for (const h of hoped.current) b[h.ring] = (b[h.ring] ?? 0) | (1 << h.slot);
     return b;
   };
+
+  const reload = (): number => {
+    const bonus = stateRef.current.bonus[me];
+    return bonus && nowRef.current() < bonus.rapidUntil ? RAPID_RELOAD_MS : RELOAD_MS;
+  };
+
+  const hand = (b: number[]): Hand =>
+    stateRef.current.mode === 'avalanche' ? { kind: 'avalanche', left: ballsLeft() } : !breakableLeft(arena, b) ? { kind: 'unlimited' } : { kind: 'stack', n: ammoNow(ammo.current, roundMs(), reload()) };
 
   /** Screen to arena: undo the centring, the scale and the turn. */
   const toWorld = (e: PointerEvent): { x: number; y: number } | null => {
@@ -298,20 +356,10 @@ function Party({ card, state, me, shots, avatarOf, nameOf, connected, now, send 
     return { x: sx * c - sy * s, y: sx * s + sy * c };
   };
 
-  // A touch fires at once, towards the finger: no waiting for it to lift.
-  const down = (e: PointerEvent): void => {
-    e.preventDefault();
-    const w = toWorld(e);
-    aim.current = w;
-    if (w) fire(w);
-  };
-  const move = (e: PointerEvent): void => {
-    if (aim.current && e.buttons) aim.current = toWorld(e);
-  };
-  const up = (): void => {
-    aim.current = null;
-  };
-  const fire = (w: { x: number; y: number }): void => {
+  const aimAt = (w: { x: number; y: number }): number => clampAim(mySeat, Math.atan2(w.y - Math.sin(mySeat) * LAUNCH_R, w.x - Math.cos(mySeat) * LAUNCH_R));
+
+  /** Fire towards `w`, if a ball is in hand; a tap with none says so. */
+  const fire = (w: { x: number; y: number }, tapped: boolean): void => {
     if (!live()) return;
     const s = stateRef.current;
     const bonus = s.bonus[me];
@@ -319,24 +367,69 @@ function Party({ card, state, me, shots, avatarOf, nameOf, connected, now, send 
     const rapid = !!bonus && t < bonus.rapidUntil;
     const at = performance.now();
     if (at - lastShot.current < (rapid ? RAPID_GAP_MS : SHOT_GAP_MS)) return;
-    const quota = s.mode === 'quota';
-    if (quota ? quotaLeft() <= 0 : mine.current.length >= inFlightCap(rapid, breakableLeft(arena, broken()))) return;
-    if (quota) pending.current += 1;
-    lastShot.current = at;
     const ms = roundMs();
-    const angle = Math.atan2(w.y - Math.sin(mySeat) * LAUNCH_R, w.x - Math.cos(mySeat) * LAUNCH_R);
+    const h = hand(broken());
+    if ((h.kind === 'avalanche' && h.left < 1) || (h.kind === 'stack' && h.n < 1)) {
+      if (tapped && at - fx.current.dryAt > 200) {
+        dry();
+        fx.current.dryAt = at;
+      }
+      return;
+    }
+    if (h.kind === 'avalanche') pending.current += 1;
+    else if (h.kind === 'stack') ammo.current = { n: h.n - 1, at: ms };
+    lastShot.current = at;
+    const angle = aimAt(w);
     const balls = shoot(mySeat, angle, ms, {
       triple: !!bonus?.triple && !spent.current.triple,
       fire: !!bonus?.fire && !spent.current.fire,
-      life: quota ? QUOTA_LIFE_MS : bonus && t < bonus.longUntil ? LONG_LIFE_MS : BALL_LIFE_MS,
+      life: h.kind === 'avalanche' ? FOREVER_MS : bonus && t < bonus.longUntil ? LONG_LIFE_MS : BALL_LIFE_MS,
     });
     spent.current = { triple: true, fire: true };
-    for (const b of balls) mine.current.push({ ball: b, at: ms, owner: me });
+    for (const b of balls) mine.current.push({ ball: b, at: ms, owner: me, trail: [] });
+    fx.current.aims[me] = angle;
+    fx.current.recoil[me] = at;
+    const ox = Math.cos(mySeat) * LAUNCH_R + Math.cos(angle) * 0.09;
+    const oy = Math.sin(mySeat) * LAUNCH_R + Math.sin(angle) * 0.09;
+    burst(fx.current, ox, oy, 5, [colours[seat] as string, '#fff'], { speed: 0.6, life: 180, size: 0.014, dir: angle, spread: 1 });
     shot();
-    sendRef.current({ t: 'core-shot', d: { roundId: s.roundId, aim: clampAim(mySeat, angle) } });
+    sendRef.current({ t: 'core-shot', d: { roundId: s.roundId, aim: angle } });
   };
 
-  // Every frame: move the balls, report what mine hit, draw.
+  // A touch fires at once, towards the finger; held down, it keeps firing where it points.
+  const down = (e: PointerEvent): void => {
+    e.preventDefault();
+    const w = toWorld(e);
+    if (!w) return;
+    fingers.current.set(e.pointerId, w);
+    fire(w, true);
+  };
+  const move = (e: PointerEvent): void => {
+    if (!fingers.current.has(e.pointerId)) return;
+    const w = toWorld(e);
+    if (w) fingers.current.set(e.pointerId, w);
+  };
+  const up = (e: PointerEvent): void => {
+    fingers.current.delete(e.pointerId);
+  };
+
+  /** One of my balls on the core: a hit, a combo, a flash, sparks and a rising number. */
+  const hitCore = (b: { x: number; y: number }, roundId: number): void => {
+    const at = performance.now();
+    combo.current = { n: at - combo.current.at < COMBO_MS ? combo.current.n + 1 : 1, at };
+    const c = combo.current.n;
+    coreHit(c);
+    if ('vibrate' in navigator) navigator.vibrate?.(25);
+    sendRef.current({ t: 'core-hit', d: { roundId } });
+    const a = Math.atan2(b.y, b.x);
+    const f = fx.current;
+    f.flash = at;
+    burst(f, b.x, b.y, 10 + 2 * Math.min(c, 6), ['#fff', '#fff3c4', '#FFC400', colours[seat] as string], { speed: 1.1, life: 450, size: 0.018, dir: a, spread: Math.PI * 1.2 });
+    shake(f, Math.min(10, 3 + c));
+    float(f, Math.cos(a) * (CORE_R + 0.1), Math.sin(a) * (CORE_R + 0.1), c > 1 ? `+1 ×${c}` : '+1', colours[seat] as string, Math.min(28, 18 + c * 2));
+  };
+
+  // Every frame: move the balls, report what mine hit, shatter what broke, draw.
   useEffect(() => {
     let raf = 0;
     const frame = (): void => {
@@ -345,52 +438,69 @@ function Party({ card, state, me, shots, avatarOf, nameOf, connected, now, send 
       setClock(nowRef.current());
       const t = roundMs();
       const playing = live();
+      const at = performance.now();
       const b = broken();
+      const f = fx.current;
       // Shots relayed from the others: their balls join the arena from when they were fired.
       for (const sh of shots.current.splice(0)) {
         if (sh.roundId !== s.roundId || sh.id === me) continue;
-        const at = s.seats.indexOf(sh.id);
-        if (at < 0) continue;
-        for (const ball of shoot(seatAngle(at, s.seats.length), sh.aim, sh.at, sh)) theirs.current.push({ ball, at: sh.at, owner: sh.id });
+        const i = s.seats.indexOf(sh.id);
+        if (i < 0) continue;
+        for (const ball of shoot(seatAngle(i, s.seats.length), sh.aim, sh.at, sh)) theirs.current.push({ ball, at: sh.at, owner: sh.id, trail: [] });
+        f.aims[sh.id] = sh.aim;
+        f.recoil[sh.id] = at;
+      }
+      // A finger held down keeps firing where it points.
+      const held = [...fingers.current.values()].at(-1) ?? null;
+      if (held) {
+        f.aims[me] = aimAt(held);
+        if (playing && at - lastShot.current >= AUTO_GAP_MS) fire(held, false);
       }
       if (playing) {
-        mine.current = mine.current.filter((f) => {
-          const out = advance(f.ball, arena, b, f.at, t, true);
-          f.at = t;
+        mine.current = mine.current.filter((fl) => {
+          const out = advance(fl.ball, arena, b, fl.at, t, true);
+          fl.at = t;
+          trail(fl);
           for (const h of out.hits) {
             if (h.kind === 'brick') {
-              if (h.brick === 'steel') clink();
-              else {
-                hoped.current.push({ ring: h.ring, slot: h.slot, at: performance.now() });
+              if (h.brick === 'steel') {
+                clink();
+                burst(f, fl.ball.x, fl.ball.y, 4, ['#d7dbe3', '#fff'], { speed: 0.5, life: 220, size: 0.01 });
+              } else {
+                hoped.current.push({ ring: h.ring, slot: h.slot, at });
                 broke();
                 sendRef.current({ t: 'core-brick', d: { roundId: s.roundId, ring: h.ring, slot: h.slot } });
               }
-            } else if (h.kind === 'core') {
-              coreHit();
-              if ('vibrate' in navigator) navigator.vibrate?.(25);
-              sendRef.current({ t: 'core-hit', d: { roundId: s.roundId } });
-            }
+            } else if (h.kind === 'core') hitCore(fl.ball, s.roundId);
           }
           return out.alive;
         });
-        theirs.current = theirs.current.filter((f) => {
-          const out = advance(f.ball, arena, b.slice(), f.at, t, false);
-          f.at = t;
+        theirs.current = theirs.current.filter((fl) => {
+          const out = advance(fl.ball, arena, b.slice(), fl.at, t, false);
+          fl.at = t;
+          trail(fl);
           return out.alive;
         });
       }
-      const bonusNow = s.bonus[me];
-      const cap = inFlightCap(!!bonusNow && nowRef.current() < bonusNow.rapidUntil, breakableLeft(arena, b));
-      const stock = s.mode === 'quota' ? quotaLeft() : cap === Infinity ? Infinity : Math.max(0, cap - mine.current.length);
-      draw(canvas.current, { arena, broken: b, t, turn, s, me, stock, mine: mine.current, theirs: theirs.current, aim: aim.current, mySeat, flash: flash.current, reduced, ...helpers.current });
+      // Every brick that has just gone, mine or anyone's, bursts into shards.
+      const now = broken();
+      const before = seen.current;
+      if (before) {
+        now.forEach((bits, k) => {
+          let fresh = bits & ~(before[k] ?? 0);
+          for (let slot = 0; fresh; slot++, fresh >>>= 1) {
+            if (!(fresh & 1)) continue;
+            const p = brickAt(arena, k, slot, t);
+            burst(f, p.x, p.y, 9, [p.colour, p.colour, '#fff'], { speed: 0.7, life: 600, size: 0.022 });
+          }
+        });
+      }
+      seen.current = now;
+      draw(canvas.current, { arena, broken: now, t, turn, s, me, hand: hand(now), mine: mine.current, theirs: theirs.current, aim: held, mySeat, reduced, ...helpers.current }, f);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
   }, [arena, turn]);
-
-  useEffect(() => {
-    if (state.phase === 'done' && state.brokeAt !== null) shattered();
-  }, [state.phase]);
 
   const countdown = Math.ceil((state.startsAt - clock) / 1000);
   const left = Math.max(0, Math.ceil((state.endsAt - clock) / 1000));
@@ -401,7 +511,7 @@ function Party({ card, state, me, shots, avatarOf, nameOf, connected, now, send 
   return (
     <div class="core" style={{ '--game-accent': card.accent } as JSX.CSSProperties}>
       <StatusBar
-        status={`⏱ ${mm} · 🎯 ${total}/${CORE_HITS}${marks ? ` · ${marks}` : ''}`}
+        status={`⏱ ${mm} · 🎯 ${total}/${state.target}${marks ? ` · ${marks}` : ''}`}
         title={card.title}
         concept={card.concept}
         rules={card.rules}
@@ -416,201 +526,14 @@ function Party({ card, state, me, shots, avatarOf, nameOf, connected, now, send 
         onPointerCancel={up}
         onContextMenu={(e) => e.preventDefault()}
         role="img"
-        aria-label={text({ en: `The arena: the core has taken ${total} of ${CORE_HITS} hits`, fr: `L’arène : le noyau a encaissé ${total} touches sur ${CORE_HITS}` })}
+        aria-label={text({ en: `The arena: the core has taken ${total} of ${state.target} hits`, fr: `L’arène : le noyau a encaissé ${total} touches sur ${state.target}` })}
       />
       {toast && (
-        <p class="core__toast" aria-live="polite">
+        <p class={`core__toast${state.phase === 'done' ? ' core__toast--end' : ''}`} aria-live="polite">
           {toast}
         </p>
       )}
       {countdown > 0 && <p class="core__countdown" aria-live="assertive">{countdown}</p>}
     </div>
   );
-}
-
-/** The arena's centre and scale on a canvas this size: my launcher near the bottom, the rings across the width. */
-function frameOf(w: number, h: number): { cx: number; cy: number; R: number } {
-  return { cx: w / 2, cy: h / 2, R: Math.min((h / 2 - 36) / LAUNCH_R, w / 2 / 0.92) };
-}
-
-type Scene = {
-  arena: ReturnType<typeof buildArena>;
-  broken: number[];
-  t: number;
-  turn: number;
-  s: CoreState;
-  me: string;
-  /** Balls I may still fire now; Infinity once nothing breakable is left. */
-  stock: number;
-  mine: Flying[];
-  theirs: Flying[];
-  aim: { x: number; y: number } | null;
-  mySeat: number;
-  flash: number;
-  reduced: boolean;
-  avatarOf: (id: string) => string;
-  connected: (id: string) => boolean;
-  colours: string[];
-};
-
-function draw(el: HTMLCanvasElement | null, sc: Scene): void {
-  if (!el) return;
-  const w = el.clientWidth;
-  const h = el.clientHeight;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) {
-    el.width = Math.round(w * dpr);
-    el.height = Math.round(h * dpr);
-  }
-  const g = el.getContext('2d');
-  if (!g) return;
-  const { cx, cy, R } = frameOf(w, h);
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.clearRect(0, 0, w, h);
-  g.save();
-  g.translate(cx, cy);
-  g.scale(R, R);
-  g.rotate(sc.turn);
-  const px = 1 / R;
-
-  // The wall.
-  g.beginPath();
-  g.arc(0, 0, WALL_R, 0, Math.PI * 2);
-  g.fillStyle = 'rgba(255,255,255,0.03)';
-  g.fill();
-  g.lineWidth = 2 * px;
-  g.strokeStyle = '#3a2c52';
-  g.stroke();
-
-  // The rings, brick by brick.
-  const gap = 1.2 * px;
-  sc.arena.forEach((ring, k) => {
-    const base = ringAngle(ring, sc.t);
-    const step = (Math.PI * 2) / ring.kinds.length;
-    ring.kinds.forEach((kind, slot) => {
-      if (isBroken(sc.broken, k, slot)) return;
-      const mid = (ring.inner + ring.outer) / 2;
-      const a0 = base + slot * step + gap / mid;
-      const a1 = base + (slot + 1) * step - gap / mid;
-      g.beginPath();
-      g.arc(0, 0, ring.outer, a0, a1);
-      g.arc(0, 0, ring.inner, a1, a0, true);
-      g.closePath();
-      g.fillStyle = kind === 'steel' ? '#6b7180' : kind === 'gold' ? '#FFC400' : (BRICK[k] as string);
-      g.fill();
-      if (kind === 'steel') {
-        g.beginPath();
-        g.arc(0, 0, mid, a0, a1);
-        g.lineWidth = 1.5 * px;
-        g.strokeStyle = '#a3a9b6';
-        g.stroke();
-      } else if (kind === 'gold') {
-        const a = (a0 + a1) / 2;
-        g.beginPath();
-        g.arc(Math.cos(a) * mid, Math.sin(a) * mid, 1.8 * px, 0, Math.PI * 2);
-        g.fillStyle = '#fff';
-        g.fill();
-      }
-    });
-  });
-
-  // The core, cracking as its hits add up.
-  const total = Object.values(sc.s.hits).reduce((a, b) => a + b, 0);
-  const since = performance.now() - sc.flash;
-  const pulse = since < 200 && !sc.reduced ? 1 + 0.15 * (1 - since / 200) : 1;
-  const grad = g.createRadialGradient(-CORE_R * 0.3, -CORE_R * 0.3, 0, 0, 0, CORE_R * pulse);
-  grad.addColorStop(0, '#fff3c4');
-  grad.addColorStop(0.45, '#FF6B00');
-  grad.addColorStop(1, '#8a2300');
-  g.beginPath();
-  g.arc(0, 0, CORE_R * pulse, 0, Math.PI * 2);
-  g.fillStyle = grad;
-  g.fill();
-  const cracks = Math.floor((total / CORE_HITS) * 10);
-  g.strokeStyle = '#2a0d00';
-  g.lineWidth = 1.5 * px;
-  for (let i = 0; i < cracks; i++) {
-    const a = i * 2.39996;
-    g.beginPath();
-    g.moveTo(Math.cos(a) * CORE_R * 0.15, Math.sin(a) * CORE_R * 0.15);
-    g.lineTo(Math.cos(a + 0.3) * CORE_R * 0.55, Math.sin(a + 0.3) * CORE_R * 0.55);
-    g.lineTo(Math.cos(a - 0.1) * CORE_R * 0.95, Math.sin(a - 0.1) * CORE_R * 0.95);
-    g.stroke();
-  }
-
-  // The launchers.
-  const n = sc.s.seats.length;
-  const here = sc.s.seats.filter((id) => id === sc.me || sc.connected(id));
-  sc.s.seats.forEach((id, i) => {
-    if (!here.includes(id)) return;
-    g.save();
-    g.rotate(seatAngle(i, n));
-    g.translate(LAUNCH_R + 0.03, 0);
-    g.fillStyle = sc.colours[i] as string;
-    g.beginPath();
-    g.roundRect(-0.03, -0.07, 0.05, 0.14, 0.025);
-    g.fill();
-    g.restore();
-  });
-
-  // My aim: a dotted guide out of my launcher.
-  if (sc.aim) {
-    const ox = Math.cos(sc.mySeat) * LAUNCH_R;
-    const oy = Math.sin(sc.mySeat) * LAUNCH_R;
-    const a = clampAim(sc.mySeat, Math.atan2(sc.aim.y - oy, sc.aim.x - ox));
-    g.setLineDash([6 * px, 6 * px]);
-    g.lineWidth = 2 * px;
-    g.strokeStyle = 'rgba(255,255,255,0.7)';
-    g.beginPath();
-    g.moveTo(ox, oy);
-    g.lineTo(ox + Math.cos(a) * 0.5, oy + Math.sin(a) * 0.5);
-    g.stroke();
-    g.setLineDash([]);
-  }
-
-  // The balls, each in its player's colour; a fireball orange.
-  const ball = (f: Flying, colour: string): void => {
-    const left = f.ball.born + f.ball.life - sc.t;
-    g.globalAlpha = Math.max(0.2, Math.min(1, left / 600));
-    g.beginPath();
-    g.arc(f.ball.x, f.ball.y, BALL_R, 0, Math.PI * 2);
-    g.fillStyle = f.ball.fire ? '#FF6B00' : colour;
-    g.fill();
-    if (f.ball.fire) {
-      g.lineWidth = 3 * px;
-      g.strokeStyle = '#FFC400';
-      g.stroke();
-    }
-    g.globalAlpha = 1;
-  };
-  const mineColour = sc.colours[sc.s.seats.indexOf(sc.me)] ?? '#fff';
-  for (const f of sc.theirs) ball(f, sc.colours[sc.s.seats.indexOf(f.owner)] ?? '#fff');
-  for (const f of sc.mine) ball(f, mineColour);
-  g.restore();
-
-  // My balls in hand, stacked beside my launcher: a full golden stack once they are unlimited;
-  // in quota mode, small balls in columns of ten.
-  const unlimited = sc.stock === Infinity;
-  const quota = sc.s.mode === 'quota';
-  const br = BALL_R * R * (quota ? 0.6 : 1.15);
-  for (let i = 0; i < (unlimited ? 5 : sc.stock); i++) {
-    const col = quota ? Math.floor(i / 10) : 0;
-    const row = quota ? i % 10 : i;
-    g.beginPath();
-    g.arc(cx + 0.2 * R + col * br * 2.3, cy + (LAUNCH_R + 0.04) * R - row * br * 2.15, br, 0, Math.PI * 2);
-    g.fillStyle = unlimited ? '#FFC400' : mineColour;
-    g.fill();
-  }
-
-  // Everyone's hits, upright, just inside their launcher — held on screen when their seat is off it.
-  g.font = '700 15px system-ui, sans-serif';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  sc.s.seats.forEach((id, i) => {
-    if (!here.includes(id)) return;
-    const a = seatAngle(i, n) + sc.turn;
-    const r = (LAUNCH_R - 0.16) * R;
-    g.fillStyle = sc.colours[i] as string;
-    g.fillText(`${sc.avatarOf(id)} ${sc.s.hits[id] ?? 0}`, Math.max(30, Math.min(w - 30, cx + Math.cos(a) * r)), Math.max(16, Math.min(h - 16, cy + Math.sin(a) * r)));
-  });
 }

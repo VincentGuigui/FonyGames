@@ -1,5 +1,5 @@
 import { CORE_COUNTDOWN_MS, CORE_ROUND_MS, type ServerMessage } from '../shared/protocol';
-import { CORE_HITS, QUOTA, SHOT_GAP_MS, buildArena, isBroken } from '../shared/coreBreaker';
+import { AVALANCHE_BALLS, CORE_HITS, MAG, REGROW_MS, RELOAD_MS, SHOT_GAP_MS, brokenAt, buildArena, isBroken } from '../shared/coreBreaker';
 import { nextDeadline, onBrick, onHit, onShot, startCoreBreaker, tick, toState, type CoreBreaker, type Ctx } from './coreBreaker';
 
 /** Core Breaker's referee. Spec: docs/specs/games/core-breaker.md §6–§8 */
@@ -34,14 +34,14 @@ function harness(random = 0.42) {
     setAlarm: async () => {},
     random: () => random,
   };
-  return { ctx, sent, s: () => stored as CoreBreaker, advance: (ms: number) => void (clock += ms) };
+  return { ctx, sent, s: () => stored as CoreBreaker, advance: (ms: number) => void (clock += ms), now: () => clock - (stored?.startsAt ?? 0) };
 }
 
 console.log('\nstarting (§2)');
 const h = harness();
 await startCoreBreaker(h.ctx, 1, [A, B]);
-check('a seed, the seats, 3 min after the countdown, nothing broken', h.s().endsAt - h.s().startsAt === CORE_ROUND_MS && h.s().seats.join() === [A, B].join() && h.s().broken.every((b) => b === 0) && nextDeadline(h.s()) === h.s().endsAt && !h.s().solo);
-check('the phones never see the referee\'s own book', !('flights' in toState(h.s())) && !('lastShot' in toState(h.s())));
+check('a seed, the seats, 3 min after the countdown, nothing broken', h.s().endsAt - h.s().startsAt === CORE_ROUND_MS && h.s().seats.join() === [A, B].join() && h.s().gone.flat().every((b) => b === 0) && nextDeadline(h.s()) === h.s().endsAt && !h.s().solo);
+check('the phones never see the referee\'s own book', !('flights' in toState(h.s())) && !('lastShot' in toState(h.s())) && !('ammo' in toState(h.s())));
 const arena = buildArena(h.s().seed);
 
 console.log('\nshots (§2, §8)');
@@ -53,28 +53,42 @@ const shot = h.sent.find((m) => m.t === 'core-shot');
 check('a shot is relayed, with its round time', shot?.t === 'core-shot' && shot.d.id === A && shot.d.at === 1000 && !shot.d.triple);
 await onShot(h.ctx, A, 1, 1.2);
 check('not twice in a row too fast', h.sent.filter((m) => m.t === 'core-shot').length === 1);
-for (let i = 0; i < 6; i++) {
+for (let i = 0; i < 12; i++) {
   h.advance(SHOT_GAP_MS);
   await onShot(h.ctx, A, 1, 1.2);
 }
-check('only so many balls in flight at once', h.sent.filter((m) => m.t === 'core-shot').length < 6);
+const fired = h.sent.filter((m) => m.t === 'core-shot').length;
+check('a full stack fires at once, then waits for the reload', fired >= MAG && fired < 12, fired);
+h.advance(RELOAD_MS * 2);
+await onShot(h.ctx, A, 1, 1.2);
+check('a reloaded ball fires', h.sent.filter((m) => m.t === 'core-shot').length === fired + 1);
 
 console.log('\nbricks (§2)');
 const steel = arena.flatMap((r, k) => r.kinds.map((kind, slot) => ({ k, slot, kind }))).find((b) => b.kind === 'steel')!;
 const brick = arena.flatMap((r, k) => r.kinds.map((kind, slot) => ({ k, slot, kind }))).find((b) => b.kind === 'brick')!;
 const gold = arena.flatMap((r, k) => r.kinds.map((kind, slot) => ({ k, slot, kind }))).find((b) => b.kind === 'gold')!;
 await onBrick(h.ctx, A, 1, steel.k, steel.slot);
-check('steel never breaks', !isBroken(h.s().broken, steel.k, steel.slot));
+check('steel never breaks', !isBroken(brokenAt(h.s().gone, h.now()), steel.k, steel.slot));
 await onBrick(h.ctx, A, 1, brick.k, brick.slot);
-check('a brick breaks for everyone', isBroken(h.s().broken, brick.k, brick.slot));
+check('a brick breaks for everyone', isBroken(brokenAt(h.s().gone, h.now()), brick.k, brick.slot));
 await onBrick(h.ctx, B, 1, 99, 0);
 await onBrick(h.ctx, B, 1, 0, 99);
 await onBrick(h.ctx, 'stranger', 1, gold.k, gold.slot);
-check('junk and strangers change nothing', !isBroken(h.s().broken, gold.k, gold.slot) && h.s().draw === null);
+check('junk and strangers change nothing', !isBroken(brokenAt(h.s().gone, h.now()), gold.k, gold.slot) && h.s().draw === null);
 await onBrick(h.ctx, B, 1, gold.k, gold.slot);
-check('a gold brick breaks and gives its breaker a bonus', isBroken(h.s().broken, gold.k, gold.slot) && h.s().draw?.id === B && h.s().draw?.n === 1);
+check('a gold brick breaks and gives its breaker a bonus', isBroken(brokenAt(h.s().gone, h.now()), gold.k, gold.slot) && h.s().draw?.id === B && h.s().draw?.n === 1);
 await onBrick(h.ctx, A, 1, gold.k, gold.slot);
 check('first report wins: a broken gold pays once', h.s().draw?.n === 1);
+{
+  const t = harness();
+  await startCoreBreaker(t.ctx, 1, [A]);
+  t.advance(CORE_COUNTDOWN_MS + 10);
+  await onBrick(t.ctx, A, 1, brick.k, brick.slot);
+  t.advance(REGROW_MS - 100);
+  check('a broken brick stays broken a while', isBroken(brokenAt(t.s().gone, t.now()), brick.k, brick.slot));
+  t.advance(200);
+  check('then grows back, to be broken again', !isBroken(brokenAt(t.s().gone, t.now()), brick.k, brick.slot));
+}
 
 console.log('\nbonuses (§2.1)');
 {
@@ -96,25 +110,26 @@ console.log('\nbonuses (§2.1)');
   const all = buildArena(t.s().seed).flatMap((r, k) => r.kinds.map((kind, slot) => ({ k, slot, kind }))).filter((b) => b.kind !== 'steel');
   for (const b of all) await onBrick(t.ctx, A, 1, b.k, b.slot);
   t.sent.length = 0;
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 20; i++) {
     t.advance(SHOT_GAP_MS);
     await onShot(t.ctx, A, 1, 0);
   }
-  check('nothing breakable left: as many balls as you like', t.sent.filter((m) => m.t === 'core-shot').length === 8);
+  check('nothing breakable left: as many balls as you like', t.sent.filter((m) => m.t === 'core-shot').length === 20);
 }
 
-console.log('\nquota mode (§3)');
+console.log('\navalanche (§3)');
 {
-  const t = harness();
-  await startCoreBreaker(t.ctx, 1, [A, B], false, { mode: 'quota' });
-  check('each player gets the quota', t.s().mode === 'quota' && t.s().left[A] === QUOTA && t.s().left[B] === QUOTA);
+  const t = harness(0);
+  await startCoreBreaker(t.ctx, 1, [A, B], false, { mode: 'avalanche' });
+  check('each player gets their balls', t.s().mode === 'avalanche' && t.s().left[A] === AVALANCHE_BALLS && t.s().left[B] === AVALANCHE_BALLS);
+  check('no gold brick, so no bonus', !buildArena(t.s().seed, false).some((r) => r.kinds.includes('gold')));
   t.advance(CORE_COUNTDOWN_MS + 10);
   t.sent.length = 0;
-  for (let i = 0; i < QUOTA + 3; i++) {
+  for (let i = 0; i < AVALANCHE_BALLS + 3; i++) {
     t.advance(SHOT_GAP_MS);
     await onShot(t.ctx, A, 1, 0);
   }
-  check('as many in flight as you like, but the quota never comes back', t.sent.filter((m) => m.t === 'core-shot').length === QUOTA && t.s().left[A] === 0);
+  check('as many at once as you like, but none ever comes back', t.sent.filter((m) => m.t === 'core-shot').length === AVALANCHE_BALLS && t.s().left[A] === 0);
   t.advance(60_000);
   await onHit(t.ctx, A, 1);
   check('a ball fired a minute ago still counts on the core', t.s().hits[A] === 1);
@@ -135,18 +150,19 @@ check('one hit per ball', h.s().hits[B] === 1);
   const t = harness();
   await startCoreBreaker(t.ctx, 1, [A, B]);
   t.advance(CORE_COUNTDOWN_MS);
-  for (let i = 0; i < CORE_HITS; i++) {
-    const who = i % 3 === 0 ? B : A;
-    t.advance(SHOT_GAP_MS);
+  for (let i = 0; i < t.s().target; i++) {
+    const who = i % 3 === 2 ? B : A;
+    t.advance(RELOAD_MS);
     await onShot(t.ctx, who, 1, 0);
     await onHit(t.ctx, who, 1);
   }
-  check(`at ${CORE_HITS} hits the core breaks; whoever hit last wins`, t.s().phase === 'done' && t.s().brokeAt !== null && t.s().winner === A, t.s().hits);
+  check(`two players: the core takes ${CORE_HITS * 2}`, t.s().target === CORE_HITS * 2);
+  check('at that many hits the core breaks; whoever hit last wins', t.s().phase === 'done' && t.s().brokeAt !== null && t.s().winner === A, t.s().hits);
 }
 {
   const t = harness();
   await startCoreBreaker(t.ctx, 1, [A]);
-  check('alone: solo', t.s().solo);
+  check('alone: solo, and the core takes ' + CORE_HITS, t.s().solo && t.s().target === CORE_HITS);
   t.advance(CORE_COUNTDOWN_MS + CORE_ROUND_MS);
   await tick(t.ctx);
   check('the clock ends a solo round with no winner', t.s().phase === 'done' && t.s().winner === null && t.s().brokeAt === null);
