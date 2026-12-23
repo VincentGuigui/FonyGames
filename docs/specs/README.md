@@ -64,6 +64,7 @@ Each game is sold by **one illustration + one catchy sentence**. Status:
 | [Orbit Hop](games/orbit-hop.md) | *Travel from planet to planet, as high as you can* | touch | 1–8 | 🚧 building — chain spacing and orbit speeds untested on real thumbs |
 | [Puff Up](games/puff-up.md) | *Pump it up. Don't let it pop* | touch | 1–8 | 🚧 building — burst ranges and growth speed untested on real thumbs |
 | [Core Breaker](games/core-breaker.md) | *Smash through the spinning rings, crack the core* | touch | 1–8 | 🚧 building — speeds and ring shares untested on real thumbs |
+| [Color Bazar](games/color-bazar.md) | *Phones on the table. Grab your colour, on any of them* | touch | 2–8 | 🚧 building — timings and decoys untested round a real table |
 
 ### Idea notes (not yet specs)
 
