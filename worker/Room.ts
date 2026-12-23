@@ -219,6 +219,14 @@ import {
   type Ctx as CoreCtx,
 } from './coreBreaker';
 import {
+  nextDeadline as bazarDeadline,
+  onTap as onBazarTap,
+  startColorBazar,
+  tick as bazarTick,
+  type ColorBazar,
+  type Ctx as BazarCtx,
+} from './colorBazar';
+import {
   nextDeadline as orbitDeadline,
   onBall as onOrbitBall,
   onPlayerGone as orbitPlayerGone,
@@ -851,6 +859,11 @@ export class Room extends DurableObject<Env> {
         if (id) await onCoreBrick(this.#coreCtx(), id, msg.d.roundId, msg.d.ring, msg.d.slot);
         return;
       }
+      case 'bazar-tap': {
+        const id = this.#idOf(ws);
+        if (id) await onBazarTap(this.#bazarCtx(), id, msg.d.roundId, msg.d.index, msg.d.side);
+        return;
+      }
       case 'core-hit': {
         const id = this.#idOf(ws);
         if (id) await onCoreHit(this.#coreCtx(), id, msg.d.roundId);
@@ -1131,6 +1144,12 @@ export class Room extends DurableObject<Env> {
       await this.#rearm();
       return;
     }
+    const bazaring = await this.#bazar();
+    if (bazaring && bazaring.phase !== 'done' && Date.now() >= bazarDeadline(bazaring)) {
+      await bazarTick(this.#bazarCtx());
+      await this.#rearm();
+      return;
+    }
 
     const popping = await this.#popcorn();
     if (popping && popping.phase !== 'done' && Date.now() >= popcornDeadline(popping)) {
@@ -1388,6 +1407,8 @@ export class Room extends DurableObject<Env> {
     if (puffing && puffing.phase !== 'done') return;
     const coring = await this.#core();
     if (coring && coring.phase !== 'done') return;
+    const bazaring = await this.#bazar();
+    if (bazaring && bazaring.phase !== 'done') return;
     const orbiting = await this.#orbit();
     if (orbiting && orbiting.phase !== 'done') return;
     const clashing = await this.#tale();
@@ -1459,6 +1480,7 @@ export class Room extends DurableObject<Env> {
       || mode === 'popcorn'
       || mode === 'puff'
       || mode === 'core'
+      || mode === 'bazar'
       || mode === 'tale'
       || mode === 'beach'
       || mode === 'orbit'
@@ -1503,6 +1525,7 @@ export class Room extends DurableObject<Env> {
       else if (mode === 'popcorn') started = await startPopcorn(this.#popcornCtx(), roundId, ids, solo);
       else if (mode === 'puff') started = await startPuffUp(this.#puffCtx(), roundId, ids, solo);
       else if (mode === 'core') started = await startCoreBreaker(this.#coreCtx(), roundId, ids, solo, core);
+      else if (mode === 'bazar') started = await startColorBazar(this.#bazarCtx(), roundId, ids, solo);
       else if (mode === 'orbit') started = await startOrbitHop(this.#orbitCtx(), roundId, ids, solo, orbit);
       else if (mode === 'tale') started = await startTaleClash(this.#taleCtx(), roundId, ids, solo);
       else if (mode === 'beach') started = await startBeachHunt(this.#beachCtx(), roundId, ids, solo);
@@ -1583,7 +1606,7 @@ export class Room extends DurableObject<Env> {
       this.#send(ws, { t: 'error', d: { code: 'bad-message', message: 'Game unavailable' } });
       return;
     }
-    for (const key of ['duel', 'bomb', 'steady', 'rush', 'hunt', 'spill', 'siege', 'sling', 'chase', 'grid', 'squash', 'neon', 'taptap', 'taps100', 'ufo-hunt', 'abduct', 'tiles', 'gravity', 'asteroid', 'color-match', 'color-hunt', 'math', 'tilt', 'scream', 'dark', 'tttt', 'fighter', 'crowd', 'rhino', 'jump', 'blink', 'merge', 'tentacules', 'vortex', 'brick-pong', 'popcorn', 'puff-up', 'core-breaker', 'tale-clash', 'beach-hunt', 'orbit-hop', 'roundId', 'scores', 'lobbyOptions']) {
+    for (const key of ['duel', 'bomb', 'steady', 'rush', 'hunt', 'spill', 'siege', 'sling', 'chase', 'grid', 'squash', 'neon', 'taptap', 'taps100', 'ufo-hunt', 'abduct', 'tiles', 'gravity', 'asteroid', 'color-match', 'color-hunt', 'math', 'tilt', 'scream', 'dark', 'tttt', 'fighter', 'crowd', 'rhino', 'jump', 'blink', 'merge', 'tentacules', 'vortex', 'brick-pong', 'popcorn', 'puff-up', 'core-breaker', 'color-bazar', 'tale-clash', 'beach-hunt', 'orbit-hop', 'roundId', 'scores', 'lobbyOptions']) {
       await this.ctx.storage.delete(key);
     }
     await this.#beachCtx().clearDigs();
@@ -2015,6 +2038,22 @@ export class Room extends DurableObject<Env> {
         const answer = await this.env.BOARDS.get(this.env.BOARDS.idFromName('global')).sync('orbit-hop', code, places, reached);
         return { crowd: answer.crowd as [number, number][], milestones: answer.milestones as [number, number][] };
       },
+    };
+  }
+
+  async #bazar(): Promise<ColorBazar | null> {
+    return (await this.ctx.storage.get<ColorBazar>('color-bazar')) ?? null;
+  }
+
+  #bazarCtx(): BazarCtx {
+    return {
+      now: () => Date.now(),
+      nextSeq: () => this.#nextSeq(),
+      broadcast: (msg) => this.#broadcast(msg),
+      load: () => this.#bazar(),
+      save: (s) => this.ctx.storage.put('color-bazar', s),
+      setAlarm: () => this.#rearm(),
+      random: () => Math.random(),
     };
   }
 
@@ -2639,6 +2678,12 @@ export class Room extends DurableObject<Env> {
       this.#send(ws, { t: 'orbit-hop', s: this.#nextSeq(), d: orbitToState(orbiting) });
     }
 
+    /* Color Bazar: the deal and what is already taken, so a phone that comes back carries on. */
+    const bazaringBack = await this.#bazar();
+    if (bazaringBack && bazaringBack.phase !== 'done') {
+      this.#send(ws, { t: 'color-bazar', s: this.#nextSeq(), d: bazaringBack });
+    }
+
     /* Core Breaker: the arena as it stands, so a phone that comes back carries on. */
     const coringBack = await this.#core();
     if (coringBack && coringBack.phase !== 'done') {
@@ -3014,6 +3059,8 @@ export class Room extends DurableObject<Env> {
     if (puffing && puffing.phase !== 'done') return puffDeadline(puffing);
     const coring = await this.#core();
     if (coring && coring.phase !== 'done') return coreDeadline(coring);
+    const bazaring = await this.#bazar();
+    if (bazaring && bazaring.phase !== 'done') return bazarDeadline(bazaring);
 
     const orbiting = await this.#orbit();
     if (orbiting && orbiting.phase !== 'done') return orbitDeadline(orbiting);

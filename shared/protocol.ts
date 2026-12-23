@@ -444,6 +444,8 @@ export type ClientMessage =
   | { t: 'core-brick'; d: { roundId: number; ring: number; slot: number } }
   /** Core Breaker: my ball touched the core. */
   | { t: 'core-hit'; d: { roundId: number } }
+  /** Color Bazar: on this phone, square `side` of pair `index` was tapped (color-bazar.md §6). */
+  | { t: 'bazar-tap'; d: { roundId: number; index: number; side: 0 | 1 } }
   /** Popcorn: how many I have caught so far (popcorn.md §6). */
   | { t: 'popcorn-count'; d: { roundId: number; caught: number } }
   | { t: 'tentacules-let-go'; d: { roundId: number; arms: number[] } }
@@ -1476,6 +1478,7 @@ export type ServerMessage =
   | { t: 'popcorn'; s: number; d: PopcornState }
   | { t: 'puff-up'; s: number; d: PuffState }
   | { t: 'core-breaker'; s: number; d: CoreState }
+  | { t: 'color-bazar'; s: number; d: BazarState }
   /** A shot, relayed for every phone to draw: fired by `id` at round time `at`. */
   | { t: 'core-shot'; s: number; d: CoreShot }
   /** Gravity Shooter: the shooter's missile, turning as they aim — relayed, never stored. */
@@ -2258,6 +2261,7 @@ const CLIENT_TYPES = new Set([
   'gravity-aim',
   'core-brick',
   'core-hit',
+  'bazar-tap',
   'orbit-height',
   'orbit-ball',
   'tale-pick',
@@ -4445,6 +4449,34 @@ export type CoreState = {
 };
 
 export type CoreShot = { roundId: number; id: PlayerId; aim: number; at: number; triple: boolean; fire: boolean; life: number; magnet: boolean; drill: boolean; bomb: boolean };
+
+/* ── Color Bazar ───────────────────────────────────────────────────────────────
+ * Spec: docs/specs/games/color-bazar.md
+ *
+ * Every phone shows squares dealt from the seed (shared/colorBazar.ts) and
+ * reports the ones tapped on it; the referee scores them for their colour's player.
+ */
+
+export const BAZAR_MIN_PLAYERS = PLAYERS['color-bazar'][0];
+export const BAZAR_MAX_PLAYERS = PLAYERS['color-bazar'][1];
+/** Long enough to learn a colour and lay the phone down. */
+export const BAZAR_COUNTDOWN_MS = 6000;
+
+export type BazarState = {
+  roundId: number;
+  phase: 'playing' | 'done';
+  seed: number;
+  startsAt: number;
+  endsAt: number;
+  seats: PlayerId[];
+  /** Each seat's colour. */
+  colours: number[];
+  /** The squares taken on each seat's phone. */
+  taken: number[][];
+  scores: Record<PlayerId, number>;
+  solo: boolean;
+  winner: PlayerId | null;
+};
 
 /* ── Tale Clash ────────────────────────────────────────────────────────────────
  * Spec: docs/specs/games/tale-clash.md

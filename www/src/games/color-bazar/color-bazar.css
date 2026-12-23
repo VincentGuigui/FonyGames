@@ -1,0 +1,157 @@
+/* Color Bazar. Spec: docs/specs/games/color-bazar.md §4 */
+
+.bazar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+  background: #000;
+  color: #fff;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.bazar--waiting {
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-5);
+  text-align: center;
+}
+
+/* The bar keeps clear of a phone's rounded corners. */
+.bazar .statusbar {
+  padding: 2cqw 4cqw 0;
+}
+
+/* The two squares, as large as the phone allows. */
+.bazar__stall {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  gap: 5cqw;
+  place-items: center;
+  padding: 3cqw 5cqw;
+  container-type: size;
+}
+
+.bazar__slot {
+  display: grid;
+  place-items: center;
+  width: min(90cqw, 46cqh);
+  aspect-ratio: 1;
+  border-radius: 9cqw;
+}
+
+.bazar__square {
+  padding: 0;
+  border: 0;
+  background: var(--colour);
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  animation: bazar-in 0.12s ease-out;
+}
+
+.bazar__slot--taken {
+  border: 1.5cqw solid var(--colour);
+  font-size: 26cqw;
+  animation: bazar-taken 0.5s ease-out forwards;
+}
+
+.bazar__shape {
+  display: block;
+  width: 52%;
+  aspect-ratio: 1;
+  background: rgba(0, 0, 0, 0.62);
+  -webkit-mask: var(--shapes) var(--at) 0 / 800% 100% no-repeat;
+  mask: var(--shapes) var(--at) 0 / 800% 100% no-repeat;
+}
+
+.bazar__owner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2cqw;
+  margin: 0;
+  min-height: 12cqw;
+  padding-bottom: max(3cqw, env(safe-area-inset-bottom));
+  font-size: 5cqw;
+  font-weight: 700;
+}
+
+.bazar__owner .bazar__shape {
+  width: 7cqw;
+  background: var(--colour);
+}
+
+/* The countdown: the whole screen in your colour. */
+.bazar--yours {
+  align-items: center;
+  justify-content: center;
+  gap: 4cqw;
+  padding: 6cqw;
+  background: var(--colour);
+  color: #0d0f14;
+  text-align: center;
+}
+
+.bazar--yours p {
+  margin: 0;
+}
+
+.bazar__you {
+  font-size: 6cqw;
+  font-weight: 700;
+}
+
+.bazar__name {
+  font-size: 15cqw;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.bazar__lay {
+  max-width: 80cqw;
+  padding: 3cqw 5cqw;
+  font-size: 5cqw;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.7);
+  border-radius: 4cqw;
+}
+
+.bazar__countdown {
+  font-size: 18cqw;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes bazar-in {
+  from {
+    transform: scale(0.7);
+  }
+}
+
+@keyframes bazar-taken {
+  from {
+    transform: scale(1.15);
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bazar__square,
+  .bazar__slot--taken {
+    animation: none;
+  }
+}

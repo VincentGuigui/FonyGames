@@ -63,6 +63,7 @@ export default defineConfig({
         popcorn: 'www/popcorn/index.html',
         'puff-up': 'www/puff-up/index.html',
         'core-breaker': 'www/core-breaker/index.html',
+        'color-bazar': 'www/color-bazar/index.html',
         'tale-clash': 'www/tale-clash/index.html',
         'beach-hunt': 'www/beach-hunt/index.html',
         'orbit-hop': 'www/orbit-hop/index.html',
