@@ -1,0 +1,129 @@
+# Orbicube
+
+| | |
+| --- | --- |
+| **Slug** | `orbicube` |
+| **Catchy sentence** | *Turn the rings. Bring every colour back together* |
+| **Illustration** | `www/src/games/orbicube/art/card.svg` — nine crossing rings strung with coloured beads, one ring dark and turning under a finger |
+| **Players** | 1–8 (`coop`: 2–8) |
+| **Round length** | 2 min |
+| **Inputs** | touch |
+| **Accent colour** | `#F59E0B` |
+| **Status** | draft |
+
+## 1. Pitch
+
+The famous cube, flattened: six groups of beads where nine rings cross. No cube is
+ever shown. The first puzzles are solved at a glance, the next ones make you think,
+and nobody has to know how to solve a cube.
+
+## 2. Core loop
+
+How to play (`card.ts`): concept *"Turn the rings to put the beads back into groups
+of one colour."* — drag a ring to turn it; each puzzle is a little more mixed than
+the last; the most puzzles solved wins.
+
+**The figure.** Three families of three concentric rings, their centres on a
+triangle. Rings of two families cross twice, which makes **54 beads in six groups of
+nine**, twelve beads on each ring, three in each group it crosses.
+
+1. A puzzle is the solved figure after N turns of its rings.
+2. Dragging a ring carries its twelve beads along. Let go, it settles on the nearest
+   quarter: each bead then sits three places on.
+3. The puzzle is solved when **every group is of one colour**, whichever group each
+   colour ended up in. The next one comes up at once.
+4. Puzzles are 2 turns from solved, then 3, 4, 5, and so on.
+
+**Only the ring held moves.** A cube's face also spins its own nine stickers; here it
+does not, so what moves is exactly what the finger holds.
+
+**Win condition:** most puzzles solved in 2 min; equal, the fewest turns spent on
+them; equal again, a draw.
+
+**The mix.** Two turns in a row are never of the same family, as those merge or
+cancel out. Simulated, such a mix of N turns is truly N from solved in 238 cases of
+240 (N = 2 to 5).
+
+## 3. Modes / variations
+
+| Mode | Blurb (one line, shown in the lobby) | Difference from core |
+| --- | --- | --- |
+| `race` | Same puzzles for everyone. Solve the most. | baseline |
+| `coop` | One puzzle for all. Each turns only their own rings. | see below |
+
+**Coop.** One shared figure; the three families are dealt round the players in turn.
+With two, the third family is anyone's; with four or more, some share one. Your own
+rings are bright, the others' dim and still under your finger. Everyone wins
+together: the result is the puzzles solved, beside the room's best so far.
+
+## 4. Screens
+
+Lobby → countdown → round → results. In the round: the figure, as wide as the
+screen; above it the clock, the puzzles solved and the turns spent on this one; below
+it **Start over**, which puts the puzzle back as it came (its turns still count). In
+`race`, a strip shows how many each other player has solved.
+
+- The ring held turns dark and thick, the others stay thin and pale.
+- A group brought to one colour glows, with a note and a short buzz; six notes make a
+  chord, and the solved figure spins once before the next puzzle.
+- The results name the puzzles solved and the turns spent.
+
+## 5. Inputs & sensors
+
+Touch only. At 390 px wide, neighbouring beads and neighbouring rings are 25 px
+apart: too close to demand precision, so the choice of ring is forgiving.
+
+- A touch takes the **nearest ring**. Near a crossing, both rings light up and the
+  first 8 px of the drag decide, by which of the two it follows.
+- The ring follows the finger's angle round that ring's own centre. Under an eighth
+  of a turn, it springs back and costs nothing.
+- One ring at a time per phone; a second finger is ignored.
+
+**This gesture is built and tried first**, before the referee and the modes: the game
+stands or falls on it.
+
+## 6. Networking
+
+The puzzles come from the round's seed, so every phone and the referee compute the
+same ones. The referee replays each turn and alone says a puzzle is solved.
+
+| Message | Direction | Payload | Meaning |
+| --- | --- | --- | --- |
+| `orbi-turn` | client → server | `{roundId, puzzle, ring, quarters}` | I turned a ring by 1–3 quarters |
+| `orbi-reset` | client → server | `{roundId, puzzle}` | I start this puzzle over |
+| `orbicube` | server → all | state | Seed, clock, mode, families, each player's puzzle and turns (`coop`: the shared ones), phase, winner |
+
+A turn shows at once on the phone that made it. In `coop` the referee applies turns in
+the order they arrive and every phone follows; one landing under a finger already
+dragging moves the beads and leaves the ring in hand.
+
+## 7. Failure & edge cases
+
+- **Stuck:** Start over, always there. The puzzle is never skipped.
+- **A phone drops out:** it finds its puzzle as it left it. In `coop`, the families of
+  a player gone become anyone's until they return.
+- **The clock ends mid-puzzle:** it does not count.
+- **`coop` with one player:** cannot start.
+
+## 8. Anti-cheat
+
+The referee holds every puzzle and replays the turns, so a solved one cannot be
+claimed. In `coop` it refuses a ring that is not the player's.
+
+## 9. Safety
+
+Nothing moves but a finger.
+
+## 10. Data & privacy
+
+Turns, within the room, for the round. Nothing stored.
+
+## 11. Accessibility
+
+Each colour has its own shape inside its beads. Reduced motion drops the solved spin
+and the glow's pulse. No sound is needed.
+
+## 12. Open questions
+
+- Is 2 min right, and does +1 turn per puzzle climb too fast? To settle at playtest.
+- In `coop` with four or more, is sharing a family fun or a scramble?
