@@ -3,7 +3,7 @@ import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
 import { ORBI_COOP_MIN_PLAYERS, ORBI_MAX_PLAYERS, ORBI_MIN_PLAYERS, type ClientMessage, type OrbiState, type ServerMessage } from '../../../../shared/protocol';
 import { enoughToStart } from '../../../../shared/players';
-import { FIGURE, ORBI_MODES, groupsDone, mayTurn, FIRST_MIX, nextTurn, normaliseOrbiEndless, normaliseOrbiMode, play, turn, undoOf, type Act, type Board, type Cells, type OrbiMode, type Ring, type Turn } from '../../../../shared/orbicube';
+import { FIGURE, ORBI_MODES, groupsDone, mayTurn, nextTurn, normaliseOrbiEndless, normaliseOrbiMode, play, turn, turnsIn, undoOf, type Act, type Board, type Cells, type OrbiMode, type Ring, type Turn } from '../../../../shared/orbicube';
 import { useLobbyOptions } from '../../core/room/useLobbyOptions';
 import { useGameRoom } from '../../core/room/useRoom';
 import { useSoloTesting } from '../../core/useSolo';
@@ -467,7 +467,7 @@ function Party({ card, state, me, host, present, avatarOf, nameOf, now, send }: 
   const shown = hints.shown;
   const family = shown ? (FIGURE[shown.ring] as Ring).family : 0;
   const holder = shown && !mine(family) ? state.seats.find((id, i) => i % 3 === family && present.includes(id)) : undefined;
-  const least = FIRST_MIX + board.solved;
+  const least = turnsIn(board.solved);
   /** `coop` opens on whose rings are whose; from the first turn or tap, the line is the hint's. */
   const ringsLine = coop && board.solved === 0 && board.turns === 0 && hints.taps === 0;
   const inviting = HINT_UNLOCK === 'tap' && !shown && !ringsLine;

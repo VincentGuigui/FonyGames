@@ -31,7 +31,7 @@ nine**, twelve beads on each ring, three in each group it crosses.
    quarter: each bead then sits three places on.
 3. The puzzle is solved when **every colour is back in its own zone**, the same for
    every puzzle. The next one comes up at once.
-4. Puzzles are 2 turns from solved, then 3, 4, 5, and so on.
+4. Puzzles are 2 turns from solved, then 3, 4, 5, and so on, two of each.
 
 **Only the ring held moves.** A cube's face also spins its own nine stickers; here it
 does not, so what moves is exactly what the finger holds.

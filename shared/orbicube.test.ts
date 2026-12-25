@@ -1,4 +1,4 @@
-import { FIGURE, FIRST_MIX, SOLVED, SPOTS, firstBoard, groupsDone, isSolved, mayTurn, mixOf, nextTurn, normaliseOrbiMode, play, type Board, puzzle, turn } from './orbicube';
+import { FIGURE, SOLVED, SPOTS, firstBoard, groupsDone, isSolved, mayTurn, mixOf, nextTurn, normaliseOrbiMode, play, type Board, puzzle, turn, turnsIn } from './orbicube';
 
 /** Orbicube's figure and rules. Module: shared/orbicube.ts · spec §2–§3 */
 
@@ -33,8 +33,9 @@ check('one colour a group is not enough: each in its own', isSolved(SOLVED) && !
 
 console.log('\npuzzles (§2)');
 const seeds = Array.from({ length: 200 }, (_, i) => i * 7919 + 3);
-check('two turns first, one more each time', [0, 1, 2, 5].every((i) => mixOf(9, i).length === FIRST_MIX + i));
-check('never twice running in one family', seeds.every((s) => mixOf(s, 6).every((t, i, a) => i === 0 || Math.floor(t.ring / 3) !== Math.floor(a[i - 1]!.ring / 3))));
+check('two turns first, one more every second puzzle', [0, 1, 2, 3, 4, 5].map((i) => mixOf(9, i).length).join() === '2,2,3,3,4,4');
+check('two puzzles as hard are not the same', seeds.every((s) => puzzle(s, 0) !== puzzle(s, 1)));
+check('never twice running in one family', seeds.every((s) => mixOf(s, 12).every((t, i, a) => i === 0 || Math.floor(t.ring / 3) !== Math.floor(a[i - 1]!.ring / 3))));
 check('the same for a seed, never handed out solved', puzzle(9, 3) === puzzle(9, 3) && seeds.every((s) => [0, 1, 2, 3].every((i) => !isSolved(puzzle(s, i)))));
 check('the first is never one turn from solved', seeds.slice(0, 40).every((s) => FIGURE.every((_, r) => [1, 2, 3].every((q) => !isSolved(turn(puzzle(s, 0), r, q))))));
 
@@ -73,9 +74,9 @@ const timed = (seed: number, from: Board): number => {
   return follow(seed, from);
 };
 nextTurn(1, boardAt(1, 0));
-check('hints solve a puzzle in no more turns than announced', [0, 1, 2, 3, 4].every((i) => seeds.slice(0, 5).every((s) => timed(s, boardAt(s, i)) <= FIRST_MIX + i)));
-check('and after a wrong turn, in one more at most', seeds.slice(0, 5).every((s) => follow(s, play(s, boardAt(s, 2), { ring: 4, quarters: 1 })) <= FIRST_MIX + 3));
-check('far from solved, they still lead there', seeds.slice(0, 2).every((s) => timed(s, play(s, play(s, boardAt(s, 7), { ring: 1, quarters: 1 }), { ring: 5, quarters: 2 })) <= FIRST_MIX + 9));
+check('hints solve a puzzle in no more turns than announced', [0, 1, 2, 4, 6, 8].every((i) => seeds.slice(0, 5).every((s) => timed(s, boardAt(s, i)) <= turnsIn(i))));
+check('and after a wrong turn, in one more at most', seeds.slice(0, 5).every((s) => follow(s, play(s, boardAt(s, 4), { ring: 4, quarters: 1 })) <= turnsIn(4) + 1));
+check('far from solved, they still lead there', seeds.slice(0, 2).every((s) => timed(s, play(s, play(s, boardAt(s, 14), { ring: 1, quarters: 1 }), { ring: 5, quarters: 2 })) <= turnsIn(14) + 2));
 console.log(`       slowest hint ${Math.round(slowest)} ms`);
 
 console.log('\ncoop (§3)');

@@ -88,6 +88,8 @@
   padding: 0;
   background: var(--ice) var(--stage) 0 / 500% 100% no-repeat;
   border: 0;
+  /* The theme transitions every property, which would slide the sprite from cell to cell. */
+  transition: none;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   animation: orbi-ice-nudge 4s ease-in-out infinite;

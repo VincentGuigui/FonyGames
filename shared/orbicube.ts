@@ -8,6 +8,10 @@
 export const ORBI_ROUND_MS = 300_000;
 /** The first puzzle is this many turns from solved, each next one a turn more. */
 export const FIRST_MIX = 2;
+/** Puzzles in a row with as many turns. */
+const PER_LEVEL = 2;
+/** The turns puzzle `index` is mixed by. */
+export const turnsIn = (index: number): number => FIRST_MIX + Math.floor(index / PER_LEVEL);
 export const FAMILIES = 3;
 export const RINGS = 9;
 
@@ -102,7 +106,7 @@ function rng(seed: number): () => number {
 export function mixOf(seed: number, index: number): { ring: number; quarters: number }[] {
   const r = rng(seed ^ Math.imul(index + 1, 0x9e3779b1));
   let family = Math.floor(r() * FAMILIES);
-  return Array.from({ length: FIRST_MIX + index }, () => {
+  return Array.from({ length: turnsIn(index) }, () => {
     family = (family + 1 + Math.floor(r() * 2)) % FAMILIES;
     return { ring: family * 3 + Math.floor(r() * 3), quarters: 1 + Math.floor(r() * 3) };
   });
