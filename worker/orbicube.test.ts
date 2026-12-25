@@ -67,7 +67,7 @@ await onTurn(h.ctx, 'x', 1, 1, 0, 1, 1);
 await onTurn(h.ctx, 'a', 8, 51, 0, 1, 1);
 check('junk and strangers are ignored', JSON.stringify(h.s().boards) === calm);
 await onReset(h.ctx, 'a', 1, 60, 0);
-check('starting over puts the puzzle back', h.s().boards[0]!.cells === puzzle(h.s().seed, 0) && h.s().boards[0]!.turns === 1);
+check('starting over puts the puzzle back', h.s().boards[0]!.cells === puzzle(h.s().seed, 0) && h.s().boards[0]!.turns === 0);
 await h.solve(() => 'b');
 check('solved: on to the next', h.s().boards[1]!.solved === 1 && h.s().boards[1]!.spent === 2 && h.s().boards[0]!.solved === 0);
 h.at(ORBI_ROUND_MS - 50);

@@ -67,8 +67,8 @@ it the turns made, then the hint, **Undo** and **Start over**, in that order. In
 a strip at the foot shows how many each other player has solved.
 
 - **Undo** takes back the last turn, one after another; in `coop`, only if it was on a
-  ring of one's own. **Start over** puts the puzzle back as it came. In both, the turns
-  made still count.
+  ring of one's own; the turn still counts. **Start over** puts the puzzle back as it
+  came, its turns back to 0 and the hint back to its first wait, for everyone in `coop`.
 - Each group's zone is tinted with a pale shade of the colour it wants.
 - The rings one may turn carry a **handle** on their far side, a pill with an arrow each
   way, a gap between them: it follows the finger, then goes back to its place. The ring swells around it.
@@ -80,8 +80,8 @@ a strip at the foot shows how many each other player has solved.
 **Hints.** One button, used as often as wanted. It shows the next turn: its ring in amber,
 arrows running the way to turn it, a quarter or half a turn. It fills as a gauge with no
 figures, its lamp grey until full: **10 s** from the puzzle's start, then **10 s more
-after each use** (20, 30, 40…), back to 10 s with each puzzle. Each player has their own.
-A hint stays until a ring turns.
+after each use** (20, 30, 40…), back to 10 s with each puzzle or Start over. Each player
+has their own. A hint stays until a ring turns.
 It is the first turn of the shortest way out from the figure as it stands,
 up to six turns away; further, it takes back what was done. In `coop` it may be another
 player's ring, and says whose.

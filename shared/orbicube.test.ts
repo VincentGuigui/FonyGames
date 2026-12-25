@@ -44,7 +44,7 @@ const undo = (i: number) => [...mixOf(9, i)].reverse().map((t) => ({ ring: t.rin
 b = play(9, b, undo(0)[0]!);
 check('a turn is counted', b.solved === 0 && b.turns === 1);
 b = play(9, b, 'reset');
-check('starting over keeps the turns', b.cells === puzzle(9, 0) && b.turns === 1);
+check('starting over clears the turns', b.cells === puzzle(9, 0) && b.turns === 0);
 {
   const at = play(9, play(9, b, { ring: 8, quarters: 3 }), { ring: 8, quarters: 1 });
   const once = play(9, at, 'undo');
@@ -52,7 +52,7 @@ check('starting over keeps the turns', b.cells === puzzle(9, 0) && b.turns === 1
   check('nothing to undo at the start', play(9, b, 'undo') === b);
 }
 for (const t of undo(0)) b = play(9, b, t);
-check('solved: the next puzzle, the turns banked', b.solved === 1 && b.turns === 0 && b.spent === 3 && b.cells === puzzle(9, 1), b);
+check('solved: the next puzzle, the turns banked', b.solved === 1 && b.turns === 0 && b.spent === 2 && b.cells === puzzle(9, 1), b);
 
 console.log('\nhints (§2)');
 const boardAt = (seed: number, i: number): Board => ({ ...firstBoard(seed), solved: i, cells: puzzle(seed, i) });

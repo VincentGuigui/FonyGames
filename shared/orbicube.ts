@@ -116,7 +116,7 @@ export type Board = {
   /** Puzzles solved so far, which is also the index of the one in play. */
   solved: number;
   cells: Cells;
-  /** Turns made on the puzzle in play. */
+  /** Turns made on the puzzle in play, since it was last started over. */
   turns: number;
   /** Those since it last stood as it came, a letter each (`turnsOf`): there is no limit to how many. */
   made: string;
@@ -146,9 +146,9 @@ export const firstBoard = (seed: number): Board => ({ solved: 0, cells: puzzle(s
 /** A turn, the last one taken back, or the puzzle started over. */
 export type Act = Turn | 'undo' | 'reset';
 
-/** The board after an act, on to the next puzzle if that solves it. Only turns count. */
+/** The board after an act, on to the next puzzle if that solves it. A turn taken back still counts; starting over clears the count. */
 export function play(seed: number, b: Board, t: Act): Board {
-  if (t === 'reset') return { ...b, cells: puzzle(seed, b.solved), made: '' };
+  if (t === 'reset') return { ...b, cells: puzzle(seed, b.solved), turns: 0, made: '' };
   if (t === 'undo') {
     const back = undoOf(b);
     return back ? { ...b, cells: turn(b.cells, back.ring, back.quarters), made: b.made.slice(0, -1) } : b;

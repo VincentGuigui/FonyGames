@@ -248,12 +248,15 @@ function Party({ card, state, me, host, present, avatarOf, nameOf, now, send }: 
     setHints(h);
   };
 
+  /** A puzzle just come up, or started over: hints from the first again. */
+  const freshHints = (): void => keepHints({ used: 0, from: live.current.now(), shown: null });
+
   /** Show a board, sounding what the turn that led there brought together. */
   const show = (b: Board, by: Turn | null): void => {
     const was = boardRef.current;
     boardRef.current = b;
     setBoard(b);
-    if (b.solved > was.solved) keepHints({ used: 0, from: live.current.now(), shown: null });
+    if (b.solved > was.solved) freshHints();
     else if (b.cells !== was.cells) keepHints({ ...hintRef.current, shown: null });
     if (!by) return;
     const solvedIt = b.solved > was.solved;
@@ -278,9 +281,11 @@ function Party({ card, state, me, host, present, avatarOf, nameOf, now, send }: 
     const last = state.last;
     const key = last ? `${last.id}/${last.n}` : '';
     const theirs = coop && last !== null && last.id !== me && last.ring >= 0 && key !== heard.current;
+    const restarted = last !== null && last.id !== me && last.ring < 0 && key !== heard.current;
     heard.current = key;
     if (theirs) easing.current = { ring: last.ring, off: startOf(last.quarters), swing: 0, at: performance.now(), ms: WATCH_MS };
     show(boardNow(), theirs ? { ring: last.ring, quarters: last.quarters } : null);
+    if (coop && restarted) freshHints();
   }, [state]);
 
   const tell = (m: Move): void =>
@@ -294,6 +299,7 @@ function Party({ card, state, me, host, present, avatarOf, nameOf, now, send }: 
     moves.current.push(m);
     tell(m);
     show(boardNow(), typeof act === 'object' ? act : null);
+    if (act === 'reset') freshHints();
   };
   /** May I take back the last turn? In `coop`, only on a ring of mine. */
   const back = undoOf(board);
@@ -487,7 +493,7 @@ function Party({ card, state, me, host, present, avatarOf, nameOf, now, send }: 
           <button type="button" class="orbi__again" disabled={!canUndo || countdown > 0 || left === 0} onClick={undo}>
             {text({ en: '↶ Undo', fr: '↶ Annuler' })}
           </button>
-          <button type="button" class="orbi__again" disabled={board.made === '' || countdown > 0 || left === 0} onClick={() => { if (!hold.current && !cheer.current) make('reset'); }}>
+          <button type="button" class="orbi__again" disabled={board.turns === 0 || countdown > 0 || left === 0} onClick={() => { if (!hold.current && !cheer.current) make('reset'); }}>
             {text({ en: '↺ Start over', fr: '↺ Recommencer' })}
           </button>
         </div>
