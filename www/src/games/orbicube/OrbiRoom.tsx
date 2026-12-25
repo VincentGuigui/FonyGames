@@ -14,7 +14,7 @@ import { GameOverScreen } from '../../core/ui/GameOver';
 import { useT } from '../../core/i18n/strings';
 import { useGameText } from '../../core/i18n/gameText';
 import { group as groupSound, hint as hintSound, notch, over, prepareSounds, settle, solved as solvedSound } from './sfx';
-import { draw, quartersSwept, ringMeant, ringsNear, viewOf, type Finger, type Shift } from './render';
+import { draw, ringMeant, ringsNear, sweep, viewOf, type Finger, type Shift } from './render';
 import './orbicube.css';
 
 /**
@@ -211,7 +211,7 @@ type PartyProps = {
 };
 
 type Move = { n: number; puzzle: number; turn: Turn | null; at: number };
-type Hold = { id: number; from: Finger; rings: number[]; ring: number | null; last: Finger; off: number; notch: number };
+type Hold = { id: number; from: Finger; rings: number[]; ring: number | null; last: Finger; off: number; swing: number; notch: number };
 
 const quartersOf = (off: number): number => ((Math.round(off) % 4) + 4) % 4;
 
@@ -278,7 +278,7 @@ function Party({ card, state, me, host, present, avatarOf, nameOf, now, send }: 
     const key = last ? `${last.id}/${last.n}` : '';
     const theirs = coop && last !== null && last.id !== me && last.ring >= 0 && key !== heard.current;
     heard.current = key;
-    if (theirs) easing.current = { ring: last.ring, off: last.quarters === 3 ? 1 : -last.quarters, at: performance.now(), ms: WATCH_MS };
+    if (theirs) easing.current = { ring: last.ring, off: last.quarters === 3 ? 1 : -last.quarters, swing: 0, at: performance.now(), ms: WATCH_MS };
     show(boardNow(), theirs ? { ring: last.ring, quarters: last.quarters } : null);
   }, [state]);
 
@@ -321,7 +321,7 @@ function Party({ card, state, me, host, present, avatarOf, nameOf, now, send }: 
     const rings = ringsNear(view(), from, mine);
     if (rings.length === 0) return;
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    hold.current = { id: e.pointerId, from, rings, ring: null, last: from, off: 0, notch: 0 };
+    hold.current = { id: e.pointerId, from, rings, ring: null, last: from, off: 0, swing: 0, notch: 0 };
   };
   const drag = (e: PointerEvent): void => {
     const h = hold.current;
@@ -332,7 +332,9 @@ function Party({ card, state, me, host, present, avatarOf, nameOf, now, send }: 
       h.ring = ringMeant(view(), h.rings, h.from, p);
       easing.current = null;
     }
-    h.off += quartersSwept(view(), FIGURE[h.ring] as Ring, h.last, p);
+    const { quarters, angle } = sweep(view(), FIGURE[h.ring] as Ring, h.last, p);
+    h.off += quarters;
+    h.swing += angle;
     h.last = p;
     if (Math.round(h.off) !== h.notch) {
       h.notch = Math.round(h.off);
@@ -345,7 +347,7 @@ function Party({ card, state, me, host, present, avatarOf, nameOf, now, send }: 
     hold.current = null;
     if (h.ring === null) return;
     const quarters = keep && inRound() ? quartersOf(h.off) : 0;
-    easing.current = { ring: h.ring, off: quarters === 0 && !keep ? h.off : h.off - Math.round(h.off), at: performance.now(), ms: SETTLE_MS };
+    easing.current = { ring: h.ring, off: quarters === 0 && !keep ? h.off : h.off - Math.round(h.off), swing: h.swing, at: performance.now(), ms: SETTLE_MS };
     if (quarters === 0) return;
     settle();
     make({ ring: h.ring, quarters });
@@ -372,10 +374,10 @@ function Party({ card, state, me, host, present, avatarOf, nameOf, now, send }: 
       if (ease) {
         const left = 1 - (t - ease.at) / ease.ms;
         if (left <= 0) easing.current = null;
-        else shifts.push({ ring: ease.ring, off: ease.off * left * left });
+        else shifts.push({ ring: ease.ring, off: ease.off * left * left, swing: ease.swing * left * left });
       }
       const held = hold.current;
-      if (held && held.ring !== null) shifts.push({ ring: held.ring, off: held.off });
+      if (held && held.ring !== null) shifts.push({ ring: held.ring, off: held.off, swing: held.swing });
       const party = cheer.current;
       if (party && t - party.at > SOLVED_MS) cheer.current = null;
       draw(g, w, h, dpr, {

@@ -29,7 +29,7 @@ console.log('\nturns (§2)');
 check('only the ring held moves', FIGURE.every((r, k) => [...turn(SOLVED, k, 1)].every((c, i) => c === SOLVED[i] || r.beads.includes(i))));
 check('four quarters come back, and a quarter undoes three', turn(turn(turn(SOLVED, 4, 1), 4, 1), 4, 2) === SOLVED && turn(turn(SOLVED, 4, 1), 4, 3) === SOLVED);
 check('one ring turned spoils exactly the four groups it crosses', groupsDone(turn(SOLVED, 0, 1)).filter((d) => !d).length === 4);
-check('solved whichever group each colour is in', isSolved([0, 1, 2].reduce((c, r) => turn(c, r, 1), SOLVED)) && turn(SOLVED, 0, 1) !== SOLVED);
+check('one colour a group is not enough: each in its own', isSolved(SOLVED) && !isSolved([0, 1, 2].reduce((c, r) => turn(c, r, 1), SOLVED)));
 
 console.log('\npuzzles (§2)');
 const seeds = Array.from({ length: 200 }, (_, i) => i * 7919 + 3);

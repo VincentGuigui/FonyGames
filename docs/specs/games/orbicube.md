@@ -19,8 +19,8 @@ and nobody has to know how to solve a cube.
 
 ## 2. Core loop
 
-How to play (`card.ts`): concept *"Turn the rings to put the beads back into groups
-of one colour."* — drag a ring to turn it; each puzzle is a little more mixed than
+How to play (`card.ts`): concept *"Turn the rings to bring every bead back to the
+zone of its colour."* — drag a ring to turn it; each puzzle is a little more mixed than
 the last; the most puzzles solved wins.
 
 **The figure.** Three families of three concentric rings, their centres on a
@@ -30,8 +30,8 @@ nine**, twelve beads on each ring, three in each group it crosses.
 1. A puzzle is the solved figure after N turns of its rings.
 2. Dragging a ring carries its twelve beads along. Let go, it settles on the nearest
    quarter: each bead then sits three places on.
-3. The puzzle is solved when **every group is of one colour**, whichever group each
-   colour ended up in. The next one comes up at once.
+3. The puzzle is solved when **every colour is back in its own zone**, the same for
+   every puzzle. The next one comes up at once.
 4. Puzzles are 2 turns from solved, then 3, 4, 5, and so on.
 
 **Only the ring held moves.** A cube's face also spins its own nine stickers; here it
@@ -67,10 +67,11 @@ screen; above it the clock, the puzzle's number and *"Can be done in N turns"*; 
 it the turns made, the hints and **Start over**, which puts the puzzle back as it came (its turns still count). In
 `race`, a strip at the foot shows how many each other player has solved.
 
-- The rings one may turn swell on their far side, out of the figure: that is where to
-  grab them.
+- Each group's zone is tinted with a pale shade of the colour it wants.
+- The rings one may turn carry a **handle** on their far side, a pill with an arrow each
+  way: it follows the finger, then goes back to its place. The ring swells around it.
 - The ring held turns dark and thick, the others stay thin and pale.
-- A group brought to one colour glows, with a note and a short buzz; six notes make a
+- A group with its colour back glows, with a note and a short buzz; six notes make a
   chord, and the solved figure spins once before the next puzzle.
 - The results name the puzzles solved and the turns spent.
 

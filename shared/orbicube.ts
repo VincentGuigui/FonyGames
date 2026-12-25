@@ -63,7 +63,7 @@ function build(): { spots: Spot[]; rings: Ring[] } {
 /** The 54 places and the nine rings, each ring's places clockwise on screen. */
 export const { spots: SPOTS, rings: FIGURE } = build();
 
-/** A colour (0–5) per place. */
+/** A colour (0–5) per place; group g is colour g's own. */
 export type Cells = string;
 export const SOLVED: Cells = SPOTS.map((s) => s.group).join('');
 
@@ -77,14 +77,13 @@ export function turn(cells: Cells, ring: number, quarters: number): Cells {
   return out.join('');
 }
 
-/** Whether each group is of one colour. */
+/** Whether each group holds only its own colour. */
 export function groupsDone(cells: Cells): boolean[] {
-  const seen: (string | null | undefined)[] = [];
+  const done = Array.from({ length: 6 }, () => true);
   SPOTS.forEach(({ group }, i) => {
-    const c = cells[i];
-    seen[group] = seen[group] === undefined || seen[group] === c ? c : null;
+    if (cells[i] !== `${group}`) done[group] = false;
   });
-  return seen.map((c) => c !== null);
+  return done;
 }
 export const isSolved = (cells: Cells): boolean => groupsDone(cells).every(Boolean);
 
@@ -146,17 +145,6 @@ export function play(seed: number, b: Board, t: Turn | null): Board {
 
 const TURNS: readonly Turn[] = FIGURE.flatMap((_, ring) => [1, 2, 3].map((quarters) => ({ ring, quarters })));
 
-/** The same layout whatever the colours are called: solved is solved with any colour in any group. */
-function shape(cells: Cells): Cells {
-  const names = new Map<string, number>();
-  let out = '';
-  for (const c of cells) {
-    if (!names.has(c)) names.set(c, names.size);
-    out += names.get(c);
-  }
-  return out;
-}
-
 /** How far the hint looks from each end; together, puzzles up to six turns away are solved outright. */
 const FROM_SOLVED = 3;
 const FROM_HERE = 3;
@@ -165,13 +153,13 @@ let nearSolved: Map<Cells, number> | null = null;
 /** Every layout within `FROM_SOLVED` turns of solved, and how many. Built once, when first needed. */
 function layoutsNearSolved(): Map<Cells, number> {
   if (nearSolved) return nearSolved;
-  const known = new Map([[shape(SOLVED), 0]]);
+  const known = new Map([[SOLVED, 0]]);
   let edge = [...known.keys()];
   for (let d = 1; d <= FROM_SOLVED; d++) {
     const next: Cells[] = [];
     for (const from of edge) {
       for (const t of TURNS) {
-        const to = shape(turn(from, t.ring, t.quarters));
+        const to = turn(from, t.ring, t.quarters);
         if (known.has(to)) continue;
         known.set(to, d);
         next.push(to);
@@ -189,12 +177,12 @@ function layoutsNearSolved(): Map<Cells, number> {
  */
 export function nextTurn(seed: number, b: Board): Turn {
   const known = layoutsNearSolved();
-  const start = shape(b.cells);
+  const start = b.cells;
   let best = known.get(start);
   let answer: Turn | null = null;
   if (best !== undefined) {
     const goal = best - 1;
-    return TURNS.find((t) => known.get(shape(turn(start, t.ring, t.quarters))) === goal) as Turn;
+    return TURNS.find((t) => known.get(turn(start, t.ring, t.quarters)) === goal) as Turn;
   }
   const seen = new Set([start]);
   let edge: { cells: Cells; first: Turn | null }[] = [{ cells: start, first: null }];
@@ -202,7 +190,7 @@ export function nextTurn(seed: number, b: Board): Turn {
     const next: typeof edge = [];
     for (const { cells, first } of edge) {
       for (const t of TURNS) {
-        const to = shape(turn(cells, t.ring, t.quarters));
+        const to = turn(cells, t.ring, t.quarters);
         if (seen.has(to)) continue;
         seen.add(to);
         const left = known.get(to);
