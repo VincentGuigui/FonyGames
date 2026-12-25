@@ -64,7 +64,7 @@ together: the result is the puzzles solved, beside the room's best so far.
 
 Lobby → countdown → round → results. In the round: the figure, as wide as the
 screen; above it the clock, the puzzle's number and *"Can be done in N turns"*; below
-it the turns made, the hints and **Start over**, which puts the puzzle back as it came (its turns still count). In
+it the turns made, the hint and **Start over**, which puts the puzzle back as it came (its turns still count). In
 `race`, a strip at the foot shows how many each other player has solved.
 
 - Each group's zone is tinted with a pale shade of the colour it wants.
@@ -75,11 +75,11 @@ it the turns made, the hints and **Start over**, which puts the puzzle back as i
   chord, and the solved figure spins once before the next puzzle.
 - The results name the puzzles solved and the turns spent.
 
-**Hints.** Three buttons, refilled with each puzzle. One shows the next turn: its ring in
-amber, arrows running the way to turn it, a quarter or half a turn. Each player has
-their own. They fill one after the other, as a gauge with no figures, the lamp grey until
-it is full: **10 s** for the first, from the puzzle's start; **20 s** for the second and
-**30 s** for the third, from the use of the one before. A hint stays until a ring turns.
+**Hints.** One button, used as often as wanted. It shows the next turn: its ring in amber,
+arrows running the way to turn it, a quarter or half a turn. It fills as a gauge with no
+figures, its lamp grey until full: **10 s** from the puzzle's start, then **10 s more
+after each use** (20, 30, 40…), back to 10 s with each puzzle. Each player has their own.
+A hint stays until a ring turns.
 It is the first turn of the shortest way out from the figure as it stands,
 up to six turns away; further, it takes back what was done. In `coop` it may be another
 player's ring, and says whose.

@@ -104,11 +104,6 @@
   opacity: 1;
 }
 
-.orbi__hint--used {
-  border-style: dashed;
-  opacity: 0.35;
-}
-
 .orbi__again {
   padding: 3cqw 4cqw;
   min-height: 44px;

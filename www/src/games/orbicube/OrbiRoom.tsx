@@ -193,8 +193,8 @@ const SETTLE_MS = 140;
 /** Another player's turn, slow enough to follow. */
 const WATCH_MS = 320;
 const SOLVED_MS = 1000;
-/** A puzzle's hints: how long each takes to fill, from the puzzle's start, then from the use of the one before. */
-const HINT_FILL_MS = [10_000, 20_000, 30_000];
+/** How long the next hint takes to fill, after `used` of them on this puzzle: ten seconds more each time. */
+const hintFillMs = (used: number): number => 10_000 * (used + 1);
 /** A move not answered by then is sent again. */
 const RESEND_MS = 1500;
 
@@ -303,7 +303,7 @@ function Party({ card, state, me, host, present, avatarOf, nameOf, now, send }: 
   const ask = (): void => {
     const h = hintRef.current;
     const n = live.current.now();
-    if (h.shown || n < h.from + (HINT_FILL_MS[h.used] ?? Infinity) || cheer.current || !inRound()) return;
+    if (h.shown || n < h.from + hintFillMs(h.used) || cheer.current || !inRound()) return;
     hintSound();
     keepHints({ used: h.used + 1, from: n, shown: nextTurn(state.seed, boardRef.current) });
   };
@@ -426,7 +426,7 @@ function Party({ card, state, me, host, present, avatarOf, nameOf, now, send }: 
   }, [left === 0]);
 
   /** How full the next hint is, 0 to 1. */
-  const filled = Math.max(0, Math.min(1, (clock - hints.from) / (HINT_FILL_MS[hints.used] ?? Infinity)));
+  const filled = Math.max(0, Math.min(1, (clock - hints.from) / hintFillMs(hints.used)));
   const shown = hints.shown;
   const family = shown ? (FIGURE[shown.ring] as Ring).family : 0;
   const holder = shown && !mine(family) ? state.seats.find((id, i) => i % 3 === family && present.includes(id)) : undefined;
@@ -463,23 +463,16 @@ function Party({ card, state, me, host, present, avatarOf, nameOf, now, send }: 
                 : ''}
         </p>
         <div class="orbi__tools">
-          {HINT_FILL_MS.map((_, i) => {
-            const used = i < hints.used;
-            const fill = i === hints.used ? filled : 0;
-            return (
-              <button
-                key={i}
-                type="button"
-                class={`orbi__hint${used ? ' orbi__hint--used' : fill === 1 && !shown ? ' orbi__hint--ready' : ''}`}
-                style={{ '--fill': `${fill * 100}%` } as JSX.CSSProperties}
-                disabled={fill < 1 || shown !== null || countdown > 0 || left === 0}
-                aria-label={text({ en: 'Hint: show the next turn', fr: 'Indice : montrer le prochain coup' })}
-                onClick={ask}
-              >
-                <span>💡</span>
-              </button>
-            );
-          })}
+          <button
+            type="button"
+            class={`orbi__hint${filled === 1 && !shown ? ' orbi__hint--ready' : ''}`}
+            style={{ '--fill': `${filled * 100}%` } as JSX.CSSProperties}
+            disabled={filled < 1 || shown !== null || countdown > 0 || left === 0}
+            aria-label={text({ en: 'Hint: show the next turn', fr: 'Indice : montrer le prochain coup' })}
+            onClick={ask}
+          >
+            <span>💡</span>
+          </button>
           <button type="button" class="orbi__again" disabled={board.turns === 0 || countdown > 0 || left === 0} onClick={() => { if (!hold.current && !cheer.current) make(null); }}>
             {text({ en: '↺ Start over', fr: '↺ Recommencer' })}
           </button>
