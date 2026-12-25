@@ -9,7 +9,7 @@
 | **Round length** | 2 min |
 | **Inputs** | touch |
 | **Accent colour** | `#F59E0B` |
-| **Status** | draft |
+| **Status** | building |
 
 ## 1. Pitch
 
@@ -61,7 +61,7 @@ together: the result is the puzzles solved, beside the room's best so far.
 Lobby → countdown → round → results. In the round: the figure, as wide as the
 screen; above it the clock, the puzzles solved and the turns spent on this one; below
 it **Start over**, which puts the puzzle back as it came (its turns still count). In
-`race`, a strip shows how many each other player has solved.
+`race`, a strip at the foot shows how many each other player has solved.
 
 - The ring held turns dark and thick, the others stay thin and pale.
 - A group brought to one colour glows, with a note and a short buzz; six notes make a
@@ -79,9 +79,6 @@ apart: too close to demand precision, so the choice of ring is forgiving.
   of a turn, it springs back and costs nothing.
 - One ring at a time per phone; a second finger is ignored.
 
-**This gesture is built and tried first**, before the referee and the modes: the game
-stands or falls on it.
-
 ## 6. Networking
 
 The puzzles come from the round's seed, so every phone and the referee compute the
@@ -89,11 +86,12 @@ same ones. The referee replays each turn and alone says a puzzle is solved.
 
 | Message | Direction | Payload | Meaning |
 | --- | --- | --- | --- |
-| `orbi-turn` | client → server | `{roundId, puzzle, ring, quarters}` | I turned a ring by 1–3 quarters |
-| `orbi-reset` | client → server | `{roundId, puzzle}` | I start this puzzle over |
+| `orbi-turn` | client → server | `{roundId, n, puzzle, ring, quarters}` | My `n`th move: a ring turned 1–3 quarters clockwise |
+| `orbi-reset` | client → server | `{roundId, n, puzzle}` | My `n`th move: this puzzle started over |
 | `orbicube` | server → all | state | Seed, clock, mode, families, each player's puzzle and turns (`coop`: the shared ones), phase, winner |
 
-A turn shows at once on the phone that made it. In `coop` the referee applies turns in
+A turn shows at once on the phone that made it, which sends it again if it stays
+unanswered for 1.5 s; its number makes it count once. In `coop` the referee applies turns in
 the order they arrive and every phone follows; one landing under a finger already
 dragging moves the beads and leaves the ring in hand.
 
