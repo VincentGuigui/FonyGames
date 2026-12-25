@@ -62,8 +62,8 @@ together: the result is the puzzles solved, beside the room's best so far.
 ## 4. Screens
 
 Lobby → countdown → round → results. In the round: the figure, as wide as the
-screen; above it the clock, the puzzle's number and *"Can be done in N turns"*; below
-it the turns made, then the hint, **Undo** and **Start over**, in that order. In `race`,
+screen; above it the clock, the puzzle's number and *"Can be done in N turns"*, with
+the turns made; below it a line of text, then the hint, **Undo** and **Start over**, in that order. In `race`,
 a strip at the foot shows which puzzle each other player is on.
 
 - **Undo** takes back the last turn, one after another; in `coop`, only if it was on a
@@ -82,7 +82,8 @@ arrows running the way to turn it, a quarter or half a turn.
 
 It is earned by hammering: its lamp is **caught in a block of ice**, more cracked every
 few taps, which shatters on the **20th** and lights the lamp. The next one is in fresh ice;
-a new puzzle and Start over freeze it again. Each player has their own.
+a new puzzle and Start over freeze it again. The line above it says *"↙ Tap to unlock a
+hint"*, except as `coop` opens, when it says whose rings are whose. Each player has their own.
 
 The `HINT_UNLOCK` switch (`OrbiRoom.tsx`) keeps two other ways, a gauge filling with time:
 `fixed`, 15 s each; `growing`, 10 s then 10 s more after each use, back to 10 s with each

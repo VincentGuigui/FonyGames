@@ -468,13 +468,19 @@ function Party({ card, state, me, host, present, avatarOf, nameOf, now, send }: 
   const family = shown ? (FIGURE[shown.ring] as Ring).family : 0;
   const holder = shown && !mine(family) ? state.seats.find((id, i) => i % 3 === family && present.includes(id)) : undefined;
   const least = FIRST_MIX + board.solved;
+  /** `coop` opens on whose rings are whose; from the first turn or tap, the line is the hint's. */
+  const ringsLine = coop && board.solved === 0 && board.turns === 0 && hints.taps === 0;
+  const inviting = HINT_UNLOCK === 'tap' && !shown && !ringsLine;
 
   return (
     <div class="orbi" style={{ '--game-accent': card.accent } as JSX.CSSProperties}>
       <StatusBar score={{ value: `${Math.floor(shownTime / 60)}:${String(shownTime % 60).padStart(2, '0')}` }} title={card.title} concept={card.concept} rules={card.rules} screen={card.screen} />
       <p class="orbi__score" aria-live="polite">
         <b>{text({ en: `Puzzle ${board.solved + 1}`, fr: `Puzzle ${board.solved + 1}` })}</b>
-        <span>{text({ en: `Can be done in ${least} turns`, fr: `Faisable en ${least} rotations` })}</span>
+        <span>
+          {text({ en: `Can be done in ${least} turns`, fr: `Faisable en ${least} rotations` })}
+          {board.turns > 0 && text({ en: ` · ${board.turns} made`, fr: ` · ${board.turns} ${board.turns === 1 ? 'faite' : 'faites'}` })}
+        </span>
       </p>
       <canvas
         ref={canvas}
@@ -488,16 +494,12 @@ function Party({ card, state, me, host, present, avatarOf, nameOf, now, send }: 
         onContextMenu={(e) => e.preventDefault()}
       />
       <div class="orbi__foot">
-        <p class="orbi__line" aria-live="polite">
+        <p class={`orbi__line${inviting ? ' orbi__line--tap' : ''}`} aria-live="polite">
           {shown
             ? `💡 ${shown.quarters === 2 ? text({ en: 'Half a turn', fr: 'Un demi-tour' }) : text({ en: 'A quarter turn', fr: 'Un quart de tour' })}${holder ? text({ en: ` for ${nameOf(holder)}`, fr: ` pour ${nameOf(holder)}` }) : ''}`
-            : hints.taps > 0
-              ? text({ en: 'Tap, tap, tap: break the ice!', fr: 'Tapez, tapez : brisez la glace !' })
-            : board.turns > 0
-              ? board.turns === 1
-                ? text({ en: '1 turn made', fr: '1 rotation faite' })
-                : text({ en: `${board.turns} turns made`, fr: `${board.turns} rotations faites` })
-              : coop
+            : inviting
+              ? text({ en: '↙\uFE0E Tap to unlock a hint', fr: '↙\uFE0E Tapez pour débloquer un indice' })
+              : ringsLine
                 ? text({ en: 'Your rings are the bold ones.', fr: 'Vos cercles sont les plus marqués.' })
                 : ''}
         </p>

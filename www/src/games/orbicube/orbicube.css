@@ -69,6 +69,12 @@
   font-weight: 600;
 }
 
+/* Just over the ice, for its arrow to point at. */
+.orbi__line--tap {
+  align-self: flex-start;
+  padding-left: 8cqw;
+}
+
 .orbi__tools {
   display: flex;
   align-items: center;
