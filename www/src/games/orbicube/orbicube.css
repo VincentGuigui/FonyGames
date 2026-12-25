@@ -153,6 +153,11 @@
   border-color: #c02a1e;
 }
 
+.orbi__others-label {
+  align-self: center;
+  font-size: 4cqw;
+}
+
 .orbi__countdown {
   position: absolute;
   inset: 0;

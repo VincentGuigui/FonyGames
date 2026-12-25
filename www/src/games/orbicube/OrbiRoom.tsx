@@ -500,8 +500,9 @@ function Party({ card, state, me, host, present, avatarOf, nameOf, now, send }: 
           </button>
         </div>
         {!coop && state.seats.length > 1 && (
-          <ul class="orbi__others" aria-label={text({ en: 'Puzzles solved by the others', fr: 'Puzzles résolus par les autres' })}>
-            {state.seats.map((id, i) => (id === me ? null : <li key={id}>{avatarOf(id)} <b>{state.boards[i]?.solved ?? 0}</b></li>))}
+          <ul class="orbi__others">
+            <li class="orbi__others-label">{text({ en: 'On puzzle', fr: 'Au puzzle' })}</li>
+            {state.seats.map((id, i) => (id === me ? null : <li key={id}>{avatarOf(id)} <b>{(state.boards[i]?.solved ?? 0) + 1}</b></li>))}
           </ul>
         )}
       </div>

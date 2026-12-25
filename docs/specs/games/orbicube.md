@@ -64,7 +64,7 @@ together: the result is the puzzles solved, beside the room's best so far.
 Lobby → countdown → round → results. In the round: the figure, as wide as the
 screen; above it the clock, the puzzle's number and *"Can be done in N turns"*; below
 it the turns made, then the hint, **Undo** and **Start over**, in that order. In `race`,
-a strip at the foot shows how many each other player has solved.
+a strip at the foot shows which puzzle each other player is on.
 
 - **Undo** takes back the last turn, one after another; in `coop`, only if it was on a
   ring of one's own; the turn still counts. **Start over** puts the puzzle back as it
