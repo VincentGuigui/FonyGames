@@ -1,6 +1,6 @@
 import { ORBI_COUNTDOWN_MS, type ServerMessage } from '../shared/protocol';
 import { ORBI_ROUND_MS, mixOf, puzzle } from '../shared/orbicube';
-import { nextDeadline, onReset, onTurn, startOrbicube, tick, type Ctx, type Orbicube } from './orbicube';
+import { nextDeadline, onEnd, onReset, onTurn, startOrbicube, tick, type Ctx, type Orbicube } from './orbicube';
 
 /** Orbicube's referee. Spec: docs/specs/games/orbicube.md §6–§8 */
 
@@ -48,7 +48,7 @@ const h = harness();
 check('coop needs two', !(await startOrbicube(h.ctx, 1, ['a'], false, { mode: 'coop' })));
 check('race starts with one', await startOrbicube(harness().ctx, 1, ['a']));
 await startOrbicube(h.ctx, 1, ['a', 'b']);
-check('the same first puzzle for all, two minutes', h.s().boards[0]!.cells === h.s().boards[1]!.cells && h.s().startsAt - 1_000_000 === ORBI_COUNTDOWN_MS && h.s().endsAt - h.s().startsAt === ORBI_ROUND_MS);
+check('the same first puzzle for all, five minutes', h.s().boards[0]!.cells === h.s().boards[1]!.cells && h.s().startsAt - 1_000_000 === ORBI_COUNTDOWN_MS && h.s().endsAt! - h.s().startsAt === ORBI_ROUND_MS);
 await h.go('a', 0, 1);
 check('nothing turns in the countdown', h.s().boards[0]!.turns === 0);
 
@@ -88,6 +88,21 @@ const none = harness();
 await startOrbicube(none.ctx, 1, ['a', 'b']);
 await none.end();
 check('nothing solved: nobody wins', none.s().phase === 'done' && none.s().winner === null);
+
+console.log('\nwithout a time limit (§3)');
+const free = harness();
+await startOrbicube(free.ctx, 1, ['a', 'b'], false, { mode: 'race', endless: true });
+free.at(3_600_000);
+check('no clock ends it', free.s().endsAt === null && nextDeadline(free.s()) === Infinity && !(await tick(free.ctx)));
+await free.solve(() => 'a');
+await onEnd(free.ctx, 7);
+check('turns still count an hour on, and another round’s end is ignored', free.s().boards[0]!.solved === 1 && free.s().phase === 'playing');
+await onEnd(free.ctx, 1);
+check('ended by the host: most solved wins', free.s().phase === 'done' && free.s().winner === 'a');
+const timed = harness();
+await startOrbicube(timed.ctx, 1, ['a', 'b']);
+await onEnd(timed.ctx, 1);
+check('a timed round cannot be cut short', timed.s().phase === 'playing');
 
 console.log('\ncoop (§3, §8)');
 const c = harness();

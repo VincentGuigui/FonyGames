@@ -5,7 +5,7 @@
  * does, and every puzzle of a round from its seed.
  */
 
-export const ORBI_ROUND_MS = 120_000;
+export const ORBI_ROUND_MS = 300_000;
 /** The first puzzle is this many turns from solved, each next one a turn more. */
 export const FIRST_MIX = 2;
 export const FAMILIES = 3;
@@ -15,6 +15,9 @@ export const ORBI_MODES = ['race', 'coop'] as const;
 export type OrbiMode = (typeof ORBI_MODES)[number];
 export const normaliseOrbiMode = (raw: unknown): OrbiMode =>
   raw !== null && typeof raw === 'object' && (raw as { mode?: unknown }).mode === 'coop' ? 'coop' : 'race';
+
+/** Whether the round runs until the host ends it. */
+export const normaliseOrbiEndless = (raw: unknown): boolean => raw !== null && typeof raw === 'object' && (raw as { endless?: unknown }).endless === true;
 
 /** Ring radii, inner first, and the side of the triangle the centres sit on: the widest spacing of the beads. */
 const RADII = [86, 113, 140] as const;

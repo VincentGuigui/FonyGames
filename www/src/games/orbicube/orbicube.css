@@ -135,6 +135,28 @@
   font-size: 5cqw;
 }
 
+/* On the bar, clear of the figure and of the hints. */
+.orbi__end {
+  position: absolute;
+  top: 2cqw;
+  right: 18cqw;
+  min-height: 44px;
+  padding: 0 4cqw;
+  font: inherit;
+  font-size: 4cqw;
+  font-weight: 700;
+  color: #26221c;
+  background: #fff;
+  border: 2px solid #c9c1b2;
+  border-radius: 99px;
+}
+
+.orbi__end--sure {
+  color: #fff;
+  background: #c02a1e;
+  border-color: #c02a1e;
+}
+
 .orbi__countdown {
   position: absolute;
   inset: 0;
@@ -159,6 +181,12 @@
 
 .orbi-options:disabled {
   opacity: 0.7;
+}
+
+.orbi-options__pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
 }
 
 .orbi-options__legend {

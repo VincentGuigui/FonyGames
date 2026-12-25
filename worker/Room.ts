@@ -228,6 +228,7 @@ import {
 } from './colorBazar';
 import {
   nextDeadline as orbiDeadline,
+  onEnd as onOrbiEnd,
   onReset as onOrbiReset,
   onTurn as onOrbiTurn,
   startOrbicube,
@@ -878,6 +879,11 @@ export class Room extends DurableObject<Env> {
         if (id) await onOrbiTurn(this.#orbiCtx(), id, msg.d.roundId, msg.d.n, msg.d.puzzle, msg.d.ring, msg.d.quarters);
         return;
       }
+      case 'orbi-end': {
+        const id = this.#idOf(ws);
+        if (id && id === (await this.ctx.storage.get<PlayerId>('hostId'))) await onOrbiEnd(this.#orbiCtx(), msg.d.roundId);
+        return;
+      }
       case 'orbi-reset': {
         const id = this.#idOf(ws);
         if (id) await onOrbiReset(this.#orbiCtx(), id, msg.d.roundId, msg.d.n, msg.d.puzzle);
@@ -1364,7 +1370,7 @@ export class Room extends DurableObject<Env> {
     orbit?: unknown,
     /** Core Breaker's mode, sanitised by `normaliseCoreMode`. */
     core?: unknown,
-    /** Orbicube's mode, sanitised by `normaliseOrbiMode`. */
+    /** Orbicube's mode and time limit, sanitised by its referee. */
     orbi?: unknown,
   ): Promise<void> {
     const id = this.#idOf(ws);

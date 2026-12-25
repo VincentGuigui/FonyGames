@@ -6,7 +6,7 @@
 | **Catchy sentence** | *Turn the rings. Bring every colour back together* |
 | **Illustration** | `www/src/games/orbicube/art/card.svg` — nine crossing rings strung with coloured beads, one ring dark and turning under a finger |
 | **Players** | 1–8 (`coop`: 2–8) |
-| **Round length** | 2 min |
+| **Round length** | 5 min, or no limit |
 | **Inputs** | touch |
 | **Accent colour** | `#F59E0B` |
 | **Status** | building |
@@ -37,7 +37,7 @@ nine**, twelve beads on each ring, three in each group it crosses.
 **Only the ring held moves.** A cube's face also spins its own nine stickers; here it
 does not, so what moves is exactly what the finger holds.
 
-**Win condition:** most puzzles solved in 2 min; equal, the fewest turns spent on
+**Win condition:** most puzzles solved in 5 min; equal, the fewest turns spent on
 them; equal again, a draw.
 
 **The mix.** Two turns in a row are never of the same family, as those merge or
@@ -50,6 +50,10 @@ cancel out. Simulated, such a mix of N turns is truly N from solved in 238 cases
 | --- | --- | --- |
 | `race` | Same puzzles for everyone. Solve the most. | baseline |
 | `coop` | One puzzle for all. Each turns only their own rings. | see below |
+
+**Length.** Picked in the lobby for either mode: **5 min**, the default, or **no time
+limit**. The clock then counts up and the host ends the round, with a second tap to
+confirm; the scoring is the same.
 
 **Coop.** One shared figure; the three families are dealt round the players in turn.
 With two, the third family is anyone's; with four or more, some share one. Your own
@@ -100,6 +104,7 @@ same ones. The referee replays each turn and alone says a puzzle is solved.
 | --- | --- | --- | --- |
 | `orbi-turn` | client → server | `{roundId, n, puzzle, ring, quarters}` | My `n`th move: a ring turned 1–3 quarters clockwise |
 | `orbi-reset` | client → server | `{roundId, n, puzzle}` | My `n`th move: this puzzle started over |
+| `orbi-end` | host → server | `{roundId}` | End a round without a time limit |
 | `orbicube` | server → all | state | Seed, clock, mode, families, each player's puzzle and turns (`coop`: the shared ones), phase, winner |
 
 A turn shows at once on the phone that made it, which sends it again if it stays
@@ -135,5 +140,5 @@ and the glow's pulse. No sound is needed.
 
 ## 12. Open questions
 
-- Is 2 min right, and does +1 turn per puzzle climb too fast? To settle at playtest.
+- Does +1 turn per puzzle climb too fast? To settle at playtest.
 - In `coop` with four or more, is sharing a family fun or a scramble?

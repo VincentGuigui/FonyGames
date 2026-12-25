@@ -1,6 +1,6 @@
 import { ORBI_COUNTDOWN_MS, ORBI_COOP_MIN_PLAYERS, ORBI_MAX_PLAYERS, ORBI_MIN_PLAYERS, type OrbiState, type PlayerId, type ServerMessage } from '../shared/protocol';
 import { enoughToStart } from '../shared/players';
-import { FIGURE, ORBI_ROUND_MS, firstBoard, mayTurn, normaliseOrbiMode, play, type Board, type Turn } from '../shared/orbicube';
+import { FIGURE, ORBI_ROUND_MS, firstBoard, mayTurn, normaliseOrbiEndless, normaliseOrbiMode, play, type Board, type Turn } from '../shared/orbicube';
 
 /**
  * Orbicube's referee. Spec: docs/specs/games/orbicube.md §6–§8
@@ -25,7 +25,7 @@ export type Ctx = {
 /** Turns made in the last instant still have to arrive. */
 const SLACK_MS = 400;
 
-export const nextDeadline = (s: Orbicube): number => (s.phase === 'done' ? Infinity : s.endsAt + SLACK_MS);
+export const nextDeadline = (s: Orbicube): number => (s.phase === 'done' || s.endsAt === null ? Infinity : s.endsAt + SLACK_MS);
 
 function broadcast(ctx: Ctx, s: Orbicube): void {
   ctx.broadcast({ t: 'orbicube', s: ctx.nextSeq(), d: s });
@@ -43,7 +43,7 @@ export async function startOrbicube(ctx: Ctx, roundId: number, connected: Player
     mode,
     seed,
     startsAt,
-    endsAt: startsAt + ORBI_ROUND_MS,
+    endsAt: normaliseOrbiEndless(options) ? null : startsAt + ORBI_ROUND_MS,
     seats: [...connected],
     boards: (mode === 'coop' ? [0] : connected).map(() => firstBoard(seed)),
     acks: connected.map(() => 0),
@@ -62,7 +62,7 @@ export async function startOrbicube(ctx: Ctx, roundId: number, connected: Player
 async function onMove(ctx: Ctx, id: PlayerId, roundId: number, n: unknown, on: unknown, turn: Turn | null): Promise<void> {
   const s = await ctx.load();
   const now = ctx.now();
-  if (!s || s.roundId !== roundId || s.phase !== 'playing' || now < s.startsAt || now > s.endsAt + SLACK_MS) return;
+  if (!s || s.roundId !== roundId || s.phase !== 'playing' || now < s.startsAt || now > nextDeadline(s)) return;
   const seat = s.seats.indexOf(id);
   const ack = s.acks[seat];
   if (ack === undefined || typeof n !== 'number' || !Number.isInteger(n) || n <= ack) return;
@@ -91,6 +91,17 @@ export const onReset = (ctx: Ctx, id: PlayerId, roundId: number, n: unknown, on:
 export async function tick(ctx: Ctx): Promise<boolean> {
   const s = await ctx.load();
   if (!s || s.phase === 'done' || ctx.now() < nextDeadline(s)) return false;
+  await finish(ctx, s);
+  return true;
+}
+
+/** The host ends a round without a time limit; a timed one ends on its clock alone. */
+export async function onEnd(ctx: Ctx, roundId: number): Promise<void> {
+  const s = await ctx.load();
+  if (s?.roundId === roundId && s.phase === 'playing' && s.endsAt === null) await finish(ctx, s);
+}
+
+async function finish(ctx: Ctx, s: Orbicube): Promise<void> {
   s.phase = 'done';
   if (s.mode === 'coop') s.best = Math.max(s.best, (s.boards[0] as Board).solved);
   else if (!s.solo) {
@@ -100,5 +111,4 @@ export async function tick(ctx: Ctx): Promise<boolean> {
   }
   await ctx.save(s);
   broadcast(ctx, s);
-  return true;
 }

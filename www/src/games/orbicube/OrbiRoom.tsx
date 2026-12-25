@@ -3,7 +3,7 @@ import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
 import { ORBI_COOP_MIN_PLAYERS, ORBI_MAX_PLAYERS, ORBI_MIN_PLAYERS, type ClientMessage, type OrbiState, type ServerMessage } from '../../../../shared/protocol';
 import { enoughToStart } from '../../../../shared/players';
-import { FIGURE, ORBI_MODES, groupsDone, mayTurn, FIRST_MIX, nextTurn, normaliseOrbiMode, play, turn, type Board, type Cells, type OrbiMode, type Ring, type Turn } from '../../../../shared/orbicube';
+import { FIGURE, ORBI_MODES, groupsDone, mayTurn, FIRST_MIX, nextTurn, normaliseOrbiEndless, normaliseOrbiMode, play, turn, type Board, type Cells, type OrbiMode, type Ring, type Turn } from '../../../../shared/orbicube';
 import { useLobbyOptions } from '../../core/room/useLobbyOptions';
 import { useGameRoom } from '../../core/room/useRoom';
 import { useSoloTesting } from '../../core/useSolo';
@@ -24,16 +24,16 @@ import './orbicube.css';
  * it has not answered yet.
  */
 
-type Options = { mode: OrbiMode };
-const DEFAULT_OPTIONS: Options = { mode: 'race' };
-const normaliseOptions = (raw: unknown): Options => ({ mode: normaliseOrbiMode(raw) });
+type Options = { mode: OrbiMode; endless: boolean };
+const DEFAULT_OPTIONS: Options = { mode: 'race', endless: false };
+const normaliseOptions = (raw: unknown): Options => ({ mode: normaliseOrbiMode(raw), endless: normaliseOrbiEndless(raw) });
 
 const MODE_TEXT: Record<OrbiMode, { name: { en: string; fr: string }; blurb: { en: string; fr: string } }> = {
   race: { name: { en: 'Race', fr: 'Course' }, blurb: { en: 'Same puzzles for everyone. Solve the most.', fr: 'Les mêmes puzzles pour tous. Résolvez-en le plus.' } },
   coop: { name: { en: 'Co-op', fr: 'Coop' }, blurb: { en: 'One puzzle for all. Each turns only their own rings.', fr: 'Un seul puzzle pour tous. Chacun ne tourne que ses cercles.' } },
 };
 
-function ModePicker({ value, onChange, editable }: { value: Options; onChange: (o: Options) => void; editable: boolean }): JSX.Element {
+function OptionsPicker({ value, onChange, editable }: { value: Options; onChange: (o: Options) => void; editable: boolean }): JSX.Element {
   const text = useGameText();
   return (
     <fieldset class="orbi-options" disabled={!editable}>
@@ -46,13 +46,29 @@ function ModePicker({ value, onChange, editable }: { value: Options; onChange: (
           aria-checked={value.mode === mode}
           class={`orbi-options__mode${value.mode === mode ? ' orbi-options__mode--on' : ''}`}
           disabled={!editable}
-          onClick={() => onChange({ mode })}
+          onClick={() => onChange({ ...value, mode })}
         >
           <b>{text(MODE_TEXT[mode].name)}</b>
           <span>{text(MODE_TEXT[mode].blurb)}</span>
         </button>
       ))}
-      {!editable && <p class="howto__aside">{text({ en: 'The host picks the mode.', fr: 'L’hôte choisit le mode.' })}</p>}
+      <div class="orbi-options__pair" role="radiogroup" aria-label={text({ en: 'Length', fr: 'Durée' })}>
+        {[false, true].map((endless) => (
+          <button
+            key={`${endless}`}
+            type="button"
+            role="radio"
+            aria-checked={value.endless === endless}
+            class={`orbi-options__mode${value.endless === endless ? ' orbi-options__mode--on' : ''}`}
+            disabled={!editable}
+            onClick={() => onChange({ ...value, endless })}
+          >
+            <b>{endless ? text({ en: 'No time limit', fr: 'Sans limite' }) : text({ en: '5 min', fr: '5 min' })}</b>
+            {endless && <span>{text({ en: 'The host ends it.', fr: 'L’hôte y met fin.' })}</span>}
+          </button>
+        ))}
+      </div>
+      {!editable && <p class="howto__aside">{text({ en: 'The host picks these.', fr: 'L’hôte choisit ces réglages.' })}</p>}
     </fieldset>
   );
 }
@@ -143,6 +159,7 @@ function OrbiRoomInner({ game: card, code }: { game: GameCard; code: string }): 
         card={card}
         state={state}
         me={myId}
+        host={room.isHost}
         nameOf={nameOf}
         present={players.filter((p) => p.connected).map((p) => p.id)}
         avatarOf={avatarOf}
@@ -165,7 +182,7 @@ function OrbiRoomInner({ game: card, code }: { game: GameCard; code: string }): 
       canStart={canStart}
       startLabel={t.common.startRound}
       onStart={start}
-      extras={<ModePicker value={options} onChange={setOptions} editable={room.isHost} />}
+      extras={<OptionsPicker value={options} onChange={setOptions} editable={room.isHost} />}
     />
   );
 }
@@ -185,6 +202,7 @@ type PartyProps = {
   card: GameCard;
   state: OrbiState;
   me: string;
+  host: boolean;
   present: string[];
   avatarOf: (id: string) => string;
   nameOf: (id: string) => string;
@@ -197,7 +215,7 @@ type Hold = { id: number; from: Finger; rings: number[]; ring: number | null; la
 
 const quartersOf = (off: number): number => ((Math.round(off) % 4) + 4) % 4;
 
-function Party({ card, state, me, present, avatarOf, nameOf, now, send }: PartyProps): JSX.Element {
+function Party({ card, state, me, host, present, avatarOf, nameOf, now, send }: PartyProps): JSX.Element {
   const text = useGameText();
   const seat = state.seats.indexOf(me);
   const coop = state.mode === 'coop';
@@ -279,7 +297,7 @@ function Party({ card, state, me, present, avatarOf, nameOf, now, send }: PartyP
 
   const inRound = (): boolean => {
     const n = live.current.now();
-    return n >= state.startsAt && n < state.endsAt;
+    return n >= state.startsAt && n < (state.endsAt ?? Infinity);
   };
 
   const ask = (): void => {
@@ -390,7 +408,17 @@ function Party({ card, state, me, present, avatarOf, nameOf, now, send }: PartyP
   }, []);
 
   const countdown = Math.ceil((state.startsAt - clock) / 1000);
-  const left = Math.max(0, Math.min(Math.ceil((state.endsAt - state.startsAt) / 1000), Math.ceil((state.endsAt - clock) / 1000)));
+  const endless = state.endsAt === null;
+  const left = state.endsAt === null ? Infinity : Math.max(0, Math.ceil((state.endsAt - Math.max(clock, state.startsAt)) / 1000));
+  /** Time left, or time gone by when there is no limit. */
+  const shownTime = endless ? Math.max(0, Math.floor((clock - state.startsAt) / 1000)) : left;
+  /** Ending takes a second tap, soon after the first. */
+  const [ending, setEnding] = useState(false);
+  useEffect(() => {
+    if (!ending) return;
+    const id = window.setTimeout(() => setEnding(false), 3000);
+    return () => clearTimeout(id);
+  }, [ending]);
   useEffect(() => {
     if (left === 0) over();
   }, [left === 0]);
@@ -404,7 +432,7 @@ function Party({ card, state, me, present, avatarOf, nameOf, now, send }: PartyP
 
   return (
     <div class="orbi" style={{ '--game-accent': card.accent } as JSX.CSSProperties}>
-      <StatusBar score={{ value: `${left} s` }} title={card.title} concept={card.concept} rules={card.rules} screen={card.screen} />
+      <StatusBar score={{ value: `${Math.floor(shownTime / 60)}:${String(shownTime % 60).padStart(2, '0')}` }} title={card.title} concept={card.concept} rules={card.rules} screen={card.screen} />
       <p class="orbi__score" aria-live="polite">
         <b>{text({ en: `Puzzle ${board.solved + 1}`, fr: `Puzzle ${board.solved + 1}` })}</b>
         <span>{text({ en: `Can be done in ${least} turns`, fr: `Faisable en ${least} rotations` })}</span>
@@ -460,6 +488,15 @@ function Party({ card, state, me, present, avatarOf, nameOf, now, send }: PartyP
           </ul>
         )}
       </div>
+      {endless && host && countdown <= 0 && (
+        <button
+          type="button"
+          class={`orbi__end${ending ? ' orbi__end--sure' : ''}`}
+          onClick={() => (ending ? live.current.send({ t: 'orbi-end', d: { roundId: state.roundId } }) : setEnding(true))}
+        >
+          {ending ? text({ en: 'End for everyone?', fr: 'Finir pour tous ?' }) : text({ en: 'End', fr: 'Terminer' })}
+        </button>
+      )}
       {countdown > 0 && <p class="orbi__countdown" aria-live="assertive">{countdown}</p>}
     </div>
   );

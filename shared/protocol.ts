@@ -148,8 +148,9 @@ export type ClientMessage =
         orbit?: { mode?: string };
         /** Core Breaker's mode (core-breaker.md §3), sanitised by `normaliseCoreMode`. */
         core?: { mode?: string };
-        /** Orbicube's mode (orbicube.md §3), sanitised by `normaliseOrbiMode`. */
-        orbi?: { mode?: string };
+        /** Orbicube's mode and whether it has no time limit (orbicube.md §3), sanitised by
+         *  `normaliseOrbiMode` and `normaliseOrbiEndless`. */
+        orbi?: { mode?: string; endless?: boolean };
         /**
          * Solo test mode — start with one player, for looking at a game rather than
          * playing it. Set by a browser that has signed into the admin centre; the
@@ -453,6 +454,8 @@ export type ClientMessage =
   | { t: 'orbi-turn'; d: { roundId: number; n: number; puzzle: number; ring: number; quarters: number } }
   /** Orbicube: my `n`th move, starting that puzzle over. */
   | { t: 'orbi-reset'; d: { roundId: number; n: number; puzzle: number } }
+  /** Orbicube: the host ends a round without a time limit. */
+  | { t: 'orbi-end'; d: { roundId: number } }
   /** Popcorn: how many I have caught so far (popcorn.md §6). */
   | { t: 'popcorn-count'; d: { roundId: number; caught: number } }
   | { t: 'tentacules-let-go'; d: { roundId: number; arms: number[] } }
@@ -2272,6 +2275,7 @@ const CLIENT_TYPES = new Set([
   'bazar-tap',
   'orbi-turn',
   'orbi-reset',
+  'orbi-end',
   'orbit-height',
   'orbit-ball',
   'tale-pick',
@@ -4506,7 +4510,8 @@ export type OrbiState = {
   mode: OrbiMode;
   seed: number;
   startsAt: number;
-  endsAt: number;
+  /** Null without a time limit: the host ends it. */
+  endsAt: number | null;
   /** `coop`: seat i turns family i % 3. */
   seats: PlayerId[];
   /** One per seat, or a single one in `coop`. */
