@@ -1,4 +1,4 @@
-import { FIGURE, FIRST_MIX, SOLVED, SPOTS, firstBoard, groupsDone, isSolved, mayTurn, mixOf, normaliseOrbiMode, play, puzzle, turn } from './orbicube';
+import { FIGURE, FIRST_MIX, SOLVED, SPOTS, firstBoard, groupsDone, isSolved, mayTurn, mixOf, nextTurn, normaliseOrbiMode, play, type Board, puzzle, turn } from './orbicube';
 
 /** Orbicube's figure and rules. Module: shared/orbicube.ts · spec §2–§3 */
 
@@ -47,6 +47,30 @@ b = play(9, b, null);
 check('starting over keeps the turns', b.cells === puzzle(9, 0) && b.turns === 1);
 for (const t of undo(0)) b = play(9, b, t);
 check('solved: the next puzzle, the turns banked', b.solved === 1 && b.turns === 0 && b.spent === 3 && b.cells === puzzle(9, 1), b);
+
+console.log('\nhints (§2)');
+const boardAt = (seed: number, i: number): Board => ({ ...firstBoard(seed), solved: i, cells: puzzle(seed, i) });
+/** Turns the hints take from here to solved. */
+const follow = (seed: number, from: Board): number => {
+  let at = from;
+  for (let k = 1; k <= 40; k++) {
+    at = play(seed, at, nextTurn(seed, at));
+    if (at.solved > from.solved) return k;
+  }
+  return Infinity;
+};
+let slowest = 0;
+const timed = (seed: number, from: Board): number => {
+  const t = performance.now();
+  nextTurn(seed, from);
+  slowest = Math.max(slowest, performance.now() - t);
+  return follow(seed, from);
+};
+nextTurn(1, boardAt(1, 0));
+check('hints solve a puzzle in no more turns than announced', [0, 1, 2, 3, 4].every((i) => seeds.slice(0, 5).every((s) => timed(s, boardAt(s, i)) <= FIRST_MIX + i)));
+check('and after a wrong turn, in one more at most', seeds.slice(0, 5).every((s) => follow(s, play(s, boardAt(s, 2), { ring: 4, quarters: 1 })) <= FIRST_MIX + 3));
+check('far from solved, they still lead there', seeds.slice(0, 2).every((s) => timed(s, play(s, play(s, boardAt(s, 7), { ring: 1, quarters: 1 }), { ring: 5, quarters: 2 })) <= FIRST_MIX + 9));
+console.log(`       slowest hint ${Math.round(slowest)} ms`);
 
 console.log('\ncoop (§3)');
 const seats = ['a', 'b', 'c', 'd'];

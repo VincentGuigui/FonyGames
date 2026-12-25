@@ -59,14 +59,23 @@ together: the result is the puzzles solved, beside the room's best so far.
 ## 4. Screens
 
 Lobby → countdown → round → results. In the round: the figure, as wide as the
-screen; above it the clock, the puzzles solved and the turns spent on this one; below
-it **Start over**, which puts the puzzle back as it came (its turns still count). In
+screen; above it the clock, the puzzle's number and *"Can be done in N turns"*; below
+it the turns made, the hints and **Start over**, which puts the puzzle back as it came (its turns still count). In
 `race`, a strip at the foot shows how many each other player has solved.
 
+- The rings one may turn swell on their far side, out of the figure: that is where to
+  grab them.
 - The ring held turns dark and thick, the others stay thin and pale.
 - A group brought to one colour glows, with a note and a short buzz; six notes make a
   chord, and the solved figure spins once before the next puzzle.
 - The results name the puzzles solved and the turns spent.
+
+**Hints.** Three buttons, refilled with each puzzle. One shows the next turn: its ring in
+amber, arrows running the way to turn it, a quarter or half a turn. Each player has
+their own, with a **10 s wait** when a puzzle comes up and after each use. It stays until
+a ring turns. It is the first turn of the shortest way out from the figure as it stands,
+up to six turns away; further, it takes back what was done. In `coop` it may be another
+player's ring, and says whose.
 
 ## 5. Inputs & sensors
 

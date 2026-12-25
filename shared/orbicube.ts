@@ -108,27 +108,114 @@ export function mixOf(seed: number, index: number): { ring: number; quarters: nu
 
 export const puzzle = (seed: number, index: number): Cells => mixOf(seed, index).reduce((c, t) => turn(c, t.ring, t.quarters), SOLVED);
 
+export type Turn = { ring: number; quarters: number };
+
 export type Board = {
   /** Puzzles solved so far, which is also the index of the one in play. */
   solved: number;
   cells: Cells;
   /** Turns made on the puzzle in play. */
   turns: number;
+  /** Those since it last stood as it came, a ring turned twice running counted once. */
+  made: Turn[];
   /** Turns spent on the puzzles solved. */
   spent: number;
 };
 
-export type Turn = { ring: number; quarters: number };
+/** `made` with one more turn, those of the same ring running together. */
+function withTurn(made: readonly Turn[], t: Turn): Turn[] {
+  const last = made[made.length - 1];
+  if (last?.ring !== t.ring) return [...made, t];
+  const quarters = (last.quarters + t.quarters) % 4;
+  return quarters === 0 ? made.slice(0, -1) : [...made.slice(0, -1), { ring: t.ring, quarters }];
+}
 
-export const firstBoard = (seed: number): Board => ({ solved: 0, cells: puzzle(seed, 0), turns: 0, spent: 0 });
+export const firstBoard = (seed: number): Board => ({ solved: 0, cells: puzzle(seed, 0), turns: 0, made: [], spent: 0 });
 
 /** The board after a turn, on to the next puzzle if that solves it, or after starting over (`null`). */
 export function play(seed: number, b: Board, t: Turn | null): Board {
-  if (t === null) return { ...b, cells: puzzle(seed, b.solved) };
+  if (t === null) return { ...b, cells: puzzle(seed, b.solved), made: [] };
   const cells = turn(b.cells, t.ring, t.quarters);
   const turns = b.turns + 1;
-  if (!isSolved(cells)) return { ...b, cells, turns };
-  return { solved: b.solved + 1, cells: puzzle(seed, b.solved + 1), turns: 0, spent: b.spent + turns };
+  if (!isSolved(cells)) return { ...b, cells, turns, made: withTurn(b.made, t) };
+  return { solved: b.solved + 1, cells: puzzle(seed, b.solved + 1), turns: 0, made: [], spent: b.spent + turns };
+}
+
+const TURNS: readonly Turn[] = FIGURE.flatMap((_, ring) => [1, 2, 3].map((quarters) => ({ ring, quarters })));
+
+/** The same layout whatever the colours are called: solved is solved with any colour in any group. */
+function shape(cells: Cells): Cells {
+  const names = new Map<string, number>();
+  let out = '';
+  for (const c of cells) {
+    if (!names.has(c)) names.set(c, names.size);
+    out += names.get(c);
+  }
+  return out;
+}
+
+/** How far the hint looks from each end; together, puzzles up to six turns away are solved outright. */
+const FROM_SOLVED = 3;
+const FROM_HERE = 3;
+let nearSolved: Map<Cells, number> | null = null;
+
+/** Every layout within `FROM_SOLVED` turns of solved, and how many. Built once, when first needed. */
+function layoutsNearSolved(): Map<Cells, number> {
+  if (nearSolved) return nearSolved;
+  const known = new Map([[shape(SOLVED), 0]]);
+  let edge = [...known.keys()];
+  for (let d = 1; d <= FROM_SOLVED; d++) {
+    const next: Cells[] = [];
+    for (const from of edge) {
+      for (const t of TURNS) {
+        const to = shape(turn(from, t.ring, t.quarters));
+        if (known.has(to)) continue;
+        known.set(to, d);
+        next.push(to);
+      }
+    }
+    edge = next;
+  }
+  nearSolved = known;
+  return known;
+}
+
+/**
+ * The next turn to make: the first of the shortest way to solved when one is in
+ * reach, else taking back what was done, latest first.
+ */
+export function nextTurn(seed: number, b: Board): Turn {
+  const known = layoutsNearSolved();
+  const start = shape(b.cells);
+  let best = known.get(start);
+  let answer: Turn | null = null;
+  if (best !== undefined) {
+    const goal = best - 1;
+    return TURNS.find((t) => known.get(shape(turn(start, t.ring, t.quarters))) === goal) as Turn;
+  }
+  const seen = new Set([start]);
+  let edge: { cells: Cells; first: Turn | null }[] = [{ cells: start, first: null }];
+  for (let d = 1; d <= FROM_HERE && answer === null; d++) {
+    const next: typeof edge = [];
+    for (const { cells, first } of edge) {
+      for (const t of TURNS) {
+        const to = shape(turn(cells, t.ring, t.quarters));
+        if (seen.has(to)) continue;
+        seen.add(to);
+        const left = known.get(to);
+        if (left !== undefined && (best === undefined || left < best)) {
+          best = left;
+          answer = first ?? t;
+        }
+        next.push({ cells: to, first: first ?? t });
+      }
+    }
+    edge = next;
+  }
+  if (answer) return answer;
+  const done = b.made.reduce(withTurn, mixOf(seed, b.solved) as Turn[]);
+  const last = done[done.length - 1] as Turn;
+  return { ring: last.ring, quarters: 4 - last.quarters };
 }
 
 /** `coop`: may this player turn this family? Theirs, or one with nobody present to turn it. */

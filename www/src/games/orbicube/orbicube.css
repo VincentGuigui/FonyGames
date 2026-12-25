@@ -30,9 +30,8 @@
 
 .orbi__score {
   display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 4cqw;
+  flex-direction: column;
+  align-items: center;
   margin: 2cqw 0 0;
   font-size: 4.5cqw;
   font-variant-numeric: tabular-nums;
@@ -40,6 +39,7 @@
 
 .orbi__score b {
   font-size: 7cqw;
+  line-height: 1.2;
 }
 
 .orbi__figure {
@@ -63,13 +63,46 @@
   margin: 0;
 }
 
-.orbi__yours {
-  font-size: 4cqw;
+.orbi__line {
+  min-height: 1.4em;
+  font-size: 4.5cqw;
+  font-weight: 600;
+}
+
+.orbi__tools {
+  display: flex;
+  align-items: center;
+  gap: 2.5cqw;
+}
+
+/* A hint fills up round its edge until it can be used. */
+.orbi__hint {
+  display: grid;
+  place-items: center;
+  width: max(12.5cqw, 44px);
+  aspect-ratio: 1;
+  padding: 0;
+  font: inherit;
+  font-size: 5.5cqw;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #26221c;
+  background:
+    radial-gradient(#fff 0 60%, transparent 62%),
+    conic-gradient(#ddd6c8 var(--wait), var(--game-accent) 0);
+  border: 0;
+  border-radius: 50%;
+}
+
+.orbi__hint--used {
+  opacity: 0.3;
+  filter: grayscale(1);
 }
 
 .orbi__again {
-  padding: 3cqw 6cqw;
+  padding: 3cqw 4cqw;
   min-height: 44px;
+  white-space: nowrap;
   font: inherit;
   font-weight: 700;
   color: #26221c;

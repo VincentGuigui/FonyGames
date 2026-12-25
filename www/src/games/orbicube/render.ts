@@ -1,4 +1,4 @@
-import { FIGURE, HALF, SPOTS, groupsDone, type Cells, type Ring } from '../../../../shared/orbicube';
+import { FIGURE, HALF, SPOTS, groupsDone, type Cells, type Ring, type Turn } from '../../../../shared/orbicube';
 
 /**
  * Orbicube's figure on its canvas, and which ring a finger means.
@@ -9,6 +9,7 @@ import { FIGURE, HALF, SPOTS, groupsDone, type Cells, type Ring } from '../../..
 const BEADS = ['#DC2F22', '#FFD92E', '#1D4ED8', '#17803D', '#FFFFFF', '#F57C1F'];
 const PAPER = '#FBF7EF';
 const INK = '#26221c';
+const HINT = '#F59E0B';
 const BEAD_R = 11;
 /** The figure's middle: its top ring rises further than the lower two fall. */
 const LIFT = 15;
@@ -87,10 +88,57 @@ export type Scene = {
   lit: readonly number[];
   held: boolean;
   mine: (family: number) => boolean;
+  /** The turn a hint shows. */
+  hint: Turn | null;
+  /** Seconds, for what pulses and runs along. */
+  time: number;
   /** 0 to 1 through the solved figure's spin, or null. */
   spin: number | null;
   glow: number;
 };
+
+/** How much thicker a ring one may turn gets, far from the figure's middle: a grip. */
+const GRIP = 5;
+const GRIP_HALF = 1.15;
+const GRIP_STEPS = 24;
+
+/** The way a ring leans out of the figure, where nothing crosses it. */
+const outward = (r: Ring): number => Math.atan2(r.y, r.x);
+
+function grip(g: CanvasRenderingContext2D, r: Ring, width: number): void {
+  const out = outward(r);
+  const step = (2 * GRIP_HALF) / GRIP_STEPS;
+  for (let i = 0; i < GRIP_STEPS; i++) {
+    const a = -GRIP_HALF + i * step;
+    const near = 1 - Math.abs(a + step / 2) / GRIP_HALF;
+    g.beginPath();
+    g.arc(r.x, r.y, r.r, out + a - 0.01, out + a + step + 0.01);
+    g.lineWidth = width + GRIP * near * near * (3 - 2 * near);
+    g.stroke();
+  }
+}
+
+/** Arrowheads running along the grip, the way the hint turns it. */
+function arrows(g: CanvasRenderingContext2D, r: Ring, clockwise: boolean, time: number): void {
+  const way = clockwise ? 1 : -1;
+  const gap = 0.36;
+  g.fillStyle = INK;
+  for (let i = -2; i <= 2; i++) {
+    const a = outward(r) + way * (i + (time % 1)) * gap - (way * gap) / 2;
+    g.save();
+    g.translate(r.x + r.r * Math.cos(a), r.y + r.r * Math.sin(a));
+    g.rotate(a + (way * Math.PI) / 2);
+    g.globalAlpha = Math.max(0, 1 - Math.abs(i + (time % 1) - 0.5) / 2.6);
+    g.beginPath();
+    g.moveTo(9, 0);
+    g.lineTo(-6, -8);
+    g.lineTo(-3, 0);
+    g.lineTo(-6, 8);
+    g.closePath();
+    g.fill();
+    g.restore();
+  }
+}
 
 function mark(g: CanvasRenderingContext2D, colour: number, s: number): void {
   g.beginPath();
@@ -117,12 +165,15 @@ export function draw(g: CanvasRenderingContext2D, w: number, h: number, dpr: num
 
   FIGURE.forEach((r, i) => {
     const lit = sc.lit.includes(i);
+    const hinted = sc.hint?.ring === i && !lit;
     g.beginPath();
     g.arc(r.x, r.y, r.r, 0, Math.PI * 2);
-    g.lineWidth = lit ? (sc.held ? 4.5 : 3.5) : sc.mine(r.family) ? 2 : 1.2;
-    g.strokeStyle = lit ? (sc.held ? INK : '#6d6557') : sc.mine(r.family) ? '#a59d8f' : '#ddd6c8';
+    g.lineWidth = lit ? (sc.held ? 4.5 : 3.5) : hinted ? 5 : sc.mine(r.family) ? 2 : 1.2;
+    g.strokeStyle = lit ? (sc.held ? INK : '#6d6557') : hinted ? HINT : sc.mine(r.family) ? '#a59d8f' : '#ddd6c8';
     g.stroke();
+    if (sc.mine(r.family) || hinted) grip(g, r, g.lineWidth);
   });
+  if (sc.hint && sc.shifts.length === 0) arrows(g, FIGURE[sc.hint.ring] as Ring, sc.hint.quarters !== 3, sc.time);
 
   const at = SPOTS.map(({ x, y }) => ({ x, y }));
   for (const { ring, off } of sc.shifts) {

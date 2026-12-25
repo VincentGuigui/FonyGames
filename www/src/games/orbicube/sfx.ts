@@ -41,5 +41,6 @@ const CHORD = [392, 494, 587, 784, 988, 1175];
 export const notch = (): void => tone('triangle', 900, 500, 0.03, 0.05);
 export const settle = (): void => tone('triangle', 420, 210, 0.07, 0.14);
 export const group = (g: number): void => tone('sine', CHORD[g] ?? 392, CHORD[g] ?? 392, 0.5, 0.13, 0.05);
+export const hint = (): void => [660, 990].forEach((f, i) => tone('sine', f, f, 0.18, 0.1, i * 0.09));
 export const solved = (): void => CHORD.forEach((f, i) => tone('triangle', f, f, 0.45, 0.12, 0.08 + i * 0.07));
 export const over = (): void => tone('sine', 330, 325, 1, 0.2);

@@ -3,7 +3,7 @@ import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
 import { ORBI_COOP_MIN_PLAYERS, ORBI_MAX_PLAYERS, ORBI_MIN_PLAYERS, type ClientMessage, type OrbiState, type ServerMessage } from '../../../../shared/protocol';
 import { enoughToStart } from '../../../../shared/players';
-import { FIGURE, ORBI_MODES, groupsDone, mayTurn, normaliseOrbiMode, play, turn, type Board, type Cells, type OrbiMode, type Ring, type Turn } from '../../../../shared/orbicube';
+import { FIGURE, ORBI_MODES, groupsDone, mayTurn, FIRST_MIX, nextTurn, normaliseOrbiMode, play, turn, type Board, type Cells, type OrbiMode, type Ring, type Turn } from '../../../../shared/orbicube';
 import { useLobbyOptions } from '../../core/room/useLobbyOptions';
 import { useGameRoom } from '../../core/room/useRoom';
 import { useSoloTesting } from '../../core/useSolo';
@@ -13,7 +13,7 @@ import { StatusBar } from '../../core/ui/StatusBar';
 import { GameOverScreen } from '../../core/ui/GameOver';
 import { useT } from '../../core/i18n/strings';
 import { useGameText } from '../../core/i18n/gameText';
-import { group as groupSound, notch, over, prepareSounds, settle, solved as solvedSound } from './sfx';
+import { group as groupSound, hint as hintSound, notch, over, prepareSounds, settle, solved as solvedSound } from './sfx';
 import { draw, placeOf, ringMeant, ringsNear, viewOf, type Finger, type Shift } from './render';
 import './orbicube.css';
 
@@ -143,6 +143,7 @@ function OrbiRoomInner({ game: card, code }: { game: GameCard; code: string }): 
         card={card}
         state={state}
         me={myId}
+        nameOf={nameOf}
         present={players.filter((p) => p.connected).map((p) => p.id)}
         avatarOf={avatarOf}
         now={() => clientRef.current?.now() ?? Date.now()}
@@ -175,6 +176,9 @@ const SETTLE_MS = 140;
 /** Another player's turn, slow enough to follow. */
 const WATCH_MS = 320;
 const SOLVED_MS = 1000;
+/** Hints a puzzle comes with, and the wait before the first and between two. */
+const HINTS = 3;
+const HINT_WAIT_MS = 10_000;
 /** A move not answered by then is sent again. */
 const RESEND_MS = 1500;
 
@@ -184,6 +188,7 @@ type PartyProps = {
   me: string;
   present: string[];
   avatarOf: (id: string) => string;
+  nameOf: (id: string) => string;
   now: () => number;
   send: (msg: ClientMessage) => void;
 };
@@ -193,7 +198,7 @@ type Hold = { id: number; from: Finger; rings: number[]; ring: number | null; pl
 
 const quartersOf = (off: number): number => ((Math.round(off) % 4) + 4) % 4;
 
-function Party({ card, state, me, present, avatarOf, now, send }: PartyProps): JSX.Element {
+function Party({ card, state, me, present, avatarOf, nameOf, now, send }: PartyProps): JSX.Element {
   const text = useGameText();
   const seat = state.seats.indexOf(me);
   const coop = state.mode === 'coop';
@@ -217,11 +222,21 @@ function Party({ card, state, me, present, avatarOf, now, send }: PartyProps): J
   const cheer = useRef<{ cells: Cells; at: number } | null>(null);
   const [clock, setClock] = useState(now);
 
+  /** My hints on this puzzle: how many are used, since when the next one is counted, the turn on show. */
+  const [hints, setHints] = useState<{ used: number; from: number; shown: Turn | null }>(() => ({ used: 0, from: Math.max(now(), state.startsAt), shown: null }));
+  const hintRef = useRef(hints);
+  const keepHints = (h: typeof hints): void => {
+    hintRef.current = h;
+    setHints(h);
+  };
+
   /** Show a board, sounding what the turn that led there brought together. */
   const show = (b: Board, by: Turn | null): void => {
     const was = boardRef.current;
     boardRef.current = b;
     setBoard(b);
+    if (b.solved > was.solved) keepHints({ used: 0, from: live.current.now(), shown: null });
+    else if (b.cells !== was.cells) keepHints({ ...hintRef.current, shown: null });
     if (!by) return;
     const solvedIt = b.solved > was.solved;
     const cells = solvedIt ? turn(was.cells, by.ring, by.quarters) : b.cells;
@@ -266,6 +281,14 @@ function Party({ card, state, me, present, avatarOf, now, send }: PartyProps): J
   const inRound = (): boolean => {
     const n = live.current.now();
     return n >= state.startsAt && n < state.endsAt;
+  };
+
+  const ask = (): void => {
+    const h = hintRef.current;
+    const n = live.current.now();
+    if (h.used >= HINTS || h.shown || n < h.from + HINT_WAIT_MS || cheer.current || !inRound()) return;
+    hintSound();
+    keepHints({ used: h.used + 1, from: n, shown: nextTurn(state.seed, boardRef.current) });
   };
 
   const at = (e: PointerEvent): Finger => {
@@ -349,6 +372,8 @@ function Party({ card, state, me, present, avatarOf, now, send }: PartyProps): J
         lit: held ? (held.ring === null ? held.rings : [held.ring]) : ease ? [ease.ring] : [],
         held: held !== null && held.ring !== null,
         mine,
+        hint: cheer.current ? null : hintRef.current.shown,
+        time: reduced ? 0.5 : t / 700,
         spin: cheer.current && !reduced ? Math.max(0, Math.min(1, (t - cheer.current.at - 250) / (SOLVED_MS - 300))) : null,
         glow: reduced ? 0 : Math.sin(t / 260),
       });
@@ -376,12 +401,18 @@ function Party({ card, state, me, present, avatarOf, now, send }: PartyProps): J
     if (left === 0) over();
   }, [left === 0]);
 
+  const wait = Math.max(0, Math.min(HINT_WAIT_MS, hints.from + HINT_WAIT_MS - clock));
+  const shown = hints.shown;
+  const family = shown ? (FIGURE[shown.ring] as Ring).family : 0;
+  const holder = shown && !mine(family) ? state.seats.find((id, i) => i % 3 === family && present.includes(id)) : undefined;
+  const least = FIRST_MIX + board.solved;
+
   return (
     <div class="orbi" style={{ '--game-accent': card.accent } as JSX.CSSProperties}>
       <StatusBar score={{ value: `${left} s` }} title={card.title} concept={card.concept} rules={card.rules} screen={card.screen} />
       <p class="orbi__score" aria-live="polite">
         <b>{text({ en: `Puzzle ${board.solved + 1}`, fr: `Puzzle ${board.solved + 1}` })}</b>
-        <span>{board.turns === 1 ? text({ en: '1 turn', fr: '1 rotation' }) : text({ en: `${board.turns} turns`, fr: `${board.turns} rotations` })}</span>
+        <span>{text({ en: `Can be done in ${least} turns`, fr: `Faisable en ${least} rotations` })}</span>
       </p>
       <canvas
         ref={canvas}
@@ -395,10 +426,38 @@ function Party({ card, state, me, present, avatarOf, now, send }: PartyProps): J
         onContextMenu={(e) => e.preventDefault()}
       />
       <div class="orbi__foot">
-        {coop && <p class="orbi__yours">{text({ en: 'Your rings are the bold ones.', fr: 'Vos cercles sont les plus marqués.' })}</p>}
-        <button type="button" class="orbi__again" disabled={board.turns === 0 || countdown > 0 || left === 0} onClick={() => { if (!hold.current && !cheer.current) make(null); }}>
-          {text({ en: '↺ Start over', fr: '↺ Recommencer' })}
-        </button>
+        <p class="orbi__line" aria-live="polite">
+          {shown
+            ? `💡 ${shown.quarters === 2 ? text({ en: 'Half a turn', fr: 'Un demi-tour' }) : text({ en: 'A quarter turn', fr: 'Un quart de tour' })}${holder ? text({ en: ` for ${nameOf(holder)}`, fr: ` pour ${nameOf(holder)}` }) : ''}`
+            : board.turns > 0
+              ? board.turns === 1
+                ? text({ en: '1 turn made', fr: '1 rotation faite' })
+                : text({ en: `${board.turns} turns made`, fr: `${board.turns} rotations faites` })
+              : coop
+                ? text({ en: 'Your rings are the bold ones.', fr: 'Vos cercles sont les plus marqués.' })
+                : ''}
+        </p>
+        <div class="orbi__tools">
+          {Array.from({ length: HINTS }, (_, i) => {
+            const used = i < hints.used;
+            return (
+              <button
+                key={i}
+                type="button"
+                class={`orbi__hint${used ? ' orbi__hint--used' : ''}`}
+                style={{ '--wait': `${used ? 0 : (wait / HINT_WAIT_MS) * 360}deg` } as JSX.CSSProperties}
+                disabled={used || wait > 0 || shown !== null || countdown > 0 || left === 0}
+                aria-label={text({ en: 'Hint: show the next turn', fr: 'Indice : montrer le prochain coup' })}
+                onClick={ask}
+              >
+                {used || wait === 0 ? '💡' : Math.ceil(wait / 1000)}
+              </button>
+            );
+          })}
+          <button type="button" class="orbi__again" disabled={board.turns === 0 || countdown > 0 || left === 0} onClick={() => { if (!hold.current && !cheer.current) make(null); }}>
+            {text({ en: '↺ Start over', fr: '↺ Recommencer' })}
+          </button>
+        </div>
         {!coop && state.seats.length > 1 && (
           <ul class="orbi__others" aria-label={text({ en: 'Puzzles solved by the others', fr: 'Puzzles résolus par les autres' })}>
             {state.seats.map((id, i) => (id === me ? null : <li key={id}>{avatarOf(id)} <b>{state.boards[i]?.solved ?? 0}</b></li>))}
