@@ -1,0 +1,157 @@
+/* Orbicube. Spec: docs/specs/games/orbicube.md §4 */
+
+.orbi {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+  background: #fbf7ef;
+  color: #26221c;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.orbi--waiting {
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-5);
+  text-align: center;
+}
+
+.orbi .statusbar {
+  padding: 2cqw 4cqw 0;
+}
+
+.orbi .statusbar__value {
+  color: #26221c;
+}
+
+.orbi__score {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4cqw;
+  margin: 2cqw 0 0;
+  font-size: 4.5cqw;
+  font-variant-numeric: tabular-nums;
+}
+
+.orbi__score b {
+  font-size: 7cqw;
+}
+
+.orbi__figure {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.orbi__foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3cqw;
+  padding: 2cqw 4cqw max(5cqw, env(safe-area-inset-bottom));
+}
+
+.orbi__foot p,
+.orbi__others {
+  margin: 0;
+}
+
+.orbi__yours {
+  font-size: 4cqw;
+}
+
+.orbi__again {
+  padding: 3cqw 6cqw;
+  min-height: 44px;
+  font: inherit;
+  font-weight: 700;
+  color: #26221c;
+  background: #fff;
+  border: 2px solid #26221c;
+  border-radius: 99px;
+}
+
+.orbi__again:disabled {
+  opacity: 0.35;
+}
+
+.orbi__others {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1cqw 4cqw;
+  padding: 0;
+  list-style: none;
+  font-size: 5cqw;
+}
+
+.orbi__countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-size: 40cqw;
+  font-weight: 900;
+  color: #26221c;
+  background: rgba(251, 247, 239, 0.75);
+}
+
+/* The lobby's mode picker. */
+.orbi-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.orbi-options:disabled {
+  opacity: 0.7;
+}
+
+.orbi-options__legend {
+  padding: 0 0 var(--space-1);
+  font-size: var(--font-small);
+  color: var(--color-text-dim);
+}
+
+.orbi-options__mode {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  text-align: left;
+  color: var(--color-text-dim);
+  background: var(--color-surface);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.orbi-options__mode b {
+  color: var(--color-text);
+}
+
+.orbi-options__mode span {
+  font-size: var(--font-small);
+}
+
+.orbi-options__mode--on {
+  border-color: var(--game-accent, var(--color-accent));
+  background: color-mix(in srgb, var(--game-accent, var(--color-accent)) 18%, var(--color-surface));
+}
+
+.orbi-options__mode:disabled {
+  cursor: default;
+}

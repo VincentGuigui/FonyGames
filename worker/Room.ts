@@ -227,6 +227,15 @@ import {
   type Ctx as BazarCtx,
 } from './colorBazar';
 import {
+  nextDeadline as orbiDeadline,
+  onReset as onOrbiReset,
+  onTurn as onOrbiTurn,
+  startOrbicube,
+  tick as orbiTick,
+  type Ctx as OrbiCtx,
+  type Orbicube,
+} from './orbicube';
+import {
   nextDeadline as orbitDeadline,
   onBall as onOrbitBall,
   onPlayerGone as orbitPlayerGone,
@@ -625,7 +634,7 @@ export class Room extends DurableObject<Env> {
         });
         return;
       case 'start':
-        await this.#onStart(ws, msg.d.mode, msg.d.drag, msg.d.roles, msg.d.symbols, msg.d.math, msg.d.blink, msg.d.merge, msg.d.tentacules, msg.d.solo === true, msg.d.orbit, msg.d.core);
+        await this.#onStart(ws, msg.d.mode, msg.d.drag, msg.d.roles, msg.d.symbols, msg.d.math, msg.d.blink, msg.d.merge, msg.d.tentacules, msg.d.solo === true, msg.d.orbit, msg.d.core, msg.d.orbi);
         return;
       case 'tap':
         await this.#onTap(ws, msg.d);
@@ -862,6 +871,16 @@ export class Room extends DurableObject<Env> {
       case 'bazar-tap': {
         const id = this.#idOf(ws);
         if (id) await onBazarTap(this.#bazarCtx(), id, msg.d.roundId, msg.d.index, msg.d.side);
+        return;
+      }
+      case 'orbi-turn': {
+        const id = this.#idOf(ws);
+        if (id) await onOrbiTurn(this.#orbiCtx(), id, msg.d.roundId, msg.d.n, msg.d.puzzle, msg.d.ring, msg.d.quarters);
+        return;
+      }
+      case 'orbi-reset': {
+        const id = this.#idOf(ws);
+        if (id) await onOrbiReset(this.#orbiCtx(), id, msg.d.roundId, msg.d.n, msg.d.puzzle);
         return;
       }
       case 'core-hit': {
@@ -1150,6 +1169,12 @@ export class Room extends DurableObject<Env> {
       await this.#rearm();
       return;
     }
+    const orbiing = await this.#orbi();
+    if (orbiing && orbiing.phase !== 'done' && Date.now() >= orbiDeadline(orbiing)) {
+      await orbiTick(this.#orbiCtx());
+      await this.#rearm();
+      return;
+    }
 
     const popping = await this.#popcorn();
     if (popping && popping.phase !== 'done' && Date.now() >= popcornDeadline(popping)) {
@@ -1339,6 +1364,8 @@ export class Room extends DurableObject<Env> {
     orbit?: unknown,
     /** Core Breaker's mode, sanitised by `normaliseCoreMode`. */
     core?: unknown,
+    /** Orbicube's mode, sanitised by `normaliseOrbiMode`. */
+    orbi?: unknown,
   ): Promise<void> {
     const id = this.#idOf(ws);
     const hostId = (await this.ctx.storage.get<PlayerId>('hostId')) ?? null;
@@ -1409,6 +1436,8 @@ export class Room extends DurableObject<Env> {
     if (coring && coring.phase !== 'done') return;
     const bazaring = await this.#bazar();
     if (bazaring && bazaring.phase !== 'done') return;
+    const orbiing = await this.#orbi();
+    if (orbiing && orbiing.phase !== 'done') return;
     const orbiting = await this.#orbit();
     if (orbiting && orbiting.phase !== 'done') return;
     const clashing = await this.#tale();
@@ -1481,6 +1510,7 @@ export class Room extends DurableObject<Env> {
       || mode === 'puff'
       || mode === 'core'
       || mode === 'bazar'
+      || mode === 'orbi'
       || mode === 'tale'
       || mode === 'beach'
       || mode === 'orbit'
@@ -1526,6 +1556,7 @@ export class Room extends DurableObject<Env> {
       else if (mode === 'puff') started = await startPuffUp(this.#puffCtx(), roundId, ids, solo);
       else if (mode === 'core') started = await startCoreBreaker(this.#coreCtx(), roundId, ids, solo, core);
       else if (mode === 'bazar') started = await startColorBazar(this.#bazarCtx(), roundId, ids, solo);
+      else if (mode === 'orbi') started = await startOrbicube(this.#orbiCtx(), roundId, ids, solo, orbi);
       else if (mode === 'orbit') started = await startOrbitHop(this.#orbitCtx(), roundId, ids, solo, orbit);
       else if (mode === 'tale') started = await startTaleClash(this.#taleCtx(), roundId, ids, solo);
       else if (mode === 'beach') started = await startBeachHunt(this.#beachCtx(), roundId, ids, solo);
@@ -1606,7 +1637,7 @@ export class Room extends DurableObject<Env> {
       this.#send(ws, { t: 'error', d: { code: 'bad-message', message: 'Game unavailable' } });
       return;
     }
-    for (const key of ['duel', 'bomb', 'steady', 'rush', 'hunt', 'spill', 'siege', 'sling', 'chase', 'grid', 'squash', 'neon', 'taptap', 'taps100', 'ufo-hunt', 'abduct', 'tiles', 'gravity', 'asteroid', 'color-match', 'color-hunt', 'math', 'tilt', 'scream', 'dark', 'tttt', 'fighter', 'crowd', 'rhino', 'jump', 'blink', 'merge', 'tentacules', 'vortex', 'brick-pong', 'popcorn', 'puff-up', 'core-breaker', 'color-bazar', 'tale-clash', 'beach-hunt', 'orbit-hop', 'roundId', 'scores', 'lobbyOptions']) {
+    for (const key of ['duel', 'bomb', 'steady', 'rush', 'hunt', 'spill', 'siege', 'sling', 'chase', 'grid', 'squash', 'neon', 'taptap', 'taps100', 'ufo-hunt', 'abduct', 'tiles', 'gravity', 'asteroid', 'color-match', 'color-hunt', 'math', 'tilt', 'scream', 'dark', 'tttt', 'fighter', 'crowd', 'rhino', 'jump', 'blink', 'merge', 'tentacules', 'vortex', 'brick-pong', 'popcorn', 'puff-up', 'core-breaker', 'color-bazar', 'orbicube', 'tale-clash', 'beach-hunt', 'orbit-hop', 'roundId', 'scores', 'lobbyOptions']) {
       await this.ctx.storage.delete(key);
     }
     await this.#beachCtx().clearDigs();
@@ -2038,6 +2069,23 @@ export class Room extends DurableObject<Env> {
         const answer = await this.env.BOARDS.get(this.env.BOARDS.idFromName('global')).sync('orbit-hop', code, places, reached);
         return { crowd: answer.crowd as [number, number][], milestones: answer.milestones as [number, number][] };
       },
+    };
+  }
+
+  async #orbi(): Promise<Orbicube | null> {
+    return (await this.ctx.storage.get<Orbicube>('orbicube')) ?? null;
+  }
+
+  #orbiCtx(): OrbiCtx {
+    return {
+      now: () => Date.now(),
+      nextSeq: () => this.#nextSeq(),
+      broadcast: (msg) => this.#broadcast(msg),
+      load: () => this.#orbi(),
+      save: (s) => this.ctx.storage.put('orbicube', s),
+      setAlarm: () => this.#rearm(),
+      random: () => Math.random(),
+      connected: async () => [...(await this.#players()).values()].filter((p) => p.connected).map((p) => p.id),
     };
   }
 
@@ -2678,6 +2726,12 @@ export class Room extends DurableObject<Env> {
       this.#send(ws, { t: 'orbit-hop', s: this.#nextSeq(), d: orbitToState(orbiting) });
     }
 
+    /* Orbicube: every board as it stands, so a phone that comes back finds its puzzle. */
+    const orbiingBack = await this.#orbi();
+    if (orbiingBack && orbiingBack.phase !== 'done') {
+      this.#send(ws, { t: 'orbicube', s: this.#nextSeq(), d: orbiingBack });
+    }
+
     /* Color Bazar: the deal and what is already taken, so a phone that comes back carries on. */
     const bazaringBack = await this.#bazar();
     if (bazaringBack && bazaringBack.phase !== 'done') {
@@ -3061,6 +3115,8 @@ export class Room extends DurableObject<Env> {
     if (coring && coring.phase !== 'done') return coreDeadline(coring);
     const bazaring = await this.#bazar();
     if (bazaring && bazaring.phase !== 'done') return bazarDeadline(bazaring);
+    const orbiing = await this.#orbi();
+    if (orbiing && orbiing.phase !== 'done') return orbiDeadline(orbiing);
 
     const orbiting = await this.#orbit();
     if (orbiting && orbiting.phase !== 'done') return orbitDeadline(orbiting);

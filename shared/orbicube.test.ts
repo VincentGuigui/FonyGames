@@ -1,0 +1,60 @@
+import { FIGURE, FIRST_MIX, SOLVED, SPOTS, firstBoard, groupsDone, isSolved, mayTurn, mixOf, normaliseOrbiMode, play, puzzle, turn } from './orbicube';
+
+/** Orbicube's figure and rules. Module: shared/orbicube.ts · spec §2–§3 */
+
+let failures = 0;
+let checks = 0;
+function check(name: string, ok: boolean, detail?: unknown): void {
+  checks++;
+  if (ok) console.log(`  ok   ${name}`);
+  else {
+    failures++;
+    console.log(`  FAIL ${name}`, detail === undefined ? '' : JSON.stringify(detail));
+  }
+}
+const count = (c: string): string => [0, 1, 2, 3, 4, 5].map((k) => [...c].filter((x) => x === `${k}`).length).join();
+
+console.log('\nthe figure (§2)');
+check('54 places, six groups of nine', SPOTS.length === 54 && count(SOLVED) === '9,9,9,9,9,9');
+check('nine rings of twelve, three in a row in each group crossed', FIGURE.length === 9 && FIGURE.every((r) => {
+  const groups = r.beads.map((i) => SPOTS[i]!.group);
+  return r.beads.length === 12 && new Set(groups).size === 4 && groups.filter((g, i) => g !== groups[(i + 1) % 12]).length === 4;
+}));
+check('every place is on two rings, of two families', SPOTS.every((_, i) => {
+  const on = FIGURE.filter((r) => r.beads.includes(i));
+  return on.length === 2 && on[0]!.family !== on[1]!.family;
+}));
+
+console.log('\nturns (§2)');
+check('only the ring held moves', FIGURE.every((r, k) => [...turn(SOLVED, k, 1)].every((c, i) => c === SOLVED[i] || r.beads.includes(i))));
+check('four quarters come back, and a quarter undoes three', turn(turn(turn(SOLVED, 4, 1), 4, 1), 4, 2) === SOLVED && turn(turn(SOLVED, 4, 1), 4, 3) === SOLVED);
+check('one ring turned spoils exactly the four groups it crosses', groupsDone(turn(SOLVED, 0, 1)).filter((d) => !d).length === 4);
+check('solved whichever group each colour is in', isSolved([0, 1, 2].reduce((c, r) => turn(c, r, 1), SOLVED)) && turn(SOLVED, 0, 1) !== SOLVED);
+
+console.log('\npuzzles (§2)');
+const seeds = Array.from({ length: 200 }, (_, i) => i * 7919 + 3);
+check('two turns first, one more each time', [0, 1, 2, 5].every((i) => mixOf(9, i).length === FIRST_MIX + i));
+check('never twice running in one family', seeds.every((s) => mixOf(s, 6).every((t, i, a) => i === 0 || Math.floor(t.ring / 3) !== Math.floor(a[i - 1]!.ring / 3))));
+check('the same for a seed, never handed out solved', puzzle(9, 3) === puzzle(9, 3) && seeds.every((s) => [0, 1, 2, 3].every((i) => !isSolved(puzzle(s, i)))));
+check('the first is never one turn from solved', seeds.slice(0, 40).every((s) => FIGURE.every((_, r) => [1, 2, 3].every((q) => !isSolved(turn(puzzle(s, 0), r, q))))));
+
+console.log('\nplaying (§2)');
+let b = firstBoard(9);
+const undo = (i: number) => [...mixOf(9, i)].reverse().map((t) => ({ ring: t.ring, quarters: 4 - t.quarters }));
+b = play(9, b, undo(0)[0]!);
+check('a turn is counted', b.solved === 0 && b.turns === 1);
+b = play(9, b, null);
+check('starting over keeps the turns', b.cells === puzzle(9, 0) && b.turns === 1);
+for (const t of undo(0)) b = play(9, b, t);
+check('solved: the next puzzle, the turns banked', b.solved === 1 && b.turns === 0 && b.spent === 3 && b.cells === puzzle(9, 1), b);
+
+console.log('\ncoop (§3)');
+const seats = ['a', 'b', 'c', 'd'];
+check('my family, not another', mayTurn(seats, seats, 'a', 0) && !mayTurn(seats, seats, 'a', 1));
+check('a fourth player shares the first family', mayTurn(seats, seats, 'd', 0));
+check('with two, the third is anyone’s', mayTurn(['a', 'b'], ['a', 'b'], 'a', 2) && mayTurn(['a', 'b'], ['a', 'b'], 'b', 2));
+check('a player gone frees theirs, a shared one stays', mayTurn(seats, ['a', 'c', 'd'], 'c', 1) && !mayTurn(seats, ['b', 'c', 'd'], 'b', 0));
+check('modes', normaliseOrbiMode({ mode: 'coop' }) === 'coop' && normaliseOrbiMode({ mode: 'x' }) === 'race' && normaliseOrbiMode(null) === 'race');
+
+if (failures > 0) throw new Error(`${failures} of ${checks} check(s) failed`);
+console.log(`\nall passed (${checks} checks)`);

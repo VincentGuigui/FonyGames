@@ -1,0 +1,411 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { JSX } from 'preact';
+import type { GameCard } from '../../core/types';
+import { ORBI_COOP_MIN_PLAYERS, ORBI_MAX_PLAYERS, ORBI_MIN_PLAYERS, type ClientMessage, type OrbiState, type ServerMessage } from '../../../../shared/protocol';
+import { enoughToStart } from '../../../../shared/players';
+import { FIGURE, ORBI_MODES, groupsDone, mayTurn, normaliseOrbiMode, play, turn, type Board, type Cells, type OrbiMode, type Ring, type Turn } from '../../../../shared/orbicube';
+import { useLobbyOptions } from '../../core/room/useLobbyOptions';
+import { useGameRoom } from '../../core/room/useRoom';
+import { useSoloTesting } from '../../core/useSolo';
+import { RoomGate } from '../../lobby/RoomGate';
+import { GameLobby } from '../../lobby/GameLobby';
+import { StatusBar } from '../../core/ui/StatusBar';
+import { GameOverScreen } from '../../core/ui/GameOver';
+import { useT } from '../../core/i18n/strings';
+import { useGameText } from '../../core/i18n/gameText';
+import { group as groupSound, notch, over, prepareSounds, settle, solved as solvedSound } from './sfx';
+import { draw, placeOf, ringMeant, ringsNear, viewOf, type Finger, type Shift } from './render';
+import './orbicube.css';
+
+/**
+ * Orbicube's room screen. Spec: docs/specs/games/orbicube.md §4–§6
+ *
+ * A turn shows at once: the board drawn is the referee's, plus the moves of mine
+ * it has not answered yet.
+ */
+
+type Options = { mode: OrbiMode };
+const DEFAULT_OPTIONS: Options = { mode: 'race' };
+const normaliseOptions = (raw: unknown): Options => ({ mode: normaliseOrbiMode(raw) });
+
+const MODE_TEXT: Record<OrbiMode, { name: { en: string; fr: string }; blurb: { en: string; fr: string } }> = {
+  race: { name: { en: 'Race', fr: 'Course' }, blurb: { en: 'Same puzzles for everyone. Solve the most.', fr: 'Les mêmes puzzles pour tous. Résolvez-en le plus.' } },
+  coop: { name: { en: 'Co-op', fr: 'Coop' }, blurb: { en: 'One puzzle for all. Each turns only their own rings.', fr: 'Un seul puzzle pour tous. Chacun ne tourne que ses cercles.' } },
+};
+
+function ModePicker({ value, onChange, editable }: { value: Options; onChange: (o: Options) => void; editable: boolean }): JSX.Element {
+  const text = useGameText();
+  return (
+    <fieldset class="orbi-options" disabled={!editable}>
+      <legend class="orbi-options__legend">{text({ en: 'Mode', fr: 'Mode' })}</legend>
+      {ORBI_MODES.map((mode) => (
+        <button
+          key={mode}
+          type="button"
+          role="radio"
+          aria-checked={value.mode === mode}
+          class={`orbi-options__mode${value.mode === mode ? ' orbi-options__mode--on' : ''}`}
+          disabled={!editable}
+          onClick={() => onChange({ mode })}
+        >
+          <b>{text(MODE_TEXT[mode].name)}</b>
+          <span>{text(MODE_TEXT[mode].blurb)}</span>
+        </button>
+      ))}
+      {!editable && <p class="howto__aside">{text({ en: 'The host picks the mode.', fr: 'L’hôte choisit le mode.' })}</p>}
+    </fieldset>
+  );
+}
+
+export function OrbiRoom(props: { game: GameCard }): JSX.Element {
+  return <RoomGate game={props.game}>{(code, card) => <OrbiRoomInner game={card} code={code} />}</RoomGate>;
+}
+
+function OrbiRoomInner({ game: card, code }: { game: GameCard; code: string }): JSX.Element {
+  const t = useT();
+  const text = useGameText();
+  const solo = useSoloTesting();
+  const [state, setState] = useState<OrbiState | null>(null);
+  const onGame = useCallback((msg: ServerMessage) => {
+    if (msg.t === 'orbicube') setState(msg.d);
+  }, []);
+  useEffect(() => prepareSounds(), []);
+  const { room, joinUrl, copied, showQr, share, toggleQr } = useGameRoom(code, card, onGame);
+  const clientRef = useRef(room.client);
+  clientRef.current = room.client;
+  const myId = room.me?.id;
+  const players = room.room?.players ?? [];
+  const nameOf = (id: string): string => players.find((p) => p.id === id)?.name ?? text({ en: 'Someone', fr: 'Quelqu’un' });
+  const avatarOf = (id: string): string => players.find((p) => p.id === id)?.avatar ?? '🙂';
+
+  const [options, setOptions] = useLobbyOptions<Options>(room, normaliseOptions, DEFAULT_OPTIONS);
+  const start = useCallback(() => {
+    clientRef.current?.send({ t: 'start', d: { mode: 'orbi', solo, orbi: { ...options } } });
+  }, [solo, options]);
+  const canStart = room.isHost && enoughToStart(room.connected, [options.mode === 'coop' ? ORBI_COOP_MIN_PLAYERS : ORBI_MIN_PLAYERS, ORBI_MAX_PLAYERS], solo);
+
+  if (state && state.phase === 'done') {
+    const coop = state.mode === 'coop';
+    const shared = state.boards[0]?.solved ?? 0;
+    const rows = coop
+      ? []
+      : state.seats
+          .map((id, seat) => ({ id, board: state.boards[seat] as Board }))
+          .sort((a, b) => b.board.solved - a.board.solved || a.board.spent - b.board.spent)
+          .map(({ id, board }) => ({
+            id,
+            avatar: avatarOf(id),
+            name: nameOf(id),
+            value: board.solved,
+            unit: board.solved === 1 ? text({ en: 'puzzle', fr: 'puzzle' }) : text({ en: 'puzzles', fr: 'puzzles' }),
+            detail: text({ en: `in ${board.spent} turns`, fr: `en ${board.spent} rotations` }),
+            out: false,
+          }));
+    return (
+      <GameOverScreen
+        room={room}
+        screen={card.screen}
+        slug={card.slug}
+        accent={card.accent}
+        title={card.title}
+        concept={card.concept}
+        rules={card.rules}
+        headline={
+          coop
+            ? shared === 1
+              ? text({ en: 'One puzzle solved together', fr: 'Un puzzle résolu ensemble' })
+              : text({ en: `${shared} puzzles solved together`, fr: `${shared} puzzles résolus ensemble` })
+            : state.solo
+              ? text({ en: 'Time!', fr: 'Terminé !' })
+              : undefined
+        }
+        note={coop ? text({ en: `This room’s best: ${state.best}`, fr: `Record de la salle : ${state.best}` }) : undefined}
+        rows={rows}
+        me={myId}
+        winner={state.winner}
+        onAgain={start}
+        canAct={canStart}
+      />
+    );
+  }
+
+  if (state && myId !== undefined) {
+    if (!state.seats.includes(myId)) {
+      return (
+        <div class="orbi orbi--waiting">
+          <p>{text({ en: 'A round is on. You are in for the next one.', fr: 'Une manche est en cours. Vous jouez la suivante.' })}</p>
+        </div>
+      );
+    }
+    return (
+      <Party
+        key={state.roundId}
+        card={card}
+        state={state}
+        me={myId}
+        present={players.filter((p) => p.connected).map((p) => p.id)}
+        avatarOf={avatarOf}
+        now={() => clientRef.current?.now() ?? Date.now()}
+        send={(msg) => clientRef.current?.send(msg)}
+      />
+    );
+  }
+
+  return (
+    <GameLobby
+      card={card}
+      code={code}
+      joinUrl={joinUrl}
+      room={room}
+      copied={copied}
+      showQr={showQr}
+      onShare={share}
+      onToggleQr={toggleQr}
+      canStart={canStart}
+      startLabel={t.common.startRound}
+      onStart={start}
+      extras={<ModePicker value={options} onChange={setOptions} editable={room.isHost} />}
+    />
+  );
+}
+
+/** A finger may still mean either of two rings until it has gone this far. */
+const DECIDE_PX = 8;
+const SETTLE_MS = 140;
+/** Another player's turn, slow enough to follow. */
+const WATCH_MS = 320;
+const SOLVED_MS = 1000;
+/** A move not answered by then is sent again. */
+const RESEND_MS = 1500;
+
+type PartyProps = {
+  card: GameCard;
+  state: OrbiState;
+  me: string;
+  present: string[];
+  avatarOf: (id: string) => string;
+  now: () => number;
+  send: (msg: ClientMessage) => void;
+};
+
+type Move = { n: number; puzzle: number; turn: Turn | null; at: number };
+type Hold = { id: number; from: Finger; rings: number[]; ring: number | null; place: number; off: number; notch: number };
+
+const quartersOf = (off: number): number => ((Math.round(off) % 4) + 4) % 4;
+
+function Party({ card, state, me, present, avatarOf, now, send }: PartyProps): JSX.Element {
+  const text = useGameText();
+  const seat = state.seats.indexOf(me);
+  const coop = state.mode === 'coop';
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const live = useRef({ state, present, now, send });
+  live.current = { state, present, now, send };
+  const reduced = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, []);
+  const mine = (family: number): boolean => !coop || mayTurn(live.current.state.seats, live.current.present, me, family);
+
+  const next = useRef((state.acks[seat] ?? 0) + 1);
+  const moves = useRef<Move[]>([]);
+  const boardNow = (): Board => {
+    const s = live.current.state;
+    return moves.current.reduce((b, m) => (m.puzzle === b.solved ? play(s.seed, b, m.turn) : b), s.boards[coop ? 0 : seat] as Board);
+  };
+  const [board, setBoard] = useState(boardNow);
+  const boardRef = useRef(board);
+  const hold = useRef<Hold | null>(null);
+  const easing = useRef<(Shift & { at: number; ms: number }) | null>(null);
+  /** The figure just solved, shown spinning before the next one. */
+  const cheer = useRef<{ cells: Cells; at: number } | null>(null);
+  const [clock, setClock] = useState(now);
+
+  /** Show a board, sounding what the turn that led there brought together. */
+  const show = (b: Board, by: Turn | null): void => {
+    const was = boardRef.current;
+    boardRef.current = b;
+    setBoard(b);
+    if (!by) return;
+    const solvedIt = b.solved > was.solved;
+    const cells = solvedIt ? turn(was.cells, by.ring, by.quarters) : b.cells;
+    const before = groupsDone(was.cells);
+    const gained = groupsDone(cells).flatMap((done, g) => (done && !before[g] ? [g] : []));
+    if (solvedIt) {
+      cheer.current = { cells, at: performance.now() };
+      solvedSound();
+      navigator.vibrate?.([20, 40, 20, 40, 60]);
+    } else if (gained.length > 0) {
+      gained.forEach(groupSound);
+      navigator.vibrate?.(25);
+    }
+  };
+
+  // The referee's word: drop the moves it has answered; another's turn is shown turning.
+  const heard = useRef(state.last ? `${state.last.id}/${state.last.n}` : '');
+  useEffect(() => {
+    const ack = state.acks[seat] ?? 0;
+    moves.current = moves.current.filter((m) => m.n > ack);
+    const last = state.last;
+    const key = last ? `${last.id}/${last.n}` : '';
+    const theirs = coop && last !== null && last.id !== me && last.ring >= 0 && key !== heard.current;
+    heard.current = key;
+    if (theirs) easing.current = { ring: last.ring, off: last.quarters === 3 ? 1 : -last.quarters, at: performance.now(), ms: WATCH_MS };
+    show(boardNow(), theirs ? { ring: last.ring, quarters: last.quarters } : null);
+  }, [state]);
+
+  const tell = (m: Move): void =>
+    live.current.send(
+      m.turn
+        ? { t: 'orbi-turn', d: { roundId: state.roundId, n: m.n, puzzle: m.puzzle, ...m.turn } }
+        : { t: 'orbi-reset', d: { roundId: state.roundId, n: m.n, puzzle: m.puzzle } },
+    );
+  const make = (t: Turn | null): void => {
+    const m: Move = { n: next.current++, puzzle: boardRef.current.solved, turn: t, at: performance.now() };
+    moves.current.push(m);
+    tell(m);
+    show(boardNow(), t);
+  };
+
+  const inRound = (): boolean => {
+    const n = live.current.now();
+    return n >= state.startsAt && n < state.endsAt;
+  };
+
+  const at = (e: PointerEvent): Finger => {
+    const box = (canvas.current as HTMLCanvasElement).getBoundingClientRect();
+    return { x: e.clientX - box.left, y: e.clientY - box.top };
+  };
+  const view = (): ReturnType<typeof viewOf> => viewOf(canvas.current?.clientWidth ?? 1, canvas.current?.clientHeight ?? 1);
+
+  const grab = (e: PointerEvent): void => {
+    e.preventDefault();
+    if (hold.current || cheer.current || !inRound()) return;
+    const from = at(e);
+    const rings = ringsNear(view(), from, mine);
+    if (rings.length === 0) return;
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    hold.current = { id: e.pointerId, from, rings, ring: null, place: 0, off: 0, notch: 0 };
+  };
+  const drag = (e: PointerEvent): void => {
+    const h = hold.current;
+    if (!h || h.id !== e.pointerId) return;
+    const p = at(e);
+    if (h.ring === null) {
+      if (Math.hypot(p.x - h.from.x, p.y - h.from.y) < DECIDE_PX) return;
+      h.ring = ringMeant(view(), h.rings, h.from, p);
+      h.place = placeOf(view(), FIGURE[h.ring] as Ring, h.from);
+      easing.current = null;
+    }
+    const place = placeOf(view(), FIGURE[h.ring] as Ring, p);
+    let step = place - h.place;
+    if (step > 6) step -= 12;
+    if (step < -6) step += 12;
+    h.place = place;
+    h.off += step / 3;
+    if (Math.round(h.off) !== h.notch) {
+      h.notch = Math.round(h.off);
+      notch();
+    }
+  };
+  const drop = (e: PointerEvent, keep: boolean): void => {
+    const h = hold.current;
+    if (!h || h.id !== e.pointerId) return;
+    hold.current = null;
+    if (h.ring === null) return;
+    const quarters = keep && inRound() ? quartersOf(h.off) : 0;
+    easing.current = { ring: h.ring, off: quarters === 0 && !keep ? h.off : h.off - Math.round(h.off), at: performance.now(), ms: SETTLE_MS };
+    if (quarters === 0) return;
+    settle();
+    make({ ring: h.ring, quarters });
+  };
+
+  // Every frame: the figure, and whatever is moving on it.
+  useEffect(() => {
+    let raf = 0;
+    const frame = (): void => {
+      raf = requestAnimationFrame(frame);
+      const el = canvas.current;
+      const g = el?.getContext('2d');
+      if (!el || !g) return;
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      const dpr = Math.min(3, window.devicePixelRatio || 1);
+      if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) {
+        el.width = Math.round(w * dpr);
+        el.height = Math.round(h * dpr);
+      }
+      const t = performance.now();
+      const shifts: Shift[] = [];
+      const ease = easing.current;
+      if (ease) {
+        const left = 1 - (t - ease.at) / ease.ms;
+        if (left <= 0) easing.current = null;
+        else shifts.push({ ring: ease.ring, off: ease.off * left * left });
+      }
+      const held = hold.current;
+      if (held && held.ring !== null) shifts.push({ ring: held.ring, off: held.off });
+      const party = cheer.current;
+      if (party && t - party.at > SOLVED_MS) cheer.current = null;
+      draw(g, w, h, dpr, {
+        cells: cheer.current?.cells ?? boardRef.current.cells,
+        shifts,
+        lit: held ? (held.ring === null ? held.rings : [held.ring]) : ease ? [ease.ring] : [],
+        held: held !== null && held.ring !== null,
+        mine,
+        spin: cheer.current && !reduced ? Math.max(0, Math.min(1, (t - cheer.current.at - 250) / (SOLVED_MS - 300))) : null,
+        glow: reduced ? 0 : Math.sin(t / 260),
+      });
+    };
+    raf = requestAnimationFrame(frame);
+    const beat = window.setInterval(() => {
+      setClock(live.current.now());
+      const t = performance.now();
+      if (moves.current[0] && t - moves.current[0].at > RESEND_MS) {
+        for (const m of moves.current) {
+          m.at = t;
+          tell(m);
+        }
+      }
+    }, 100);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearInterval(beat);
+    };
+  }, []);
+
+  const countdown = Math.ceil((state.startsAt - clock) / 1000);
+  const left = Math.max(0, Math.min(Math.ceil((state.endsAt - state.startsAt) / 1000), Math.ceil((state.endsAt - clock) / 1000)));
+  useEffect(() => {
+    if (left === 0) over();
+  }, [left === 0]);
+
+  return (
+    <div class="orbi" style={{ '--game-accent': card.accent } as JSX.CSSProperties}>
+      <StatusBar score={{ value: `${left} s` }} title={card.title} concept={card.concept} rules={card.rules} screen={card.screen} />
+      <p class="orbi__score" aria-live="polite">
+        <b>{text({ en: `Puzzle ${board.solved + 1}`, fr: `Puzzle ${board.solved + 1}` })}</b>
+        <span>{board.turns === 1 ? text({ en: '1 turn', fr: '1 rotation' }) : text({ en: `${board.turns} turns`, fr: `${board.turns} rotations` })}</span>
+      </p>
+      <canvas
+        ref={canvas}
+        class="orbi__figure"
+        role="img"
+        aria-label={text({ en: 'Nine crossing rings of coloured beads', fr: 'Neuf cercles entrecroisés de billes de couleur' })}
+        onPointerDown={grab}
+        onPointerMove={drag}
+        onPointerUp={(e) => drop(e, true)}
+        onPointerCancel={(e) => drop(e, false)}
+        onContextMenu={(e) => e.preventDefault()}
+      />
+      <div class="orbi__foot">
+        {coop && <p class="orbi__yours">{text({ en: 'Your rings are the bold ones.', fr: 'Vos cercles sont les plus marqués.' })}</p>}
+        <button type="button" class="orbi__again" disabled={board.turns === 0 || countdown > 0 || left === 0} onClick={() => { if (!hold.current && !cheer.current) make(null); }}>
+          {text({ en: '↺ Start over', fr: '↺ Recommencer' })}
+        </button>
+        {!coop && state.seats.length > 1 && (
+          <ul class="orbi__others" aria-label={text({ en: 'Puzzles solved by the others', fr: 'Puzzles résolus par les autres' })}>
+            {state.seats.map((id, i) => (id === me ? null : <li key={id}>{avatarOf(id)} <b>{state.boards[i]?.solved ?? 0}</b></li>))}
+          </ul>
+        )}
+      </div>
+      {countdown > 0 && <p class="orbi__countdown" aria-live="assertive">{countdown}</p>}
+    </div>
+  );
+}

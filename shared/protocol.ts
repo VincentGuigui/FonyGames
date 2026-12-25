@@ -1,6 +1,7 @@
 import { PLAYERS } from './players';
 import type { FighterAction, FighterBeat, FighterSeat } from './tapFighter';
 import type { Ball as OrbitBall } from './orbitHop';
+import type { Board as OrbiBoard, OrbiMode } from './orbicube';
 
 /**
  * The wire protocol, shared verbatim by the browser and the Durable Object.
@@ -147,6 +148,8 @@ export type ClientMessage =
         orbit?: { mode?: string };
         /** Core Breaker's mode (core-breaker.md §3), sanitised by `normaliseCoreMode`. */
         core?: { mode?: string };
+        /** Orbicube's mode (orbicube.md §3), sanitised by `normaliseOrbiMode`. */
+        orbi?: { mode?: string };
         /**
          * Solo test mode — start with one player, for looking at a game rather than
          * playing it. Set by a browser that has signed into the admin centre; the
@@ -446,6 +449,10 @@ export type ClientMessage =
   | { t: 'core-hit'; d: { roundId: number } }
   /** Color Bazar: on this phone, square `side` of pair `index` was tapped (color-bazar.md §6). */
   | { t: 'bazar-tap'; d: { roundId: number; index: number; side: 0 | 1 } }
+  /** Orbicube: my `n`th move, a ring turned clockwise on puzzle `puzzle` (orbicube.md §6). */
+  | { t: 'orbi-turn'; d: { roundId: number; n: number; puzzle: number; ring: number; quarters: number } }
+  /** Orbicube: my `n`th move, starting that puzzle over. */
+  | { t: 'orbi-reset'; d: { roundId: number; n: number; puzzle: number } }
   /** Popcorn: how many I have caught so far (popcorn.md §6). */
   | { t: 'popcorn-count'; d: { roundId: number; caught: number } }
   | { t: 'tentacules-let-go'; d: { roundId: number; arms: number[] } }
@@ -1479,6 +1486,7 @@ export type ServerMessage =
   | { t: 'puff-up'; s: number; d: PuffState }
   | { t: 'core-breaker'; s: number; d: CoreState }
   | { t: 'color-bazar'; s: number; d: BazarState }
+  | { t: 'orbicube'; s: number; d: OrbiState }
   /** A shot, relayed for every phone to draw: fired by `id` at round time `at`. */
   | { t: 'core-shot'; s: number; d: CoreShot }
   /** Gravity Shooter: the shooter's missile, turning as they aim — relayed, never stored. */
@@ -2262,6 +2270,8 @@ const CLIENT_TYPES = new Set([
   'core-brick',
   'core-hit',
   'bazar-tap',
+  'orbi-turn',
+  'orbi-reset',
   'orbit-height',
   'orbit-ball',
   'tale-pick',
@@ -4474,6 +4484,39 @@ export type BazarState = {
   /** The squares taken on each seat's phone. */
   taken: number[][];
   scores: Record<PlayerId, number>;
+  solo: boolean;
+  winner: PlayerId | null;
+};
+
+/* ── Orbicube ──────────────────────────────────────────────────────────────────
+ * Spec: docs/specs/games/orbicube.md
+ *
+ * The puzzles come from the seed (shared/orbicube.ts); the referee replays every
+ * turn, on one board per player in `race`, on the room's in `coop`.
+ */
+
+export const ORBI_MIN_PLAYERS = PLAYERS.orbicube[0];
+export const ORBI_MAX_PLAYERS = PLAYERS.orbicube[1];
+export const ORBI_COOP_MIN_PLAYERS = 2;
+export const ORBI_COUNTDOWN_MS = 3000;
+
+export type OrbiState = {
+  roundId: number;
+  phase: 'playing' | 'done';
+  mode: OrbiMode;
+  seed: number;
+  startsAt: number;
+  endsAt: number;
+  /** `coop`: seat i turns family i % 3. */
+  seats: PlayerId[];
+  /** One per seat, or a single one in `coop`. */
+  boards: OrbiBoard[];
+  /** The last move heard from each seat, so a phone knows which of its own are in. */
+  acks: number[];
+  /** The last move applied, for the others to see it turn; `ring` is -1 for starting over. */
+  last: { id: PlayerId; n: number; ring: number; quarters: number } | null;
+  /** `coop`: the most puzzles this room has solved in a round. */
+  best: number;
   solo: boolean;
   winner: PlayerId | null;
 };

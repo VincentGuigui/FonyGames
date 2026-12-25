@@ -1,0 +1,139 @@
+/**
+ * Orbicube's figure and rules. Spec: docs/specs/games/orbicube.md §2
+ *
+ * Pure, shared by the phones and the referee: where the beads sit, what a turn
+ * does, and every puzzle of a round from its seed.
+ */
+
+export const ORBI_ROUND_MS = 120_000;
+/** The first puzzle is this many turns from solved, each next one a turn more. */
+export const FIRST_MIX = 2;
+export const FAMILIES = 3;
+export const RINGS = 9;
+
+export const ORBI_MODES = ['race', 'coop'] as const;
+export type OrbiMode = (typeof ORBI_MODES)[number];
+export const normaliseOrbiMode = (raw: unknown): OrbiMode =>
+  raw !== null && typeof raw === 'object' && (raw as { mode?: unknown }).mode === 'coop' ? 'coop' : 'race';
+
+/** Ring radii, inner first, and the side of the triangle the centres sit on: the widest spacing of the beads. */
+const RADII = [86, 113, 140] as const;
+const SIDE = 105;
+/** Half the figure's width, in the same units. */
+export const HALF = SIDE / 2 + RADII[2];
+
+export type Ring = { family: number; x: number; y: number; r: number; beads: number[]; angles: number[] };
+export type Spot = { x: number; y: number; group: number };
+
+function build(): { spots: Spot[]; rings: Ring[] } {
+  const h = SIDE / Math.sqrt(3);
+  const centres = [-90, 30, 150].map((a) => ({ x: h * Math.cos((a * Math.PI) / 180), y: h * Math.sin((a * Math.PI) / 180) }));
+  const rings: Ring[] = centres.flatMap((c, family) => RADII.map((r) => ({ family, x: c.x, y: c.y, r, beads: [], angles: [] })));
+  const spots: Spot[] = [];
+  for (let f = 0; f < FAMILIES; f++) {
+    const g = (f + 1) % FAMILIES;
+    for (let i = 0; i < 3; i++) {
+      for (let j = 0; j < 3; j++) {
+        const a = rings[f * 3 + i] as Ring;
+        const b = rings[g * 3 + j] as Ring;
+        const along = (a.r ** 2 - b.r ** 2 + SIDE ** 2) / (2 * SIDE);
+        const off = Math.sqrt(a.r ** 2 - along ** 2);
+        const ux = (b.x - a.x) / SIDE;
+        const uy = (b.y - a.y) / SIDE;
+        for (const side of [0, 1]) {
+          const s = side === 0 ? off : -off;
+          a.beads.push(spots.length);
+          b.beads.push(spots.length);
+          spots.push({ x: a.x + along * ux - s * uy, y: a.y + along * uy + s * ux, group: f * 2 + side });
+        }
+      }
+    }
+  }
+  for (const ring of rings) {
+    const at = (i: number): number => Math.atan2((spots[i] as Spot).y - ring.y, (spots[i] as Spot).x - ring.x);
+    ring.beads.sort((a, b) => at(a) - at(b));
+    ring.angles = ring.beads.map(at);
+  }
+  return { spots, rings };
+}
+
+/** The 54 places and the nine rings, each ring's places clockwise on screen. */
+export const { spots: SPOTS, rings: FIGURE } = build();
+
+/** A colour (0–5) per place. */
+export type Cells = string;
+export const SOLVED: Cells = SPOTS.map((s) => s.group).join('');
+
+/** `quarters` clockwise: each bead of the ring moves three places a quarter. */
+export function turn(cells: Cells, ring: number, quarters: number): Cells {
+  const beads = (FIGURE[ring] as Ring).beads;
+  const out = [...cells];
+  beads.forEach((from, i) => {
+    out[beads[(((i + 3 * quarters) % 12) + 12) % 12] as number] = cells[from] as string;
+  });
+  return out.join('');
+}
+
+/** Whether each group is of one colour. */
+export function groupsDone(cells: Cells): boolean[] {
+  const seen: (string | null | undefined)[] = [];
+  SPOTS.forEach(({ group }, i) => {
+    const c = cells[i];
+    seen[group] = seen[group] === undefined || seen[group] === c ? c : null;
+  });
+  return seen.map((c) => c !== null);
+}
+export const isSolved = (cells: Cells): boolean => groupsDone(cells).every(Boolean);
+
+function rng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** The turns that mix puzzle `index`. Never twice running in one family: those merge or cancel out. */
+export function mixOf(seed: number, index: number): { ring: number; quarters: number }[] {
+  const r = rng(seed ^ Math.imul(index + 1, 0x9e3779b1));
+  let family = Math.floor(r() * FAMILIES);
+  return Array.from({ length: FIRST_MIX + index }, () => {
+    family = (family + 1 + Math.floor(r() * 2)) % FAMILIES;
+    return { ring: family * 3 + Math.floor(r() * 3), quarters: 1 + Math.floor(r() * 3) };
+  });
+}
+
+export const puzzle = (seed: number, index: number): Cells => mixOf(seed, index).reduce((c, t) => turn(c, t.ring, t.quarters), SOLVED);
+
+export type Board = {
+  /** Puzzles solved so far, which is also the index of the one in play. */
+  solved: number;
+  cells: Cells;
+  /** Turns made on the puzzle in play. */
+  turns: number;
+  /** Turns spent on the puzzles solved. */
+  spent: number;
+};
+
+export type Turn = { ring: number; quarters: number };
+
+export const firstBoard = (seed: number): Board => ({ solved: 0, cells: puzzle(seed, 0), turns: 0, spent: 0 });
+
+/** The board after a turn, on to the next puzzle if that solves it, or after starting over (`null`). */
+export function play(seed: number, b: Board, t: Turn | null): Board {
+  if (t === null) return { ...b, cells: puzzle(seed, b.solved) };
+  const cells = turn(b.cells, t.ring, t.quarters);
+  const turns = b.turns + 1;
+  if (!isSolved(cells)) return { ...b, cells, turns };
+  return { solved: b.solved + 1, cells: puzzle(seed, b.solved + 1), turns: 0, spent: b.spent + turns };
+}
+
+/** `coop`: may this player turn this family? Theirs, or one with nobody present to turn it. */
+export function mayTurn(seats: readonly string[], present: readonly string[], id: string, family: number): boolean {
+  const seat = seats.indexOf(id);
+  if (seat < 0) return false;
+  return seat % FAMILIES === family || !seats.some((s, i) => i % FAMILIES === family && present.includes(s));
+}
