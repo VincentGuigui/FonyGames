@@ -47,10 +47,20 @@ function angleAt(ring: Ring, place: number): number {
 export type Finger = { x: number; y: number };
 const inFigure = (v: View, p: Finger): Finger => ({ x: (p.x - v.cx) / v.scale, y: (p.y - v.cy) / v.scale });
 
-/** Where a finger stands along a ring. */
-export function placeOf(v: View, ring: Ring, p: Finger): number {
-  const q = inFigure(v, p);
-  return placeAt(ring, Math.atan2(q.y - ring.y, q.x - ring.x));
+/** A quarter, for a finger on the bare part of a ring: about what it takes among the beads. */
+const QUARTER_SWEEP = Math.PI / 3;
+
+/**
+ * How far a finger going `from` one point `to` another turns a ring, in quarters.
+ * Among the beads they stay under the finger; on the bare arc, where two beads
+ * are far apart, that would take half the circle, so the angle swept counts.
+ */
+export function quartersSwept(v: View, ring: Ring, from: Finger, to: Finger): number {
+  const [a, b] = [inFigure(v, from), inFigure(v, to)].map((q) => Math.atan2(q.y - ring.y, q.x - ring.x)) as [number, number];
+  const short = (d: number, round: number): number => d - round * Math.round(d / round);
+  const swept = short(b - a, 2 * Math.PI) / QUARTER_SWEEP;
+  const carried = short(placeAt(ring, b) - placeAt(ring, a), 12) / 3;
+  return Math.abs(carried) > Math.abs(swept) ? carried : swept;
 }
 
 /** The rings a finger may mean, nearest first, one per family. */

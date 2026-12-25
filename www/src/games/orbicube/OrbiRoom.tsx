@@ -14,7 +14,7 @@ import { GameOverScreen } from '../../core/ui/GameOver';
 import { useT } from '../../core/i18n/strings';
 import { useGameText } from '../../core/i18n/gameText';
 import { group as groupSound, hint as hintSound, notch, over, prepareSounds, settle, solved as solvedSound } from './sfx';
-import { draw, placeOf, ringMeant, ringsNear, viewOf, type Finger, type Shift } from './render';
+import { draw, quartersSwept, ringMeant, ringsNear, viewOf, type Finger, type Shift } from './render';
 import './orbicube.css';
 
 /**
@@ -176,9 +176,8 @@ const SETTLE_MS = 140;
 /** Another player's turn, slow enough to follow. */
 const WATCH_MS = 320;
 const SOLVED_MS = 1000;
-/** Hints a puzzle comes with, and the wait before the first and between two. */
-const HINTS = 3;
-const HINT_WAIT_MS = 10_000;
+/** A puzzle's hints: how long each takes to fill, from the puzzle's start, then from the use of the one before. */
+const HINT_FILL_MS = [10_000, 20_000, 30_000];
 /** A move not answered by then is sent again. */
 const RESEND_MS = 1500;
 
@@ -194,7 +193,7 @@ type PartyProps = {
 };
 
 type Move = { n: number; puzzle: number; turn: Turn | null; at: number };
-type Hold = { id: number; from: Finger; rings: number[]; ring: number | null; place: number; off: number; notch: number };
+type Hold = { id: number; from: Finger; rings: number[]; ring: number | null; last: Finger; off: number; notch: number };
 
 const quartersOf = (off: number): number => ((Math.round(off) % 4) + 4) % 4;
 
@@ -286,7 +285,7 @@ function Party({ card, state, me, present, avatarOf, nameOf, now, send }: PartyP
   const ask = (): void => {
     const h = hintRef.current;
     const n = live.current.now();
-    if (h.used >= HINTS || h.shown || n < h.from + HINT_WAIT_MS || cheer.current || !inRound()) return;
+    if (h.shown || n < h.from + (HINT_FILL_MS[h.used] ?? Infinity) || cheer.current || !inRound()) return;
     hintSound();
     keepHints({ used: h.used + 1, from: n, shown: nextTurn(state.seed, boardRef.current) });
   };
@@ -304,7 +303,7 @@ function Party({ card, state, me, present, avatarOf, nameOf, now, send }: PartyP
     const rings = ringsNear(view(), from, mine);
     if (rings.length === 0) return;
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    hold.current = { id: e.pointerId, from, rings, ring: null, place: 0, off: 0, notch: 0 };
+    hold.current = { id: e.pointerId, from, rings, ring: null, last: from, off: 0, notch: 0 };
   };
   const drag = (e: PointerEvent): void => {
     const h = hold.current;
@@ -313,15 +312,10 @@ function Party({ card, state, me, present, avatarOf, nameOf, now, send }: PartyP
     if (h.ring === null) {
       if (Math.hypot(p.x - h.from.x, p.y - h.from.y) < DECIDE_PX) return;
       h.ring = ringMeant(view(), h.rings, h.from, p);
-      h.place = placeOf(view(), FIGURE[h.ring] as Ring, h.from);
       easing.current = null;
     }
-    const place = placeOf(view(), FIGURE[h.ring] as Ring, p);
-    let step = place - h.place;
-    if (step > 6) step -= 12;
-    if (step < -6) step += 12;
-    h.place = place;
-    h.off += step / 3;
+    h.off += quartersSwept(view(), FIGURE[h.ring] as Ring, h.last, p);
+    h.last = p;
     if (Math.round(h.off) !== h.notch) {
       h.notch = Math.round(h.off);
       notch();
@@ -401,7 +395,8 @@ function Party({ card, state, me, present, avatarOf, nameOf, now, send }: PartyP
     if (left === 0) over();
   }, [left === 0]);
 
-  const wait = Math.max(0, Math.min(HINT_WAIT_MS, hints.from + HINT_WAIT_MS - clock));
+  /** How full the next hint is, 0 to 1. */
+  const filled = Math.max(0, Math.min(1, (clock - hints.from) / (HINT_FILL_MS[hints.used] ?? Infinity)));
   const shown = hints.shown;
   const family = shown ? (FIGURE[shown.ring] as Ring).family : 0;
   const holder = shown && !mine(family) ? state.seats.find((id, i) => i % 3 === family && present.includes(id)) : undefined;
@@ -438,19 +433,20 @@ function Party({ card, state, me, present, avatarOf, nameOf, now, send }: PartyP
                 : ''}
         </p>
         <div class="orbi__tools">
-          {Array.from({ length: HINTS }, (_, i) => {
+          {HINT_FILL_MS.map((_, i) => {
             const used = i < hints.used;
+            const fill = i === hints.used ? filled : 0;
             return (
               <button
                 key={i}
                 type="button"
-                class={`orbi__hint${used ? ' orbi__hint--used' : ''}`}
-                style={{ '--wait': `${used ? 0 : (wait / HINT_WAIT_MS) * 360}deg` } as JSX.CSSProperties}
-                disabled={used || wait > 0 || shown !== null || countdown > 0 || left === 0}
+                class={`orbi__hint${used ? ' orbi__hint--used' : fill === 1 && !shown ? ' orbi__hint--ready' : ''}`}
+                style={{ '--fill': `${fill * 100}%` } as JSX.CSSProperties}
+                disabled={fill < 1 || shown !== null || countdown > 0 || left === 0}
                 aria-label={text({ en: 'Hint: show the next turn', fr: 'Indice : montrer le prochain coup' })}
                 onClick={ask}
               >
-                {used || wait === 0 ? '💡' : Math.ceil(wait / 1000)}
+                <span>💡</span>
               </button>
             );
           })}

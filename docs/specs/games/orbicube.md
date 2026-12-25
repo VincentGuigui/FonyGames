@@ -72,8 +72,10 @@ it the turns made, the hints and **Start over**, which puts the puzzle back as i
 
 **Hints.** Three buttons, refilled with each puzzle. One shows the next turn: its ring in
 amber, arrows running the way to turn it, a quarter or half a turn. Each player has
-their own, with a **10 s wait** when a puzzle comes up and after each use. It stays until
-a ring turns. It is the first turn of the shortest way out from the figure as it stands,
+their own. They fill one after the other, as a gauge with no figures, the lamp grey until
+it is full: **10 s** for the first, from the puzzle's start; **20 s** for the second and
+**30 s** for the third, from the use of the one before. A hint stays until a ring turns.
+It is the first turn of the shortest way out from the figure as it stands,
 up to six turns away; further, it takes back what was done. In `coop` it may be another
 player's ring, and says whose.
 
@@ -84,8 +86,9 @@ apart: too close to demand precision, so the choice of ring is forgiving.
 
 - A touch takes the **nearest ring**. Near a crossing, both rings light up and the
   first 8 px of the drag decide, by which of the two it follows.
-- The ring follows the finger's angle round that ring's own centre. Under an eighth
-  of a turn, it springs back and costs nothing.
+- Among the beads, they stay under the finger; on the bare far side, a sixth of the way
+  round makes a quarter turn, about the same reach. Under half of that, the ring springs
+  back and costs nothing.
 - One ring at a time per phone; a second finger is ignored.
 
 ## 6. Networking
