@@ -79,9 +79,10 @@ a strip at the foot shows how many each other player has solved.
 
 **Hints.** One button, used as often as wanted. It shows the next turn: its ring in amber,
 arrows running the way to turn it, a quarter or half a turn. It fills as a gauge with no
-figures, its lamp grey until full: **10 s** from the puzzle's start, then **10 s more
-after each use** (20, 30, 40…), back to 10 s with each puzzle or Start over. Each player
-has their own. A hint stays until a ring turns.
+figures, its lamp grey until full: **15 s**, from the puzzle's start, from Start over and
+from each use. The `HINT_WAIT` switch (`OrbiRoom.tsx`) set to `growing` makes it 10 s, then
+10 s more after each use (20, 30, 40…), back to 10 s with each puzzle or Start over. Each
+player has their own. A hint stays until a ring turns.
 It is the first turn of the shortest way out from the figure as it stands,
 up to six turns away; further, it takes back what was done. In `coop` it may be another
 player's ring, and says whose.

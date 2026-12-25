@@ -192,8 +192,10 @@ const SETTLE_MS = 140;
 /** Another player's turn, slow enough to follow. */
 const WATCH_MS = 320;
 const SOLVED_MS = 1000;
-/** How long the next hint takes to fill, after `used` of them on this puzzle: ten seconds more each time. */
-const hintFillMs = (used: number): number => 10_000 * (used + 1);
+/** Feature switch: a hint always takes as long to fill (`fixed`), or ten seconds more each time (`growing`). */
+const HINT_WAIT = 'fixed' as 'fixed' | 'growing';
+/** How long the next hint takes to fill, after `used` of them on this puzzle. */
+const hintFillMs = (used: number): number => (HINT_WAIT === 'fixed' ? 15_000 : 10_000 * (used + 1));
 /** A move not answered by then is sent again. */
 const RESEND_MS = 1500;
 
