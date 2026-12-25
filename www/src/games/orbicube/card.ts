@@ -14,12 +14,12 @@ export const CARD: GameCard = {
   title: 'Orbicube',
   pitch: 'Turn the rings. Bring every colour back together',
   concept: 'Turn the rings to bring every bead back to the zone of its colour.',
-  rules: ['Drag a ring: its beads turn with it.', 'Each puzzle is a little more mixed than the last.', 'Solve as many as you can.'],
+  rules: ['Drag a ring: its beads turn with it.', 'Use hints with care.'],
   art: { src: art, alt: 'Nine crossing rings strung with coloured beads, one ring dark and turning under a finger' },
   fr: {
     pitch: 'Tournez les cercles, rassemblez les couleurs',
     concept: 'Tournez les cercles pour ramener chaque bille dans la zone de sa couleur.',
-    rules: ['Faites glisser un cercle : ses billes tournent avec lui.', 'Chaque puzzle est un peu plus mélangé que le précédent.', 'Résolvez-en le plus possible.'],
+    rules: ['Faites glisser un cercle : ses billes tournent avec lui.', 'Utilisez les indices avec précaution.'],
     art: { alt: 'Neuf cercles entrecroisés garnis de billes de couleur, l’un d’eux, foncé, tourne sous un doigt' },
   },
   accent: '#F59E0B',
@@ -28,8 +28,8 @@ export const CARD: GameCard = {
   inputs: ['touch'],
   tags: ['strategy', 'party'],
   modes: [
-    { id: 'race', name: 'Race', blurb: 'Same puzzles for everyone. Solve the most.' },
-    { id: 'coop', name: 'Co-op', blurb: 'One puzzle for all. Each turns only their own rings.' },
+    { id: 'race', name: 'Race', blurb: 'Solve the most Orbicubes.' },
+    { id: 'coop', name: 'Co-op', blurb: 'Work together: each player turns only their own rings.' },
   ],
   status: 'live',
 };

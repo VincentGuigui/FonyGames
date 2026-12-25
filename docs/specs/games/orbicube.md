@@ -20,8 +20,7 @@ and nobody has to know how to solve a cube.
 ## 2. Core loop
 
 How to play (`card.ts`): concept *"Turn the rings to bring every bead back to the
-zone of its colour."* — drag a ring to turn it; each puzzle is a little more mixed than
-the last; the most puzzles solved wins.
+zone of its colour."* — drag a ring to turn it; use hints with care.
 
 **The figure.** Three families of three concentric rings, their centres on a
 triangle. Rings of two families cross twice, which makes **54 beads in six groups of
@@ -48,8 +47,8 @@ cancel out. Simulated, such a mix of N turns is truly N from solved in 238 cases
 
 | Mode | Blurb (one line, shown in the lobby) | Difference from core |
 | --- | --- | --- |
-| `race` | Same puzzles for everyone. Solve the most. | baseline |
-| `coop` | One puzzle for all. Each turns only their own rings. | see below |
+| `race` | Solve the most Orbicubes. | baseline |
+| `coop` | Work together: each player turns only their own rings. | see below |
 
 **Length.** Picked in the lobby for either mode: **5 min**, the default, or **no time
 limit**. The clock then counts up and the host ends the round, with a second tap to

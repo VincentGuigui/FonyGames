@@ -29,8 +29,8 @@ const DEFAULT_OPTIONS: Options = { mode: 'race', endless: false };
 const normaliseOptions = (raw: unknown): Options => ({ mode: normaliseOrbiMode(raw), endless: normaliseOrbiEndless(raw) });
 
 const MODE_TEXT: Record<OrbiMode, { name: { en: string; fr: string }; blurb: { en: string; fr: string } }> = {
-  race: { name: { en: 'Race', fr: 'Course' }, blurb: { en: 'Same puzzles for everyone. Solve the most.', fr: 'Les mêmes puzzles pour tous. Résolvez-en le plus.' } },
-  coop: { name: { en: 'Co-op', fr: 'Coop' }, blurb: { en: 'One puzzle for all. Each turns only their own rings.', fr: 'Un seul puzzle pour tous. Chacun ne tourne que ses cercles.' } },
+  race: { name: { en: 'Race', fr: 'Course' }, blurb: { en: 'Solve the most Orbicubes.', fr: 'Résolvez le plus d’Orbicubes.' } },
+  coop: { name: { en: 'Co-op', fr: 'Coop' }, blurb: { en: 'Work together: each player turns only their own rings.', fr: 'Coopérez : chaque joueur ne tourne que ses cercles.' } },
 };
 
 function OptionsPicker({ value, onChange, editable }: { value: Options; onChange: (o: Options) => void; editable: boolean }): JSX.Element {
@@ -64,7 +64,6 @@ function OptionsPicker({ value, onChange, editable }: { value: Options; onChange
             onClick={() => onChange({ ...value, endless })}
           >
             <b>{endless ? text({ en: 'No time limit', fr: 'Sans limite' }) : text({ en: '5 min', fr: '5 min' })}</b>
-            {endless && <span>{text({ en: 'The host ends it.', fr: 'L’hôte y met fin.' })}</span>}
           </button>
         ))}
       </div>
