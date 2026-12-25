@@ -118,11 +118,20 @@ export type Board = {
   cells: Cells;
   /** Turns made on the puzzle in play. */
   turns: number;
-  /** Those since it last stood as it came, a ring turned twice running counted once. */
-  made: Turn[];
+  /** Those since it last stood as it came, a letter each (`turnsOf`): there is no limit to how many. */
+  made: string;
   /** Turns spent on the puzzles solved. */
   spent: number;
 };
+
+const letterOf = (t: Turn): string => String.fromCharCode(65 + t.ring * 3 + t.quarters - 1);
+const turnsOf = (made: string): Turn[] => [...made].map((c) => ({ ring: Math.floor((c.charCodeAt(0) - 65) / 3), quarters: ((c.charCodeAt(0) - 65) % 3) + 1 }));
+
+/** The turn that takes back the last one made, or null at the puzzle's start. */
+export function undoOf(b: Board): Turn | null {
+  const last = turnsOf(b.made.slice(-1))[0];
+  return last ? { ring: last.ring, quarters: 4 - last.quarters } : null;
+}
 
 /** `made` with one more turn, those of the same ring running together. */
 function withTurn(made: readonly Turn[], t: Turn): Turn[] {
@@ -132,15 +141,22 @@ function withTurn(made: readonly Turn[], t: Turn): Turn[] {
   return quarters === 0 ? made.slice(0, -1) : [...made.slice(0, -1), { ring: t.ring, quarters }];
 }
 
-export const firstBoard = (seed: number): Board => ({ solved: 0, cells: puzzle(seed, 0), turns: 0, made: [], spent: 0 });
+export const firstBoard = (seed: number): Board => ({ solved: 0, cells: puzzle(seed, 0), turns: 0, made: '', spent: 0 });
 
-/** The board after a turn, on to the next puzzle if that solves it, or after starting over (`null`). */
-export function play(seed: number, b: Board, t: Turn | null): Board {
-  if (t === null) return { ...b, cells: puzzle(seed, b.solved), made: [] };
+/** A turn, the last one taken back, or the puzzle started over. */
+export type Act = Turn | 'undo' | 'reset';
+
+/** The board after an act, on to the next puzzle if that solves it. Only turns count. */
+export function play(seed: number, b: Board, t: Act): Board {
+  if (t === 'reset') return { ...b, cells: puzzle(seed, b.solved), made: '' };
+  if (t === 'undo') {
+    const back = undoOf(b);
+    return back ? { ...b, cells: turn(b.cells, back.ring, back.quarters), made: b.made.slice(0, -1) } : b;
+  }
   const cells = turn(b.cells, t.ring, t.quarters);
   const turns = b.turns + 1;
-  if (!isSolved(cells)) return { ...b, cells, turns, made: withTurn(b.made, t) };
-  return { solved: b.solved + 1, cells: puzzle(seed, b.solved + 1), turns: 0, made: [], spent: b.spent + turns };
+  if (!isSolved(cells)) return { ...b, cells, turns, made: b.made + letterOf(t) };
+  return { solved: b.solved + 1, cells: puzzle(seed, b.solved + 1), turns: 0, made: '', spent: b.spent + turns };
 }
 
 const TURNS: readonly Turn[] = FIGURE.flatMap((_, ring) => [1, 2, 3].map((quarters) => ({ ring, quarters })));
@@ -204,7 +220,7 @@ export function nextTurn(seed: number, b: Board): Turn {
     edge = next;
   }
   if (answer) return answer;
-  const done = b.made.reduce(withTurn, mixOf(seed, b.solved) as Turn[]);
+  const done = turnsOf(b.made).reduce(withTurn, mixOf(seed, b.solved) as Turn[]);
   const last = done[done.length - 1] as Turn;
   return { ring: last.ring, quarters: 4 - last.quarters };
 }

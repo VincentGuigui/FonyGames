@@ -454,6 +454,8 @@ export type ClientMessage =
   | { t: 'orbi-turn'; d: { roundId: number; n: number; puzzle: number; ring: number; quarters: number } }
   /** Orbicube: my `n`th move, starting that puzzle over. */
   | { t: 'orbi-reset'; d: { roundId: number; n: number; puzzle: number } }
+  /** Orbicube: my `n`th move, taking back the last turn made on that puzzle. */
+  | { t: 'orbi-undo'; d: { roundId: number; n: number; puzzle: number } }
   /** Orbicube: the host ends a round without a time limit. */
   | { t: 'orbi-end'; d: { roundId: number } }
   /** Popcorn: how many I have caught so far (popcorn.md §6). */
@@ -2275,6 +2277,7 @@ const CLIENT_TYPES = new Set([
   'bazar-tap',
   'orbi-turn',
   'orbi-reset',
+  'orbi-undo',
   'orbi-end',
   'orbit-height',
   'orbit-ball',

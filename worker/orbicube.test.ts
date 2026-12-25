@@ -1,6 +1,6 @@
 import { ORBI_COUNTDOWN_MS, type ServerMessage } from '../shared/protocol';
 import { ORBI_ROUND_MS, mixOf, puzzle } from '../shared/orbicube';
-import { nextDeadline, onEnd, onReset, onTurn, startOrbicube, tick, type Ctx, type Orbicube } from './orbicube';
+import { nextDeadline, onEnd, onReset, onTurn, onUndo, startOrbicube, tick, type Ctx, type Orbicube } from './orbicube';
 
 /** Orbicube's referee. Spec: docs/specs/games/orbicube.md §6–§8 */
 
@@ -113,9 +113,16 @@ check('another’s ring is refused, and answered', c.s().boards[0]!.turns === 0 
 await c.solve((ring) => ['a', 'b', 'c'][Math.floor(ring / 3)]!);
 check('one board, solved together', c.s().boards.length === 1 && c.s().boards[0]!.solved === 1);
 check('the last turn is told, for the others to see', c.s().last !== null && c.s().last!.ring >= 0);
+await c.go('a', 0, 1);
+await onUndo(c.ctx, 'b', 1, 90, 1);
+check('another’s turn cannot be undone', c.s().boards[0]!.made.length === 1);
+await onUndo(c.ctx, 'a', 1, 90, 1);
+check('mine can, and the others see it turn back', c.s().boards[0]!.made === '' && c.s().boards[0]!.cells === puzzle(c.s().seed, 1) && c.s().last!.quarters === 3);
+await onUndo(c.ctx, 'a', 1, 91, 1);
+check('with nothing left to undo, nothing moves', c.s().last!.n === 90 && c.s().acks[0] === 91);
 c.gone('b');
-await c.go('a', 3, 1);
-check('a player gone frees their rings', c.s().boards[0]!.turns === 1);
+await onTurn(c.ctx, 'a', 1, 92, 1, 3, 1);
+check('a player gone frees their rings', c.s().boards[0]!.turns === 2);
 await c.end();
 check('no single winner, the room’s best kept', c.s().winner === null && c.s().best === 1);
 await startOrbicube(c.ctx, 2, ['a', 'c'], false, { mode: 'coop' });

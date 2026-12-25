@@ -165,7 +165,7 @@ function zone(g: CanvasRenderingContext2D, group: number): void {
   }
 }
 
-/** The handle on a ring's bare side: a pill with an arrow each way. */
+/** The handle on a ring's bare side: a pill with an arrow each way, apart. */
 function handle(g: CanvasRenderingContext2D, r: Ring, swing: number, held: boolean): void {
   const a = outward(r) + swing;
   g.save();
@@ -189,10 +189,6 @@ function handle(g: CanvasRenderingContext2D, r: Ring, swing: number, held: boole
     g.lineTo(way * 8, 4);
     g.stroke();
   }
-  g.beginPath();
-  g.moveTo(-3, 0);
-  g.lineTo(3, 0);
-  g.stroke();
   g.restore();
 }
 

@@ -3,7 +3,7 @@ import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
 import { ORBI_COOP_MIN_PLAYERS, ORBI_MAX_PLAYERS, ORBI_MIN_PLAYERS, type ClientMessage, type OrbiState, type ServerMessage } from '../../../../shared/protocol';
 import { enoughToStart } from '../../../../shared/players';
-import { FIGURE, ORBI_MODES, groupsDone, mayTurn, FIRST_MIX, nextTurn, normaliseOrbiEndless, normaliseOrbiMode, play, turn, type Board, type Cells, type OrbiMode, type Ring, type Turn } from '../../../../shared/orbicube';
+import { FIGURE, ORBI_MODES, groupsDone, mayTurn, FIRST_MIX, nextTurn, normaliseOrbiEndless, normaliseOrbiMode, play, turn, undoOf, type Act, type Board, type Cells, type OrbiMode, type Ring, type Turn } from '../../../../shared/orbicube';
 import { useLobbyOptions } from '../../core/room/useLobbyOptions';
 import { useGameRoom } from '../../core/room/useRoom';
 import { useSoloTesting } from '../../core/useSolo';
@@ -209,9 +209,11 @@ type PartyProps = {
   send: (msg: ClientMessage) => void;
 };
 
-type Move = { n: number; puzzle: number; turn: Turn | null; at: number };
+type Move = { n: number; puzzle: number; act: Act; at: number };
 type Hold = { id: number; from: Finger; rings: number[]; ring: number | null; last: Finger; off: number; swing: number; notch: number };
 
+/** Where a ring shown turning by `quarters` comes from: the short way round. */
+const startOf = (quarters: number): number => (quarters === 3 ? 1 : -quarters);
 const quartersOf = (off: number): number => ((Math.round(off) % 4) + 4) % 4;
 
 function Party({ card, state, me, host, present, avatarOf, nameOf, now, send }: PartyProps): JSX.Element {
@@ -228,7 +230,7 @@ function Party({ card, state, me, host, present, avatarOf, nameOf, now, send }: 
   const moves = useRef<Move[]>([]);
   const boardNow = (): Board => {
     const s = live.current.state;
-    return moves.current.reduce((b, m) => (m.puzzle === b.solved ? play(s.seed, b, m.turn) : b), s.boards[coop ? 0 : seat] as Board);
+    return moves.current.reduce((b, m) => (m.puzzle === b.solved ? play(s.seed, b, m.act) : b), s.boards[coop ? 0 : seat] as Board);
   };
   const [board, setBoard] = useState(boardNow);
   const boardRef = useRef(board);
@@ -277,21 +279,31 @@ function Party({ card, state, me, host, present, avatarOf, nameOf, now, send }: 
     const key = last ? `${last.id}/${last.n}` : '';
     const theirs = coop && last !== null && last.id !== me && last.ring >= 0 && key !== heard.current;
     heard.current = key;
-    if (theirs) easing.current = { ring: last.ring, off: last.quarters === 3 ? 1 : -last.quarters, swing: 0, at: performance.now(), ms: WATCH_MS };
+    if (theirs) easing.current = { ring: last.ring, off: startOf(last.quarters), swing: 0, at: performance.now(), ms: WATCH_MS };
     show(boardNow(), theirs ? { ring: last.ring, quarters: last.quarters } : null);
   }, [state]);
 
   const tell = (m: Move): void =>
     live.current.send(
-      m.turn
-        ? { t: 'orbi-turn', d: { roundId: state.roundId, n: m.n, puzzle: m.puzzle, ...m.turn } }
-        : { t: 'orbi-reset', d: { roundId: state.roundId, n: m.n, puzzle: m.puzzle } },
+      typeof m.act === 'object'
+        ? { t: 'orbi-turn', d: { roundId: state.roundId, n: m.n, puzzle: m.puzzle, ...m.act } }
+        : { t: m.act === 'undo' ? 'orbi-undo' : 'orbi-reset', d: { roundId: state.roundId, n: m.n, puzzle: m.puzzle } },
     );
-  const make = (t: Turn | null): void => {
-    const m: Move = { n: next.current++, puzzle: boardRef.current.solved, turn: t, at: performance.now() };
+  const make = (act: Act): void => {
+    const m: Move = { n: next.current++, puzzle: boardRef.current.solved, act, at: performance.now() };
     moves.current.push(m);
     tell(m);
-    show(boardNow(), t);
+    show(boardNow(), typeof act === 'object' ? act : null);
+  };
+  /** May I take back the last turn? In `coop`, only on a ring of mine. */
+  const back = undoOf(board);
+  const canUndo = back !== null && mine((FIGURE[back.ring] as Ring).family);
+  const undo = (): void => {
+    const t = undoOf(boardRef.current);
+    if (!t || hold.current || cheer.current || !inRound() || !mine((FIGURE[t.ring] as Ring).family)) return;
+    settle();
+    easing.current = { ring: t.ring, off: startOf(t.quarters), swing: 0, at: performance.now(), ms: WATCH_MS };
+    make('undo');
   };
 
   const inRound = (): boolean => {
@@ -472,7 +484,10 @@ function Party({ card, state, me, host, present, avatarOf, nameOf, now, send }: 
           >
             <span>💡</span>
           </button>
-          <button type="button" class="orbi__again" disabled={board.turns === 0 || countdown > 0 || left === 0} onClick={() => { if (!hold.current && !cheer.current) make(null); }}>
+          <button type="button" class="orbi__again" disabled={!canUndo || countdown > 0 || left === 0} onClick={undo}>
+            {text({ en: '↶ Undo', fr: '↶ Annuler' })}
+          </button>
+          <button type="button" class="orbi__again" disabled={board.made === '' || countdown > 0 || left === 0} onClick={() => { if (!hold.current && !cheer.current) make('reset'); }}>
             {text({ en: '↺ Start over', fr: '↺ Recommencer' })}
           </button>
         </div>

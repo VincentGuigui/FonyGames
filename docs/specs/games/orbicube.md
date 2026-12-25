@@ -63,12 +63,15 @@ together: the result is the puzzles solved, beside the room's best so far.
 
 Lobby → countdown → round → results. In the round: the figure, as wide as the
 screen; above it the clock, the puzzle's number and *"Can be done in N turns"*; below
-it the turns made, the hint and **Start over**, which puts the puzzle back as it came (its turns still count). In
-`race`, a strip at the foot shows how many each other player has solved.
+it the turns made, then the hint, **Undo** and **Start over**, in that order. In `race`,
+a strip at the foot shows how many each other player has solved.
 
+- **Undo** takes back the last turn, one after another; in `coop`, only if it was on a
+  ring of one's own. **Start over** puts the puzzle back as it came. In both, the turns
+  made still count.
 - Each group's zone is tinted with a pale shade of the colour it wants.
 - The rings one may turn carry a **handle** on their far side, a pill with an arrow each
-  way: it follows the finger, then goes back to its place. The ring swells around it.
+  way, a gap between them: it follows the finger, then goes back to its place. The ring swells around it.
 - The ring held turns dark and thick, the others stay thin and pale.
 - A group with its colour back glows, with a note and a short buzz; six notes make a
   chord, and the solved figure spins once before the next puzzle.
@@ -104,6 +107,7 @@ same ones. The referee replays each turn and alone says a puzzle is solved.
 | --- | --- | --- | --- |
 | `orbi-turn` | client → server | `{roundId, n, puzzle, ring, quarters}` | My `n`th move: a ring turned 1–3 quarters clockwise |
 | `orbi-reset` | client → server | `{roundId, n, puzzle}` | My `n`th move: this puzzle started over |
+| `orbi-undo` | client → server | `{roundId, n, puzzle}` | My `n`th move: the last turn taken back |
 | `orbi-end` | host → server | `{roundId}` | End a round without a time limit |
 | `orbicube` | server → all | state | Seed, clock, mode, families, each player's puzzle and turns (`coop`: the shared ones), phase, winner |
 

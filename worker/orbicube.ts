@@ -1,6 +1,6 @@
 import { ORBI_COUNTDOWN_MS, ORBI_COOP_MIN_PLAYERS, ORBI_MAX_PLAYERS, ORBI_MIN_PLAYERS, type OrbiState, type PlayerId, type ServerMessage } from '../shared/protocol';
 import { enoughToStart } from '../shared/players';
-import { FIGURE, ORBI_ROUND_MS, firstBoard, mayTurn, normaliseOrbiEndless, normaliseOrbiMode, play, type Board, type Turn } from '../shared/orbicube';
+import { FIGURE, ORBI_ROUND_MS, firstBoard, mayTurn, normaliseOrbiEndless, normaliseOrbiMode, play, undoOf, type Act, type Board, type Turn } from '../shared/orbicube';
 
 /**
  * Orbicube's referee. Spec: docs/specs/games/orbicube.md §6–§8
@@ -58,8 +58,8 @@ export async function startOrbicube(ctx: Ctx, roundId: number, connected: Player
   return true;
 }
 
-/** A turn, or starting over (`null`). `n` numbers what one phone sends, so a turn sent again counts once. */
-async function onMove(ctx: Ctx, id: PlayerId, roundId: number, n: unknown, on: unknown, turn: Turn | null): Promise<void> {
+/** One act on a board. `n` numbers what one phone sends, so a turn sent again counts once. */
+async function onMove(ctx: Ctx, id: PlayerId, roundId: number, n: unknown, on: unknown, act: Act): Promise<void> {
   const s = await ctx.load();
   const now = ctx.now();
   if (!s || s.roundId !== roundId || s.phase !== 'playing' || now < s.startsAt || now > nextDeadline(s)) return;
@@ -70,12 +70,14 @@ async function onMove(ctx: Ctx, id: PlayerId, roundId: number, n: unknown, on: u
   const at = s.mode === 'coop' ? 0 : seat;
   const board = s.boards[at] as Board;
   // Refused or for a puzzle already solved: still answered, so the phone drops it.
+  const turned: Turn | null = act === 'reset' ? null : act === 'undo' ? undoOf(board) : act;
   const allowed =
     board.solved === on &&
-    (turn === null || s.mode === 'race' || mayTurn(s.seats, await ctx.connected(), id, (FIGURE[turn.ring] as { family: number }).family));
+    (turned !== null || act === 'reset') &&
+    (turned === null || s.mode === 'race' || mayTurn(s.seats, await ctx.connected(), id, (FIGURE[turned.ring] as { family: number }).family));
   if (allowed) {
-    s.boards[at] = play(s.seed, board, turn);
-    s.last = { id, n, ...(turn ?? { ring: -1, quarters: 0 }) };
+    s.boards[at] = play(s.seed, board, act);
+    s.last = { id, n, ...(turned ?? { ring: -1, quarters: 0 }) };
   }
   await ctx.save(s);
   broadcast(ctx, s);
@@ -86,7 +88,9 @@ export async function onTurn(ctx: Ctx, id: PlayerId, roundId: number, n: unknown
   await onMove(ctx, id, roundId, n, on, { ring, quarters });
 }
 
-export const onReset = (ctx: Ctx, id: PlayerId, roundId: number, n: unknown, on: unknown): Promise<void> => onMove(ctx, id, roundId, n, on, null);
+export const onReset = (ctx: Ctx, id: PlayerId, roundId: number, n: unknown, on: unknown): Promise<void> => onMove(ctx, id, roundId, n, on, 'reset');
+
+export const onUndo = (ctx: Ctx, id: PlayerId, roundId: number, n: unknown, on: unknown): Promise<void> => onMove(ctx, id, roundId, n, on, 'undo');
 
 export async function tick(ctx: Ctx): Promise<boolean> {
   const s = await ctx.load();

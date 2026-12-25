@@ -231,6 +231,7 @@ import {
   onEnd as onOrbiEnd,
   onReset as onOrbiReset,
   onTurn as onOrbiTurn,
+  onUndo as onOrbiUndo,
   startOrbicube,
   tick as orbiTick,
   type Ctx as OrbiCtx,
@@ -877,6 +878,11 @@ export class Room extends DurableObject<Env> {
       case 'orbi-turn': {
         const id = this.#idOf(ws);
         if (id) await onOrbiTurn(this.#orbiCtx(), id, msg.d.roundId, msg.d.n, msg.d.puzzle, msg.d.ring, msg.d.quarters);
+        return;
+      }
+      case 'orbi-undo': {
+        const id = this.#idOf(ws);
+        if (id) await onOrbiUndo(this.#orbiCtx(), id, msg.d.roundId, msg.d.n, msg.d.puzzle);
         return;
       }
       case 'orbi-end': {
