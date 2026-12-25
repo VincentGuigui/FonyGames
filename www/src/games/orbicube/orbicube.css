@@ -75,6 +75,71 @@
   gap: 2.5cqw;
 }
 
+/* The hint caught in ice: a cell of the sprite per stage, jolted at each tap. */
+.orbi__ice {
+  width: max(14cqw, 46px);
+  aspect-ratio: 1;
+  padding: 0;
+  background: var(--ice) var(--stage) 0 / 500% 100% no-repeat;
+  border: 0;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  animation: orbi-ice-nudge 4s ease-in-out infinite;
+}
+
+.orbi__ice--hit {
+  animation: orbi-ice-hit 0.13s ease-out;
+}
+
+.orbi__ice--hit-again {
+  animation: orbi-ice-hit-again 0.13s ease-out;
+}
+
+.orbi__ice--broken {
+  animation: orbi-ice-out 0.3s ease-out;
+}
+
+@keyframes orbi-ice-nudge {
+  0%,
+  88%,
+  100% {
+    transform: none;
+  }
+  91% {
+    transform: rotate(-7deg);
+  }
+  94% {
+    transform: rotate(7deg);
+  }
+  97% {
+    transform: rotate(-4deg);
+  }
+}
+
+@keyframes orbi-ice-hit {
+  from {
+    transform: scale(0.84) rotate(-6deg);
+  }
+}
+
+@keyframes orbi-ice-hit-again {
+  from {
+    transform: scale(0.84) rotate(6deg);
+  }
+}
+
+@keyframes orbi-ice-out {
+  from {
+    transform: scale(1.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbi__ice {
+    animation: none;
+  }
+}
+
 /* A hint fills from the bottom, its lamp grey until it is full. */
 .orbi__hint {
   display: grid;

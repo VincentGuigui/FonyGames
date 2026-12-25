@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 100" width="500" height="100">
+  <defs>
+    <linearGradient id="ice" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#EAF8FF"/>
+      <stop offset="0.5" stop-color="#A9DDF6"/>
+      <stop offset="1" stop-color="#5FB4E0"/>
+    </linearGradient>
+    <g id="bulb"><path d="M50 24 a19 19 0 0 1 11 34.500 c-2 1.800 -3 4 -3 6.500 h-16 c0 -2.500 -1 -4.700 -3 -6.500 a19 19 0 0 1 11 -34.500Z"/><path d="M43 68 h14 M44.500 73 h11 M47 78 h6" stroke="#6d6557" stroke-width="3.500" stroke-linecap="round" fill="none"/></g>
+    <g id="block">
+      <use href="#bulb" fill="#E0B65A"/>
+      <rect x="7" y="7" width="86" height="86" rx="16" fill="url(#ice)" fill-opacity="0.72" stroke="#2F86B5" stroke-width="4"/>
+      <path d="M17 34 V25 Q17 17 25 17 H42" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+      <path d="M83 62 V75 Q83 83 75 83 H64" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity="0.6"/>
+    </g>
+  </defs>
+  <g transform="translate(0 0)">
+    <use href="#block"/>
+  </g>
+  <g transform="translate(100 0)">
+    <use href="#block"/>
+    <path d="M50 6 L46 22 L55 32 L49 42" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M50 6 L46 22 L55 32 L49 42" fill="none" stroke="#17557A" stroke-width="2.800" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(200 0)">
+    <use href="#block"/>
+    <path d="M50 6 L46 22 L55 32 L49 42" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M50 6 L46 22 L55 32 L49 42" fill="none" stroke="#17557A" stroke-width="2.800" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M94 40 L78 44 L70 38 M8 66 L24 62 L32 70 L30 80" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M94 40 L78 44 L70 38 M8 66 L24 62 L32 70 L30 80" fill="none" stroke="#17557A" stroke-width="2.800" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(300 0)">
+    <use href="#block"/>
+    <path d="M50 6 L46 22 L55 32 L49 42" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M50 6 L46 22 L55 32 L49 42" fill="none" stroke="#17557A" stroke-width="2.800" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M94 40 L78 44 L70 38 M8 66 L24 62 L32 70 L30 80" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M94 40 L78 44 L70 38 M8 66 L24 62 L32 70 L30 80" fill="none" stroke="#17557A" stroke-width="2.800" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M30 8 L34 20 L26 32 L10 34 M70 94 L66 78 L76 68 L92 70 M49 42 L36 50 L24 62 M55 32 L70 38 M66 78 L52 72 L46 92" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M30 8 L34 20 L26 32 L10 34 M70 94 L66 78 L76 68 L92 70 M49 42 L36 50 L24 62 M55 32 L70 38 M66 78 L52 72 L46 92" fill="none" stroke="#17557A" stroke-width="2.800" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(400 0)">
+    <circle cx="50" cy="46" r="33" fill="#FFE9A8"/>
+    <path d="M50 3 V10 M19 15 L24 20 M81 15 L76 20 M7 46 H14 M93 46 H86" stroke="#F59E0B" stroke-width="5" stroke-linecap="round"/>
+    <use href="#bulb" fill="#FFC928" stroke="#B87400" stroke-width="2"/>
+    <g fill="#A9DDF6" stroke="#2F86B5" stroke-width="2.500" stroke-linejoin="round">
+      <path d="M6 94 L10 74 L26 86Z"/><path d="M30 95 L38 84 L46 95Z"/><path d="M94 94 L91 72 L74 84Z"/><path d="M56 95 L64 83 L71 95Z"/>
+    </g>
+  </g>
+</svg>

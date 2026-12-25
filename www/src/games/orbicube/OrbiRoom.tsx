@@ -13,8 +13,9 @@ import { StatusBar } from '../../core/ui/StatusBar';
 import { GameOverScreen } from '../../core/ui/GameOver';
 import { useT } from '../../core/i18n/strings';
 import { useGameText } from '../../core/i18n/gameText';
-import { group as groupSound, hint as hintSound, notch, over, prepareSounds, settle, solved as solvedSound } from './sfx';
+import { crack, group as groupSound, hint as hintSound, notch, over, prepareSounds, settle, shatter, solved as solvedSound } from './sfx';
 import { draw, ringMeant, ringsNear, sweep, viewOf, type Finger, type Shift } from './render';
+import iceUrl from './art/ice.svg?url&no-inline';
 import './orbicube.css';
 
 /**
@@ -192,10 +193,17 @@ const SETTLE_MS = 140;
 /** Another player's turn, slow enough to follow. */
 const WATCH_MS = 320;
 const SOLVED_MS = 1000;
-/** Feature switch: a hint always takes as long to fill (`fixed`), or ten seconds more each time (`growing`). */
-const HINT_WAIT = 'fixed' as 'fixed' | 'growing';
+/**
+ * Feature switch, how a hint is earned: hammering the ice it is caught in (`tap`),
+ * or waiting, always as long (`fixed`) or ten seconds more each time (`growing`).
+ */
+const HINT_UNLOCK = 'tap' as 'tap' | 'fixed' | 'growing';
+/** Taps to break the ice. */
+const ICE_TAPS = 20;
+/** Looks of the ice before it breaks, each more cracked: the sprite's cells but the last. */
+const ICE_STAGES = 4;
 /** How long the next hint takes to fill, after `used` of them on this puzzle. */
-const hintFillMs = (used: number): number => (HINT_WAIT === 'fixed' ? 15_000 : 10_000 * (used + 1));
+const hintFillMs = (used: number): number => (HINT_UNLOCK === 'growing' ? 10_000 * (used + 1) : 15_000);
 /** A move not answered by then is sent again. */
 const RESEND_MS = 1500;
 
@@ -242,8 +250,8 @@ function Party({ card, state, me, host, present, avatarOf, nameOf, now, send }: 
   const cheer = useRef<{ cells: Cells; at: number } | null>(null);
   const [clock, setClock] = useState(now);
 
-  /** My hints on this puzzle: how many are used, since when the next one is counted, the turn on show. */
-  const [hints, setHints] = useState<{ used: number; from: number; shown: Turn | null }>(() => ({ used: 0, from: Math.max(now(), state.startsAt), shown: null }));
+  /** My hints on this puzzle: how many are used, since when the next one is counted, the taps on its ice, the turn on show. */
+  const [hints, setHints] = useState<{ used: number; from: number; taps: number; shown: Turn | null }>(() => ({ used: 0, from: Math.max(now(), state.startsAt), taps: 0, shown: null }));
   const hintRef = useRef(hints);
   const keepHints = (h: typeof hints): void => {
     hintRef.current = h;
@@ -251,7 +259,7 @@ function Party({ card, state, me, host, present, avatarOf, nameOf, now, send }: 
   };
 
   /** A puzzle just come up, or started over: hints from the first again. */
-  const freshHints = (): void => keepHints({ used: 0, from: live.current.now(), shown: null });
+  const freshHints = (): void => keepHints({ used: 0, from: live.current.now(), taps: 0, shown: null });
 
   /** Show a board, sounding what the turn that led there brought together. */
   const show = (b: Board, by: Turn | null): void => {
@@ -322,9 +330,19 @@ function Party({ card, state, me, host, present, avatarOf, nameOf, now, send }: 
   const ask = (): void => {
     const h = hintRef.current;
     const n = live.current.now();
-    if (h.shown || n < h.from + hintFillMs(h.used) || cheer.current || !inRound()) return;
+    if (h.shown || cheer.current || !inRound()) return;
+    if (HINT_UNLOCK === 'tap') {
+      const taps = h.taps + 1;
+      navigator.vibrate?.(taps < ICE_TAPS ? 8 : [15, 25, 40]);
+      if (taps < ICE_TAPS) {
+        crack(taps);
+        keepHints({ ...h, taps });
+        return;
+      }
+      shatter();
+    } else if (n < h.from + hintFillMs(h.used)) return;
     hintSound();
-    keepHints({ used: h.used + 1, from: n, shown: nextTurn(state.seed, boardRef.current) });
+    keepHints({ used: h.used + 1, from: n, taps: 0, shown: nextTurn(state.seed, boardRef.current) });
   };
 
   const at = (e: PointerEvent): Finger => {
@@ -473,6 +491,8 @@ function Party({ card, state, me, host, present, avatarOf, nameOf, now, send }: 
         <p class="orbi__line" aria-live="polite">
           {shown
             ? `💡 ${shown.quarters === 2 ? text({ en: 'Half a turn', fr: 'Un demi-tour' }) : text({ en: 'A quarter turn', fr: 'Un quart de tour' })}${holder ? text({ en: ` for ${nameOf(holder)}`, fr: ` pour ${nameOf(holder)}` }) : ''}`
+            : hints.taps > 0
+              ? text({ en: 'Tap, tap, tap: break the ice!', fr: 'Tapez, tapez : brisez la glace !' })
             : board.turns > 0
               ? board.turns === 1
                 ? text({ en: '1 turn made', fr: '1 rotation faite' })
@@ -482,16 +502,28 @@ function Party({ card, state, me, host, present, avatarOf, nameOf, now, send }: 
                 : ''}
         </p>
         <div class="orbi__tools">
-          <button
-            type="button"
-            class={`orbi__hint${filled === 1 && !shown ? ' orbi__hint--ready' : ''}`}
-            style={{ '--fill': `${filled * 100}%` } as JSX.CSSProperties}
-            disabled={filled < 1 || shown !== null || countdown > 0 || left === 0}
-            aria-label={text({ en: 'Hint: show the next turn', fr: 'Indice : montrer le prochain coup' })}
-            onClick={ask}
-          >
-            <span>💡</span>
-          </button>
+          {HINT_UNLOCK === 'tap' ? (
+            <button
+              type="button"
+              class={`orbi__ice${hints.taps > 0 && !shown ? (hints.taps % 2 ? ' orbi__ice--hit' : ' orbi__ice--hit-again') : ''}${shown ? ' orbi__ice--broken' : ''}`}
+              style={{ '--ice': `url("${iceUrl}")`, '--stage': `${((shown ? ICE_STAGES : Math.floor((hints.taps / ICE_TAPS) * ICE_STAGES)) / ICE_STAGES) * 100}%` } as JSX.CSSProperties}
+              disabled={countdown > 0 || left === 0}
+              aria-label={text({ en: 'Hint: tap again and again to break the ice', fr: 'Indice : tapez plusieurs fois pour briser la glace' })}
+              onPointerDown={ask}
+              onClick={(e) => { if (e.detail === 0) ask(); }}
+            />
+          ) : (
+            <button
+              type="button"
+              class={`orbi__hint${filled === 1 && !shown ? ' orbi__hint--ready' : ''}`}
+              style={{ '--fill': `${filled * 100}%` } as JSX.CSSProperties}
+              disabled={filled < 1 || shown !== null || countdown > 0 || left === 0}
+              aria-label={text({ en: 'Hint: show the next turn', fr: 'Indice : montrer le prochain coup' })}
+              onClick={ask}
+            >
+              <span>💡</span>
+            </button>
+          )}
           <button type="button" class="orbi__again" disabled={!canUndo || countdown > 0 || left === 0} onClick={undo}>
             {text({ en: '↶ Undo', fr: '↶ Annuler' })}
           </button>
