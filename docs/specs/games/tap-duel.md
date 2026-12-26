@@ -164,6 +164,8 @@ Standard flow ([../../multiplayer.md](../../multiplayer.md) §3). Specifics:
   A tap that **misses** after the signal is just a miss: it is ignored, not
   punished. It already cost the time it took, which is self-limiting, and adding a
   penalty would turn one bad reach into a lost round.
+- **Hit** — that player's target goes at once, and the screen says *Got it, waiting for
+  the other player* until everyone has tapped or the time is up.
 - **False start** — that player's screen immediately goes red and says
   *Too early*. They watch the rest of the duel; everyone else is undisturbed.
 - **Result** — ranked list, winner first, false starts at the bottom. The

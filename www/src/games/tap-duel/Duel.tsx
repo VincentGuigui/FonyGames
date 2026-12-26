@@ -213,15 +213,6 @@ export function Duel(props: {
     players.find((p) => p.id === id)?.name ?? text({ en: 'Someone', fr: 'Quelqu’un' });
 
   /*
-   * Tapped, waiting for the server to say what that was worth.
-   *
-   * `tap()` moves to `result` the instant a finger lands, because the alternative
-   * is a live-looking target after you have already hit it. Until the result
-   * arrives there is nothing to rank, and without this branch the component fell
-   * through to the *armed* screen — telling a player who has just tapped to get
-   * ready.
-   */
-  /*
    * The result flash: half a second of colour, no text, between the result
    * landing and the scoreboard replacing it — so a tap does not vanish straight
    * into a scoreboard with no acknowledgement of what it was worth. `Lobby.tsx`
@@ -237,13 +228,21 @@ export function Duel(props: {
     );
   }
 
-  if (phase === 'result' && !result) {
+  // Hit: the target goes, as one still lit would ask for another tap.
+  if (phase === 'submitted') {
+    const others = players.filter((p) => p.connected && p.id !== me).length;
     return (
-      <div class="duel duel--waiting">
+      <div class="duel duel--waiting" role="status">
         {menu}
         {scores}
         <h2 class="duel__headline">{text({ en: 'Got it', fr: 'Touché' })}</h2>
-        <p class="duel__sub">{text({ en: 'Waiting for everyone else…', fr: 'En attente des autres…' })}</p>
+        {others > 0 && (
+          <p class="duel__sub">
+            {others === 1
+              ? text({ en: 'Waiting for the other player…', fr: 'En attente de l’autre joueur…' })
+              : text({ en: 'Waiting for the other players…', fr: 'En attente des autres joueurs…' })}
+          </p>
+        )}
       </div>
     );
   }
@@ -326,14 +325,13 @@ export function Duel(props: {
   }
 
   const fire = phase === 'fire';
-  const liveBoard = fire || phase === 'submitted';
 
   // The same target both before and after the signal — only its colour, whether it
   // takes taps, and whether it is still moving change.
   const bullseye = (
     <span
       ref={dot}
-      class={`duel__bullseye ${liveBoard ? 'duel__bullseye--live' : 'duel__bullseye--waiting'}`}
+      class={`duel__bullseye ${fire ? 'duel__bullseye--live' : 'duel__bullseye--waiting'}`}
       style={{
         left: `${visible.x * 100}%`,
         top: `${visible.y * 100}%`,
@@ -360,7 +358,7 @@ export function Duel(props: {
     </span>
   );
 
-  if (liveBoard) {
+  if (fire) {
     // The backdrop is a plain div now: after the signal only the target scores,
     // so the rest of the screen must not be tappable at all rather than
     // tappable-and-ignored.
