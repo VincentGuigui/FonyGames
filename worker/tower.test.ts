@@ -1,4 +1,4 @@
-import { FLOOR_H, FOSSIL_LIVES, SET_UNDER, SPRING_USES, TOWER_W, climb, floorOf, footOf, taken, trapAllowed, type Climber, type Floor, type Stone } from '../shared/fossils';
+import { LEDGE_THICK, TALL, FLOOR_H, FOSSIL_LIVES, SET_UNDER, SPRING_USES, TOWER_W, climb, floorOf, footOf, taken, trapAllowed, type Climber, type Floor, type Stone } from '../shared/fossils';
 import { type Store } from '../shared/worlds';
 import { NEUTRAL, coilFrame } from '../www/src/games/jump-on-me/coil';
 import { STONES_MAX, ledgesOf, lookFloors, openFloor, setStone, towerChart, useStone } from './tower';
@@ -47,6 +47,12 @@ check('stands on a fossil', land(stone()).k.y === 3);
 check('bounces high off a springboard', land(stone({ pose: 'spring' })).k.vy > 20);
 check('tells which trap it met', (() => { const { l } = land(stone({ pose: 'trap', id: 9 })); return l?.on === 'stone' && l.stone.id === 9; })());
 check('goes up through one', apex({ x: 5, y: 0, vy: 14.4 }, 5, [{ ...bare, stones: [stone({ y: 2 })] }]).y > 3.7);
+const roof: Floor = { ...bare, ledges: [[5, 4]] };
+const under = apex({ x: 5, y: 0, vy: 14.4 }, 5, [roof]);
+check('a ledge stops one coming up under it', Math.abs(under.y + TALL - (4 - LEDGE_THICK)) < 1e-6, under);
+check('and is a wall from the side', apex({ x: 2, y: 0, vy: 14.4 }, 5, [roof]).x <= 3.36);
+check('but is stood on from above', (() => { let k: Climber = { x: 5, y: 5, vy: 0 }; let l = null as ReturnType<typeof climb>['landing']; while (!l) ({ c: k, landing: l } = climb(k, 5, DT, [roof])); return k.y === 4 && l.on === 'ledge'; })());
+check('the foot of a floor lets one through', climb({ x: 5, y: FLOOR_H - 0.1, vy: 14 }, 5, DT, [bare]).c.y > FLOOR_H);
 check('misses one aside', land(stone({ x: 8 })).k.y === 0);
 check('kept between the walls', climb({ x: 0.6, y: 5, vy: 1 }, -40, DT, []).c.x === 0.5);
 
@@ -87,27 +93,41 @@ check('the lobby knows how it stands', chart.top === 1 && chart.stones === 3 && 
 check('a floor already had is not sent again', (await lookFloors(s, SEED, [[0, 3], [1, 0]])).length === 0 && (await lookFloors(s, SEED, [[0], [1]])).length === 2);
 
 console.log('\na bare floor can be climbed (§2)');
-// One climber who always sets as high as they get, alternating sides, over and over.
-const solo = memory();
-let lives = 0;
-for (; (await towerChart(solo, 0)).top === 0 && lives < 100; lives++) {
-  const floors = await lookFloors(solo, 0, [[0]]);
-  let k: Climber = { x: 5, y: 0, vy: 14.4 };
-  let best = 0;
-  const known = [...floors[0]!.stones.map((q): [number, number] => [q.x, q.y]), ...floors[0]!.ledges];
-  for (let i = 0; i < 60 * 40; i++) {
-    const next = known.filter(([, y]) => y > best + 0.1 && y < best + 3.8).sort((a, b) => b[1] - a[1])[0];
-    if (!next && k.y >= best + 3.9) break;
-    const r = climb(k, next ? next[0] : best % 2 < 1 ? 3.5 : 6.5, DT, floors);
-    k = r.c;
-    if (r.landing) best = k.y;
-    if (k.y >= FLOOR_H) break;
+// Every jump from every place that can be stood on: until the next floor is in reach, turn to stone at the highest of them.
+const AIMS = [0.5, 2.2, 3.9, 5.6, 7.3, 9.5];
+const livesFor = async (seed: number, n: number): Promise<number> => {
+  const store = memory();
+  await store.put('tower', { top: n, stones: 0 });
+  const foot = footOf(n);
+  for (let lives = 0; lives < 60; lives++) {
+    const floors = await lookFloors(store, seed, [[n]]);
+    const open: [number, number][] = AIMS.map((x) => [x, foot]);
+    const seen = new Set<string>();
+    let best = { x: 5, y: 0 };
+    for (let from = open.pop(); from; from = open.pop()) {
+      for (const first of AIMS) for (const then of AIMS) {
+        let k: Climber = { x: from[0], y: from[1], vy: 14.4 };
+        for (let i = 0; i < 90; i++) {
+          const r = climb(k, k.vy > 5 ? first : then, DT, floors);
+          k = r.c;
+          if (k.y >= foot + FLOOR_H) return lives;
+          if (k.y > best.y && !taken(floors[0]!, k.x, k.y - SET_UNDER)) best = { x: k.x, y: k.y };
+          if (!r.landing) continue;
+          const key = `${k.y.toFixed(1)}@${Math.round(k.x)}`;
+          if (!seen.has(key) && k.y > foot) open.push([k.x, k.y]);
+          seen.add(key);
+          break;
+        }
+      }
+    }
+    await setStone(store, seed, best.x, best.y - SET_UNDER, 'step', null);
   }
-  if (floorOf(k.y) === 1) await openFloor(solo, 1);
-  else await setStone(solo, 0, k.x, k.y - SET_UNDER, 'step', null);
-}
-check('by one person, in a handful of rounds', lives <= 5 * FOSSIL_LIVES && footOf(1) === FLOOR_H, lives);
-console.log(`  (${lives} lives, ${FOSSIL_LIVES} a round)`);
+  return 60;
+};
+const runs = [];
+for (const n of [0, 3, 6]) for (const seed of [0, 1, 2, 4]) runs.push(await livesFor(seed, n));
+check('by one person, in a handful of rounds, whatever its ledges', Math.max(...runs) <= 6 * FOSSIL_LIVES, runs);
+console.log(`  (lives: ${runs.join(' ')}; ${FOSSIL_LIVES} a round)`);
 
 console.log('\nthe spring (§4)');
 check('squashed by a landing, flung open, then at rest', coilFrame(30) === 0 && coilFrame(199) === 9 && coilFrame(900) === NEUTRAL && coilFrame(-5) === NEUTRAL);

@@ -1,5 +1,5 @@
 import { art } from '../../core/art/sprites';
-import { BODY, HALF, LEDGE_HALF, TOWER_W, floorOf, footOf, type Floor, type Pose, type Stone } from '../../../../shared/fossils';
+import { BODY, HALF, LEDGE_HALF, LEDGE_THICK, TOWER_W, floorOf, footOf, type Floor, type Pose, type Stone } from '../../../../shared/fossils';
 import stepUrl from './art/step.svg?url&no-inline';
 import springUrl from './art/spring.svg?url&no-inline';
 import trapUrl from './art/trap.svg?url&no-inline';
@@ -15,7 +15,7 @@ export const POSE_URL: Record<Pose, string> = { step: stepUrl, spring: springUrl
 
 export type Head = { x: number; y: number; avatar: string; name: string; /** When they last landed, on the clock of `t`. */ hit: number };
 export type Scene = {
-  floors: Iterable<Floor>;
+  floors: readonly Floor[];
   /** The height at the bottom of the screen. */
   cam: number;
   /** `set` goes from 0, alive, to 1, all stone. */
@@ -124,17 +124,21 @@ export function draw(g: CanvasRenderingContext2D, w: number, h: number, s: Scene
 
   for (const f of s.floors) {
     for (const [x, y] of f.ledges) if (shown(y)) {
-      g.fillStyle = '#4A3218';
-      g.fillRect(sx(x - LEDGE_HALF), sy(y), LEDGE_HALF * 2 * u, u * 0.55);
+      // Outlined all round, unlike a floor's foot: one cannot come up through it.
       g.fillStyle = '#F0D9A8';
-      g.fillRect(sx(x - LEDGE_HALF), sy(y), LEDGE_HALF * 2 * u, u * 0.3);
+      g.fillRect(sx(x - LEDGE_HALF), sy(y), LEDGE_HALF * 2 * u, u * LEDGE_THICK);
+      g.fillStyle = '#A97B3E';
+      g.fillRect(sx(x - LEDGE_HALF), sy(y) + u * 0.32, LEDGE_HALF * 2 * u, u * (LEDGE_THICK - 0.32));
+      g.strokeStyle = '#2A1E12';
+      g.lineWidth = u * 0.09;
+      g.strokeRect(sx(x - LEDGE_HALF), sy(y), LEDGE_HALF * 2 * u, u * LEDGE_THICK);
     }
     for (const q of f.stones) if (shown(q.y)) fossil(g, q, sx(q.x), sy(q.y), u, dpr);
   }
 
   for (const o of s.others) if (shown(o.y)) {
     g.globalAlpha = 0.6;
-    const top = head(g, o, sx(o.x), sy(o.y), u, s.t);
+    const top = head(g, o, sx(o.x), sy(o.y), u, s.t, roomOver(s.floors, o));
     g.globalAlpha = 1;
     label(g, o.name, sx(o.x), top - u * 0.3, Math.max(9, u * 0.36));
   }
@@ -146,9 +150,19 @@ export function draw(g: CanvasRenderingContext2D, w: number, h: number, s: Scene
     g.translate(sx(me.x), sy(me.y));
     g.scale(1 - k, 1 + k);
     g.globalAlpha = 1 - me.set;
-    head(g, me, 0, 0, u, s.t);
+    head(g, me, 0, 0, u, s.t, roomOver(s.floors, me));
     g.restore();
   }
+}
+
+/** How far up the nearest ledge over a climber is. */
+function roomOver(floors: readonly Floor[], p: { x: number; y: number }): number {
+  let room = Infinity;
+  for (const f of floors) for (const [x, y] of f.ledges) {
+    const up = y - LEDGE_THICK - p.y;
+    if (up > 0 && Math.abs(x - p.x) < LEDGE_HALF + BODY * 0.7) room = Math.min(room, up);
+  }
+  return room;
 }
 
 function fossil(g: CanvasRenderingContext2D, q: Stone, x: number, y: number, u: number, dpr: number): void {
@@ -163,13 +177,16 @@ function fossil(g: CanvasRenderingContext2D, q: Stone, x: number, y: number, u: 
   if (q.name) label(g, q.name, x, y + tall + u * 0.25, Math.max(8, u * 0.32));
 }
 
-/** A climber on their spring, its foot at (x, y). Returns the height their head tops out at. */
-function head(g: CanvasRenderingContext2D, p: Head, x: number, y: number, u: number, t: number): number {
-  const f = COIL_FRAMES[coilFrame(t - p.hit)]!;
+/** A climber on their spring, its foot at (x, y), with `room` units above it. Returns the height their head tops out at. */
+function head(g: CanvasRenderingContext2D, p: Head, x: number, y: number, u: number, t: number, room: number): number {
   const k = (u * 0.6) / COIL_W;
+  const size = BODY * 2.8 * u;
+  let n = coilFrame(t - p.hit);
+  // Under a ledge the spring gives, rather than the head going through.
+  while (n > 0 && (COIL_FOOT - COIL_FRAMES[n]![1]) * k + size > room * u) n--;
+  const f = COIL_FRAMES[n]!;
   const tall = (COIL_FOOT - f[1]) * k;
   if (coil.naturalWidth > 0) g.drawImage(coil, f[0] - COIL_W / 2, f[1], COIL_W, COIL_FOOT - f[1], x - (COIL_W * k) / 2, y - tall, COIL_W * k, tall);
-  const size = BODY * 2.8 * u;
   g.font = `${size}px system-ui, sans-serif`;
   g.fillStyle = '#000';
   g.fillText(p.avatar, x, y - tall - size * 0.42);

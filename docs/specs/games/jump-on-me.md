@@ -48,7 +48,9 @@ would leave them jumping on the ground, with nothing to fall from.
   opens the next, and everybody then starts from there.
 - A floor is 60 units high for a jump of 4 (11 off a springboard), and has a few ledges of
   its own: six on the ground floor, down to two, too far apart to climb without fossils.
-- Simulated, one climber alone opens a bare floor in 14 lives, three rounds.
+- **A ledge is solid all round**: one goes round it to land on it. Fossils and the foot of
+  a floor let climbers up through them, so nobody can wall the tower off.
+- Simulated, one climber alone opens a bare floor in 12 to 16 lives, three or four rounds.
 - **A fossil lasts until Monday 00:00 UTC**, unless it wears out first (the table above) or
   its floor fills up: 60 at most, past which the oldest crumbles.
 

@@ -21,6 +21,8 @@ export const SPRING = 24;
 export const SLIDE = 16;
 /** Half a climber's width. */
 export const BODY = 0.5;
+/** From the foot of a climber's spring to the top of their head. */
+export const TALL = 2.6;
 /** A fossil's top is this far under the feet of who made it. */
 export const SET_UNDER = 0.6;
 
@@ -34,6 +36,7 @@ export type Stone = { id: number; x: number; y: number; pose: Pose; left: number
 /** A ledge of the tower itself: its middle, its top. */
 export type Ledge = [x: number, y: number];
 export const LEDGE_HALF = 1.3;
+export const LEDGE_THICK = 0.55;
 /** One floor as it stands. `v` goes up with each change. */
 export type Floor = { n: number; v: number; ledges: Ledge[]; stones: Stone[] };
 export type TowerChart = { top: number; stones: number; ends: number };
@@ -60,11 +63,25 @@ export type Climber = { x: number; y: number; vy: number };
 /** What the feet came down on. */
 export type Landing = { on: 'ledge' } | { on: 'stone'; stone: Stone } | null;
 
-/** `dt` seconds on, sliding towards `tx`. Everything is solid from above only. */
+/**
+ * `dt` seconds on, sliding towards `tx`. Fossils and the foot of each floor are
+ * solid from above only; a ledge of the tower is solid all round.
+ */
 export function climb(c: Climber, tx: number, dt: number, floors: Iterable<Floor>): { c: Climber; landing: Landing } {
-  const x = Math.max(BODY, Math.min(TOWER_W - BODY, c.x + Math.max(-SLIDE * dt, Math.min(SLIDE * dt, tx - c.x))));
+  let x = Math.max(BODY, Math.min(TOWER_W - BODY, c.x + Math.max(-SLIDE * dt, Math.min(SLIDE * dt, tx - c.x))));
   const vy = c.vy - GRAVITY * dt;
   const y = c.y + ((c.vy + vy) / 2) * dt;
+  const reach = LEDGE_HALF + BODY * 0.7;
+  const all = [...floors];
+  for (const [lx, ly] of all.flatMap((f) => f.ledges)) {
+    const under = ly - LEDGE_THICK;
+    if (c.y < ly - 1e-6 && c.y + TALL > under + 1e-6) {
+      // Beside it: it is a wall.
+      if (Math.abs(c.x - lx) >= reach && Math.abs(x - lx) < reach) x = lx + Math.sign(c.x - lx) * reach;
+    } else if (vy > 0 && c.y + TALL <= under + 1e-6 && y + TALL > under && Math.abs(x - lx) < reach) {
+      return { c: { x, y: under - TALL, vy: 0 }, landing: null };
+    }
+  }
   if (vy > 0) return { c: { x, y, vy }, landing: null };
   let top = -Infinity;
   let landing: Landing = null;
@@ -75,7 +92,7 @@ export function climb(c: Climber, tx: number, dt: number, floors: Iterable<Floor
   };
   const foot = footOf(floorOf(c.y + 1e-6));
   if (meets(foot, x, 1)) consider(foot, { on: 'ledge' });
-  for (const f of floors) {
+  for (const f of all) {
     for (const [lx, ly] of f.ledges) if (meets(ly, lx, LEDGE_HALF)) consider(ly, { on: 'ledge' });
     for (const s of f.stones) if (meets(s.y, s.x, HALF[s.pose])) consider(s.y, { on: 'stone', stone: s });
   }

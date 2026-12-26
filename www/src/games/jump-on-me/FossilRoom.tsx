@@ -348,7 +348,7 @@ function Tower({ card, state, me, world, avatarOf, nameOf, now, send }: TowerPro
         if ((s.lives[id] ?? 0) > 0) others.push(headOf(id, o.x, o.y, o.hit));
       }
       draw(g, cw, ch, {
-        floors: w.floors.values(),
+        floors: [...w.floors.values()],
         cam,
         me: me in s.lives && (lives > 0 || over) ? { ...headOf(me, mine.x, mine.y, hit), vy: mine.vy, set: over ? Math.min(1, (t - over.at) / 350) : 0 } : null,
         others,
