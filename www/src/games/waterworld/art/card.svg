@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90" width="120" height="90">
+  <!--
+    Waterworld, hub card illustration.
+    Style: docs/design/ui-guidelines.md 6 · mechanics: docs/design/illustrations.md
+
+    A swimmer leaps from the last of a string of little islands, each one a
+    player who drowned there, towards a chest glinting under the water.
+  -->
+  <defs>
+    <linearGradient id="sea" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#0B5C8A"/></linearGradient>
+    <g id="isle"><ellipse rx="15" ry="10" fill="#fff" opacity="0.45"/><ellipse rx="12" ry="7.500" fill="#F5D79A" stroke="#8A5A22" stroke-width="1.500"/></g>
+  </defs>
+  <rect width="120" height="90" fill="url(#sea)"/>
+  <g fill="none" stroke="#fff" stroke-width="1.500" stroke-linecap="round" opacity="0.45">
+    <path d="M6 14 q4 -4 8 0 t8 0 M52 10 q4 -4 8 0 t8 0 M92 42 q4 -4 8 0 t8 0 M44 80 q4 -4 8 0 t8 0 M6 48 q3 -3 6 0 t6 0 M66 30 q3 -3 6 0 t6 0"/>
+  </g>
+  <use href="#isle" transform="translate(20 74) scale(1.150)"/>
+  <use href="#isle" transform="translate(42 54)"/>
+  <g stroke="#1B2A38" stroke-width="1.500">
+    <circle cx="17" cy="70" r="6" fill="#FF8A3D"/><circle cx="26" cy="73" r="5" fill="#B08CFF"/><circle cx="42" cy="51" r="6" fill="#6EDB7A"/>
+  </g>
+  <g stroke="#1B2A38" stroke-width="1.300" stroke-linecap="round" fill="none">
+    <path d="M14.500 69 l2 2 m0 -2 l-2 2 M18.500 69 l2 2 m0 -2 l-2 2 M39.500 50 l2 2 m0 -2 l-2 2 M43.500 50 l2 2 m0 -2 l-2 2 M24 72 l1.500 1.500 m0 -1.500 l-1.500 1.500 M27.500 72 l1.500 1.500 m0 -1.500 l-1.500 1.500"/>
+  </g>
+  <path d="M50 44 Q58 26 72 34" fill="none" stroke="#fff" stroke-width="1.800" stroke-dasharray="1 4" stroke-linecap="round"/>
+  <g stroke="#1B2A38" stroke-width="1.800" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M72 38 l-9 4 M74 42 l-7 6 M80 34 l9 -5 M83 38 l9 1" stroke="#FFD93D" stroke-width="4"/>
+    <circle cx="77" cy="37" r="8.500" fill="#FFD93D"/>
+    <circle cx="75" cy="35" r="1.300" fill="#1B2A38"/><circle cx="81" cy="35" r="1.300" fill="#1B2A38"/><path d="M75.500 39.500 q2.500 3 5 0" fill="none"/>
+  </g>
+  <g transform="translate(88 62)">
+    <circle cx="11" cy="10" r="17" fill="#FFE27A" opacity="0.350"/>
+    <path d="M0 8 Q0 1 7 1 H15 Q22 1 22 8 V19 H0Z" fill="#B4672B" stroke="#3B1D0A" stroke-width="1.800"/><path d="M0 9 H22" stroke="#3B1D0A" stroke-width="1.800"/><rect x="8.500" y="6.500" width="5" height="6" rx="1" fill="#FFD95A" stroke="#3B1D0A" stroke-width="1.200"/>
+    <path d="M-5 -4 l3 3 M27 -4 l-3 3 M11 -9 v4" stroke="#FFE27A" stroke-width="2" stroke-linecap="round"/>
+  </g>
+</svg>

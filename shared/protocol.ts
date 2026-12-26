@@ -1,6 +1,7 @@
 import { PLAYERS } from './players';
 import type { FighterAction, FighterBeat, FighterSeat } from './tapFighter';
 import type { Ball as OrbitBall } from './orbitHop';
+import type { Islet, SeaChart, SeaChunk, WaterMode } from './waterworld';
 import type { Board as OrbiBoard, OrbiMode } from './orbicube';
 
 /**
@@ -151,6 +152,8 @@ export type ClientMessage =
         /** Orbicube's mode and whether it has no time limit (orbicube.md §3), sanitised by
          *  `normaliseOrbiMode` and `normaliseOrbiEndless`. */
         orbi?: { mode?: string; endless?: boolean };
+        /** Waterworld's mode and start (waterworld.md §2), sanitised by `normaliseWaterOptions`. */
+        water?: { mode?: string; start?: string | [number, number] };
         /**
          * Solo test mode — start with one player, for looking at a game rather than
          * playing it. Set by a browser that has signed into the admin centre; the
@@ -458,6 +461,16 @@ export type ClientMessage =
   | { t: 'orbi-undo'; d: { roundId: number; n: number; puzzle: number } }
   /** Orbicube: the host ends a round without a time limit. */
   | { t: 'orbi-end'; d: { roundId: number } }
+  /** Waterworld: the lobby asks for the week's chart (waterworld.md §6). */
+  | { t: 'water-map'; d: Record<string, never> }
+  /** Waterworld: the chunks in my view, with the version I have of each. */
+  | { t: 'water-look'; d: { roundId: number; chunks: [cx: number, cy: number, v?: number][] } }
+  /** Waterworld: where I am, relayed to the room. */
+  | { t: 'water-at'; d: { roundId: number; x: number; y: number } }
+  /** Waterworld: I touch the treasure at this cell. */
+  | { t: 'water-take'; d: { roundId: number; x: number; y: number } }
+  /** Waterworld: I drown here. */
+  | { t: 'water-drown'; d: { roundId: number; x: number; y: number } }
   /** Popcorn: how many I have caught so far (popcorn.md §6). */
   | { t: 'popcorn-count'; d: { roundId: number; caught: number } }
   | { t: 'tentacules-let-go'; d: { roundId: number; arms: number[] } }
@@ -1492,6 +1505,15 @@ export type ServerMessage =
   | { t: 'core-breaker'; s: number; d: CoreState }
   | { t: 'color-bazar'; s: number; d: BazarState }
   | { t: 'orbicube'; s: number; d: OrbiState }
+  | { t: 'waterworld'; s: number; d: WaterState }
+  /** Waterworld: the week's chart, or null if the sea cannot be reached. */
+  | { t: 'water-map'; s: number; d: { chart: SeaChart | null } }
+  /** Waterworld: these chunks, whole, in place of what the phone had. */
+  | { t: 'water-chunks'; s: number; d: { roundId: number; chunks: SeaChunk[] } }
+  | { t: 'water-at'; s: number; d: { roundId: number; id: PlayerId; x: number; y: number } }
+  /** Waterworld: a treasure is gone; `by` is null when another room had it first. A chest (1) leaves a lighthouse. */
+  | { t: 'water-taken'; s: number; d: { roundId: number; x: number; y: number; kind: 0 | 1 | null; by: PlayerId | null } }
+  | { t: 'water-islet'; s: number; d: { roundId: number; islet: Islet; by: PlayerId } }
   /** A shot, relayed for every phone to draw: fired by `id` at round time `at`. */
   | { t: 'core-shot'; s: number; d: CoreShot }
   /** Gravity Shooter: the shooter's missile, turning as they aim — relayed, never stored. */
@@ -2279,6 +2301,11 @@ const CLIENT_TYPES = new Set([
   'orbi-reset',
   'orbi-undo',
   'orbi-end',
+  'water-map',
+  'water-look',
+  'water-at',
+  'water-take',
+  'water-drown',
   'orbit-height',
   'orbit-ball',
   'tale-pick',
@@ -4636,6 +4663,39 @@ export type BeachState = {
   solo: boolean;
   winner: PlayerId | null;
   winners: PlayerId[];
+};
+
+/* ── Waterworld ────────────────────────────────────────────────────────────────
+ * Spec: docs/specs/games/waterworld.md
+ *
+ * One sea for every room, held by `Boards`; the round is the room's. Each phone
+ * swims its own swimmer.
+ */
+
+export const WATER_MIN_PLAYERS = PLAYERS.waterworld[0];
+export const WATER_MAX_PLAYERS = PLAYERS.waterworld[1];
+export const WATER_COUNTDOWN_MS = 3000;
+/** How often a room asks what the others changed where it looks. */
+export const WATER_SYNC_MS = 6000;
+
+export type WaterState = {
+  roundId: number;
+  phase: 'playing' | 'done';
+  mode: WaterMode;
+  /** Which week's sea (`weekOf`): a round keeps its own to the end. */
+  week: number;
+  start: [x: number, y: number];
+  startsAt: number;
+  endsAt: number;
+  lives: Record<PlayerId, number>;
+  pearls: Record<PlayerId, number>;
+  chests: Record<PlayerId, number>;
+  /** The furthest from the start each has drowned, in cells. */
+  far: Record<PlayerId, number>;
+  /** Islets each has left. */
+  islets: Record<PlayerId, number>;
+  solo: boolean;
+  winner: PlayerId | null;
 };
 
 /* ── Orbit Hop ─────────────────────────────────────────────────────────────────

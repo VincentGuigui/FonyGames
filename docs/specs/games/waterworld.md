@@ -9,7 +9,7 @@
 | **Round length** | 90 s at most |
 | **Inputs** | touch |
 | **Accent colour** | `#22D3EE` |
-| **Status** | 📝 draft — spec only, no build scheduled |
+| **Status** | 🚧 building — lobby, countdown, round and results work |
 
 ## 1. Pitch
 
@@ -21,14 +21,15 @@ treasures. On Monday the sea takes it all back.
 ## 2. Core loop
 
 1. Pick a start: the home island, or any **lighthouse** (§2.2).
-2. Drag to steer. On land breath refills; in the water it drains.
+2. Drag to steer. On land breath refills; in the water it drains (5 s, about 20 cells).
 3. Out of breath, the avatar drowns and **becomes an islet**, for everyone, all week.
 4. A treasure belongs to the first to touch it, worldwide.
-5. The round ends for a player when they drown or at 90 s; results when all are done.
+5. The next life starts over from the same place: **three lives**, so an early drowning is
+   not a round spent watching.
+6. Results at 90 s, or once everybody is out of lives.
 
-**Win condition:** most treasure in the room; equal, the furthest from the start.
-**Scoring:** a pearl 1, a chest 10. An islet that carries a stranger later is shown as a
-count, never as points: they come after the round.
+**Win condition:** most treasure in the room; equal, the furthest drowning from the start.
+**Scoring:** a pearl 1, a chest 10.
 
 ### 2.1 The world
 
@@ -42,7 +43,7 @@ count, never as points: they come after the round.
 ### 2.2 Lighthouses: why the world keeps growing
 
 A round is short, so a swimmer has a range: 90 s at 4 cells/s is 360 cells. Simulated
-with players heading at random (breath 12 cells, a chest in one chunk of four):
+with players heading at random (breath 12 cells, a chest in one chunk of four, one life each):
 
 | Games in the week | Furthest, start at the centre only | Furthest, with lighthouses |
 | --- | --- | --- |
@@ -61,7 +62,8 @@ Two consequences:
 - Chests that far apart are found in 1–4 games of a hundred. **Pearls**, far more common,
   are what most rounds are about.
 - Even with lighthouses, up to two thirds of random starts in a busy week run out of time
-  on known ground. The start picker offers the lighthouses nearest open water first.
+  on known ground. So the start offered by default is the one with the fewest islets
+  around it, the latest lighthouse among equals.
 
 ## 3. Modes / variations
 
@@ -72,15 +74,17 @@ Two consequences:
 
 ## 4. Screens
 
-Lobby → start picker (a map of the week's islets) → countdown → round → results.
+Lobby → countdown → round → results.
+
+- **Lobby:** the host picks the mode and the room's start: least explored, home, or a
+  lighthouse tapped on the map. The map shows where the week's islets are, with the count
+  of islets, pearls and chests and the days left.
 
 - **Round:** seen from above, about 15 cells across. Breath is a ring round the avatar.
   A signed islet (§10) shows its maker's avatar, and their name in small print; the others
-  are bare. An arrow at the edge points to the nearest
-  lighthouse.
-- **Results:** the room's treasure, then the map with the room's new islets lit.
-- **Hub card or lobby:** the week's islets, treasures and furthest point, and the time to
-  the next tide.
+  are bare. A chest at the edge points to the nearest one known.
+- **Results:** the room's treasure, and how many islets it leaves to the world.
+- **Changing one's name**, in any lobby, says that other players will see it.
 
 ## 5. Inputs & sensors
 
@@ -94,16 +98,20 @@ Each phone simulates its own swimmer; the room's referee checks it. The world is
 
 | Message | Direction | Payload | Meaning |
 | --- | --- | --- | --- |
-| `water-look` | client → server | `{roundId, chunks[]}` | The chunks coming into view |
-| `water-chunks` | server → client | `{chunks[]}` | Their islets and treasures left |
-| `water-at` | client → server | `{roundId, x, y}` | Where I am, 5 a second, relayed to the room |
+| `water-map` | both ways | `{chart}` | The lobby's map; null when the sea is out of reach |
+| `water-look` | client → server | `{roundId, chunks[]}` | The chunks in view, with the version held |
+| `water-chunks` | server → client(s) | `{chunks[]}` | Those that changed: islets, lighthouses, treasures left |
+| `water-at` | both ways | `{roundId, x, y}` | Where I am, 5 a second, relayed to the room |
 | `water-take` | client → server | `{roundId, x, y}` | I touch a treasure |
 | `water-drown` | client → server | `{roundId, x, y}` | I drown here |
-| `water-world` | server → clients | `{islets[], taken[]}` | What changed in sight, from any room |
+| `water-taken` · `water-islet` | server → clients | `{x, y, kind, by}` · `{islet, by}` | What the room itself just did |
+| `waterworld` | server → clients | the round | Lives, treasure, distances, winner |
 
+- **Other rooms** show up within 6 seconds: the room asks for what changed where its
+  players are looking. Positions are kept in memory, not stored.
 - **The seed never leaves the server**: with it, a phone would know every treasure.
 - Two rooms touching one treasure: the world's store decides, the later one sees it gone.
-- **Load:** about one write per game and a few reads per chunk seen. An islet is some
+- **Load:** a few writes per life and a few reads per chunk seen. An islet is some
   20 bytes, or 60 when signed, so 100,000 games are a few megabytes.
 - **Reset:** a new week is a new object; the old one empties itself a day later.
 
@@ -111,16 +119,17 @@ Each phone simulates its own swimmer; the room's referee checks it. The world is
 
 | Case | Behaviour |
 | --- | --- |
-| Player leaves or drops mid-round | They drown where last seen: an islet all the same |
-| Drowning on an islet or beside one | It grows by a cell rather than stacking |
-| The world's store is unreachable | The round is played on the chunks already seen, and leaves nothing |
-| The week turns mid-round | The round ends on the old sea and leaves nothing |
+| Player leaves or drops mid-round | They leave nothing, and no longer hold the round |
+| Drowning against a shore | A life lost, but no islet: they never stack |
+| The world's store is unreachable | The round is played on open water and leaves nothing |
+| The week turns mid-round | The round ends on the old sea |
 
 ## 8. Anti-cheat
 
-- Speed and breath are checked by the referee between two `water-at`: a leap too far is
-  refused, and the player stays where they were.
-- An islet must be within a breath of land. **One per player per round**, so a script
+- Speed is checked by the referee between two `water-at`: a leap too far is refused, and
+  the player drowns where they were last.
+- A treasure is only given to a player beside it.
+- An islet must be within a breath of land. **Three per player per round**, so a script
   paves the sea no faster than people do.
 - Nobody can wall others in: islets help, they never block.
 
@@ -137,9 +146,8 @@ What outlives the room, until the week ends:
   `core/profile.ts` on their phone). A player under a dealt name leaves a bare islet;
 - for each treasure taken, its cell.
 
-No visitor id, no time of day. Before a first round, a player with a name of their own is
-told that everybody will see it on their islet, and may leave a bare one. The hub's privacy
-line has to say it too, and AGENTS.md §7 to list it.
+No visitor id, no time of day. Whoever changes their name is told that other players will
+see it. Names are not filtered, by the maintainer's decision.
 
 ## 11. Accessibility
 
@@ -149,8 +157,6 @@ Land and water differ by texture as well as colour. Breath is a ring and a sound
 ## 12. Open questions
 
 - Breath, speed and pearl density: to be tuned on real thumbs.
-- **Names written by strangers, shown to everybody**: today a name is only seen by its own
-  room. A word filter, and a way to take a name off an islet, are needed before opening.
 
 ## 13. Decided
 

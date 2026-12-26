@@ -238,6 +238,23 @@ import {
   type Orbicube,
 } from './orbicube';
 import {
+  newWatch as newWaterWatch,
+  nextDeadline as waterDeadline,
+  onAt as onWaterAt,
+  onDrown as onWaterDrown,
+  onLook as onWaterLook,
+  onMap as onWaterMap,
+  onPlayerGone as waterPlayerGone,
+  onTake as onWaterTake,
+  startWaterworld,
+  tick as waterTick,
+  toState as waterToState,
+  type Ctx as WaterCtx,
+  type Waterworld,
+} from './waterworld';
+import type { Maker } from '../shared/worlds';
+import type { Islet, SeaChart, SeaChunk } from '../shared/waterworld';
+import {
   nextDeadline as orbitDeadline,
   onBall as onOrbitBall,
   onPlayerGone as orbitPlayerGone,
@@ -636,7 +653,7 @@ export class Room extends DurableObject<Env> {
         });
         return;
       case 'start':
-        await this.#onStart(ws, msg.d.mode, msg.d.drag, msg.d.roles, msg.d.symbols, msg.d.math, msg.d.blink, msg.d.merge, msg.d.tentacules, msg.d.solo === true, msg.d.orbit, msg.d.core, msg.d.orbi);
+        await this.#onStart(ws, msg.d.mode, msg.d.drag, msg.d.roles, msg.d.symbols, msg.d.math, msg.d.blink, msg.d.merge, msg.d.tentacules, msg.d.solo === true, msg.d.orbit, msg.d.core, msg.d.orbi, msg.d.water);
         return;
       case 'tap':
         await this.#onTap(ws, msg.d);
@@ -873,6 +890,31 @@ export class Room extends DurableObject<Env> {
       case 'bazar-tap': {
         const id = this.#idOf(ws);
         if (id) await onBazarTap(this.#bazarCtx(), id, msg.d.roundId, msg.d.index, msg.d.side);
+        return;
+      }
+      case 'water-map': {
+        const id = this.#idOf(ws);
+        if (id) await onWaterMap(this.#waterCtx(), id);
+        return;
+      }
+      case 'water-look': {
+        const id = this.#idOf(ws);
+        if (id) await onWaterLook(this.#waterCtx(), id, msg.d.roundId, msg.d.chunks);
+        return;
+      }
+      case 'water-at': {
+        const id = this.#idOf(ws);
+        if (id) await onWaterAt(this.#waterCtx(), id, msg.d.roundId, msg.d.x, msg.d.y);
+        return;
+      }
+      case 'water-take': {
+        const id = this.#idOf(ws);
+        if (id) await onWaterTake(this.#waterCtx(), id, msg.d.roundId, msg.d.x, msg.d.y);
+        return;
+      }
+      case 'water-drown': {
+        const id = this.#idOf(ws);
+        if (id) await onWaterDrown(this.#waterCtx(), id, msg.d.roundId, msg.d.x, msg.d.y);
         return;
       }
       case 'orbi-turn': {
@@ -1187,6 +1229,12 @@ export class Room extends DurableObject<Env> {
       await this.#rearm();
       return;
     }
+    const swimming = await this.#water();
+    if (swimming && swimming.phase !== 'done' && Date.now() >= waterDeadline(swimming)) {
+      await waterTick(this.#waterCtx());
+      await this.#rearm();
+      return;
+    }
 
     const popping = await this.#popcorn();
     if (popping && popping.phase !== 'done' && Date.now() >= popcornDeadline(popping)) {
@@ -1378,6 +1426,8 @@ export class Room extends DurableObject<Env> {
     core?: unknown,
     /** Orbicube's mode and time limit, sanitised by its referee. */
     orbi?: unknown,
+    /** Waterworld's mode and start, sanitised by `normaliseWaterOptions`. */
+    water?: unknown,
   ): Promise<void> {
     const id = this.#idOf(ws);
     const hostId = (await this.ctx.storage.get<PlayerId>('hostId')) ?? null;
@@ -1450,6 +1500,8 @@ export class Room extends DurableObject<Env> {
     if (bazaring && bazaring.phase !== 'done') return;
     const orbiing = await this.#orbi();
     if (orbiing && orbiing.phase !== 'done') return;
+    const swimming = await this.#water();
+    if (swimming && swimming.phase !== 'done') return;
     const orbiting = await this.#orbit();
     if (orbiting && orbiting.phase !== 'done') return;
     const clashing = await this.#tale();
@@ -1523,6 +1575,7 @@ export class Room extends DurableObject<Env> {
       || mode === 'core'
       || mode === 'bazar'
       || mode === 'orbi'
+      || mode === 'water'
       || mode === 'tale'
       || mode === 'beach'
       || mode === 'orbit'
@@ -1569,6 +1622,7 @@ export class Room extends DurableObject<Env> {
       else if (mode === 'core') started = await startCoreBreaker(this.#coreCtx(), roundId, ids, solo, core);
       else if (mode === 'bazar') started = await startColorBazar(this.#bazarCtx(), roundId, ids, solo);
       else if (mode === 'orbi') started = await startOrbicube(this.#orbiCtx(), roundId, ids, solo, orbi);
+      else if (mode === 'water') started = await startWaterworld(this.#waterCtx(), roundId, ids, solo, water);
       else if (mode === 'orbit') started = await startOrbitHop(this.#orbitCtx(), roundId, ids, solo, orbit);
       else if (mode === 'tale') started = await startTaleClash(this.#taleCtx(), roundId, ids, solo);
       else if (mode === 'beach') started = await startBeachHunt(this.#beachCtx(), roundId, ids, solo);
@@ -1649,7 +1703,7 @@ export class Room extends DurableObject<Env> {
       this.#send(ws, { t: 'error', d: { code: 'bad-message', message: 'Game unavailable' } });
       return;
     }
-    for (const key of ['duel', 'bomb', 'steady', 'rush', 'hunt', 'spill', 'siege', 'sling', 'chase', 'grid', 'squash', 'neon', 'taptap', 'taps100', 'ufo-hunt', 'abduct', 'tiles', 'gravity', 'asteroid', 'color-match', 'color-hunt', 'math', 'tilt', 'scream', 'dark', 'tttt', 'fighter', 'crowd', 'rhino', 'jump', 'blink', 'merge', 'tentacules', 'vortex', 'brick-pong', 'popcorn', 'puff-up', 'core-breaker', 'color-bazar', 'orbicube', 'tale-clash', 'beach-hunt', 'orbit-hop', 'roundId', 'scores', 'lobbyOptions']) {
+    for (const key of ['duel', 'bomb', 'steady', 'rush', 'hunt', 'spill', 'siege', 'sling', 'chase', 'grid', 'squash', 'neon', 'taptap', 'taps100', 'ufo-hunt', 'abduct', 'tiles', 'gravity', 'asteroid', 'color-match', 'color-hunt', 'math', 'tilt', 'scream', 'dark', 'tttt', 'fighter', 'crowd', 'rhino', 'jump', 'blink', 'merge', 'tentacules', 'vortex', 'brick-pong', 'popcorn', 'puff-up', 'core-breaker', 'color-bazar', 'orbicube', 'waterworld', 'tale-clash', 'beach-hunt', 'orbit-hop', 'roundId', 'scores', 'lobbyOptions']) {
       await this.ctx.storage.delete(key);
     }
     await this.#beachCtx().clearDigs();
@@ -2082,6 +2136,49 @@ export class Room extends DurableObject<Env> {
         return { crowd: answer.crowd as [number, number][], milestones: answer.milestones as [number, number][] };
       },
     };
+  }
+
+  async #water(): Promise<Waterworld | null> {
+    return (await this.ctx.storage.get<Waterworld>('waterworld')) ?? null;
+  }
+
+  #waterWatch = newWaterWatch();
+  #waterCtx(): WaterCtx {
+    return {
+      now: () => Date.now(),
+      nextSeq: () => this.#nextSeq(),
+      broadcast: (msg) => this.#broadcast(msg),
+      sendTo: (id, msg) => this.#sendTo(id, msg),
+      load: () => this.#water(),
+      save: (s) => this.ctx.storage.put('waterworld', s),
+      setAlarm: () => this.#rearm(),
+      connected: () => this.#present(),
+      maker: (id) => this.#maker(id),
+      sea: (week) => {
+        const world = this.env.BOARDS.get(this.env.BOARDS.idFromName(`waterworld:${week}`));
+        return {
+          chart: async () => (await world.seaChart(week)) as SeaChart,
+          look: async (asked) => (await world.seaLook(week, asked)) as SeaChunk[],
+          take: async (x, y) => (await world.seaTake(week, x, y)) as 0 | 1 | null,
+          drown: async (x, y, maker) => (await world.seaDrown(week, x, y, maker)) as Islet | null,
+        };
+      },
+      watch: this.#waterWatch,
+    };
+  }
+
+  #sendTo(id: PlayerId, msg: ServerMessage): void {
+    for (const ws of this.ctx.getWebSockets()) if (this.#idOf(ws) === id) this.#send(ws, msg);
+  }
+
+  async #present(): Promise<PlayerId[]> {
+    return [...(await this.#players()).values()].filter((p) => p.connected).map((p) => p.id);
+  }
+
+  /** How a player signs what they leave in a shared world: not at all under a dealt name. */
+  async #maker(id: PlayerId): Promise<Maker> {
+    const p = (await this.#players()).get(id);
+    return p?.named ? { avatar: p.avatar, name: p.name } : null;
   }
 
   async #orbi(): Promise<Orbicube | null> {
@@ -2531,6 +2628,7 @@ export class Room extends DurableObject<Env> {
       resuming.connected = true;
       delete resuming.goneAt;
       if (d.name) resuming.name = sanitiseName(d.name) ?? resuming.name;
+      if (sanitiseName(d.name)) resuming.named = true;
       if (d.avatar) resuming.avatar = sanitiseAvatar(d.avatar) ?? resuming.avatar;
 
       // A seat holds exactly one live connection. Duplicating a browser tab
@@ -2556,6 +2654,7 @@ export class Room extends DurableObject<Env> {
       players.set(id, {
         id,
         name: sanitiseName(d.name) ?? randomName(),
+        named: sanitiseName(d.name) !== null,
         avatar: sanitiseAvatar(d.avatar) ?? randomAvatar(),
         connected: true,
         ready: false,
@@ -2738,6 +2837,12 @@ export class Room extends DurableObject<Env> {
       this.#send(ws, { t: 'orbit-hop', s: this.#nextSeq(), d: orbitToState(orbiting) });
     }
 
+    /* Waterworld: the round as it stands; the phone asks for the sea it sees. */
+    const swimmingBack = await this.#water();
+    if (swimmingBack && swimmingBack.phase !== 'done') {
+      this.#send(ws, { t: 'waterworld', s: this.#nextSeq(), d: waterToState(swimmingBack) });
+    }
+
     /* Orbicube: every board as it stands, so a phone that comes back finds its puzzle. */
     const orbiingBack = await this.#orbi();
     if (orbiingBack && orbiingBack.phase !== 'done') {
@@ -2879,7 +2984,10 @@ export class Room extends DurableObject<Env> {
     const name = sanitiseName(d.name);
     const avatar = sanitiseAvatar(d.avatar);
     if (!name && !avatar) return;
-    if (name) me.name = name;
+    if (name) {
+      me.named = me.named || name !== me.name;
+      me.name = name;
+    }
     if (avatar) me.avatar = avatar;
 
     await this.#savePlayers(players);
@@ -2991,6 +3099,7 @@ export class Room extends DurableObject<Env> {
     // Neon Fall is the same shape as Grid Attack: two fixed seats, and a phone
     // leaving means one of the roles is simply gone — there is no game left.
     await neonPlayerGone(this.#neonCtx(), id);
+    await waterPlayerGone(this.#waterCtx());
     // No #ensureHost here: promoting the moment a socket drops is exactly
     // what stole the host role from anyone who refreshed. The alarm handles
     // it once HOST_GRACE_MS has passed.
@@ -3129,6 +3238,8 @@ export class Room extends DurableObject<Env> {
     if (bazaring && bazaring.phase !== 'done') return bazarDeadline(bazaring);
     const orbiing = await this.#orbi();
     if (orbiing && orbiing.phase !== 'done') return orbiDeadline(orbiing);
+    const swimming = await this.#water();
+    if (swimming && swimming.phase !== 'done') return waterDeadline(swimming);
 
     const orbiting = await this.#orbit();
     if (orbiting && orbiting.phase !== 'done') return orbitDeadline(orbiting);
@@ -3243,4 +3354,5 @@ export class Room extends DurableObject<Env> {
 }
 
 /** Player plus the drop timestamp, which never goes on the wire. */
-type StoredPlayer = Player & { goneAt?: number };
+/** `named`: they chose their name, rather than being dealt one. */
+type StoredPlayer = Player & { goneAt?: number; named?: boolean };

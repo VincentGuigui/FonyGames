@@ -65,6 +65,7 @@ export default defineConfig({
         'core-breaker': 'www/core-breaker/index.html',
         'color-bazar': 'www/color-bazar/index.html',
         orbicube: 'www/orbicube/index.html',
+        waterworld: 'www/waterworld/index.html',
         'tale-clash': 'www/tale-clash/index.html',
         'beach-hunt': 'www/beach-hunt/index.html',
         'orbit-hop': 'www/orbit-hop/index.html',

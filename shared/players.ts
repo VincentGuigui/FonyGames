@@ -80,6 +80,7 @@ export const PLAYERS = {
   'core-breaker': [1, 8],
   'color-bazar': [2, 8],
   orbicube: [1, 8],
+  waterworld: [1, 8],
 } as const satisfies Record<string, PlayerLimits>;
 
 export type GameSlug = keyof typeof PLAYERS;
@@ -111,6 +112,7 @@ const GAME_OF_MODE: Record<string, GameSlug> = {
   core: 'core-breaker',
   bazar: 'color-bazar',
   orbi: 'orbicube',
+  water: 'waterworld',
 };
 
 export const MODE_GAMES: readonly GameSlug[] = Object.values(GAME_OF_MODE);

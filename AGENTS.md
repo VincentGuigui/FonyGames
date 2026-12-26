@@ -187,9 +187,9 @@ them ([commits.md](./docs/conventions/commits.md) §Rules 6).
 
 - No native app, no store distribution.
 - No personal data stored server-side beyond a room's lifetime, other than the
-  bounded, disclosed record in [analytics.md](./docs/specs/analytics.md) §1 (a
-  visitor id, an optional nickname, city/country — never the IP). Sensor
-  readings never leave the room they are played in.
+  bounded, disclosed record in [analytics.md](./docs/specs/analytics.md) §1 (visitor
+  id, nickname, city/country — never the IP) and the week's signed traces in
+  [shared worlds](./docs/specs/games/waterworld.md) (§10). Sensor readings never leave their room.
 - No mechanic that encourages violently swinging a phone or moving unsafely in
   traffic. "Bump" is a gentle tap of two phones; safety copy is mandatory in
   motion and GPS games. **One throwing game is allowed by explicit maintainer
