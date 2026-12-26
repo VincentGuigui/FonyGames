@@ -1,5 +1,6 @@
 import { FLOOR_H, FOSSIL_LIVES, SET_UNDER, SPRING_USES, TOWER_W, climb, floorOf, footOf, taken, trapAllowed, type Climber, type Floor, type Stone } from '../shared/fossils';
 import { type Store } from '../shared/worlds';
+import { NEUTRAL, coilFrame } from '../www/src/games/jump-on-me/coil';
 import { STONES_MAX, ledgesOf, lookFloors, openFloor, setStone, towerChart, useStone } from './tower';
 
 /** Jump on Me's tower and climber. Spec: docs/specs/games/jump-on-me.md §2 */
@@ -107,6 +108,9 @@ for (; (await towerChart(solo, 0)).top === 0 && lives < 100; lives++) {
 }
 check('by one person, in a handful of rounds', lives <= 5 * FOSSIL_LIVES && footOf(1) === FLOOR_H, lives);
 console.log(`  (${lives} lives, ${FOSSIL_LIVES} a round)`);
+
+console.log('\nthe spring (§4)');
+check('squashed by a landing, flung open, then at rest', coilFrame(30) === 0 && coilFrame(199) === 9 && coilFrame(900) === NEUTRAL && coilFrame(-5) === NEUTRAL);
 
 if (failures > 0) throw new Error(`${failures} of ${checks} check(s) failed`);
 console.log(`\nall passed (${checks} checks)`);

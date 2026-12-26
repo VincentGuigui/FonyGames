@@ -3,12 +3,14 @@ import { BODY, HALF, LEDGE_HALF, TOWER_W, floorOf, footOf, type Floor, type Pose
 import stepUrl from './art/step.svg?url&no-inline';
 import springUrl from './art/spring.svg?url&no-inline';
 import trapUrl from './art/trap.svg?url&no-inline';
-import coilUrl from './art/coil.svg?url&no-inline';
+import coilUrl from './art/coil.png?url&no-inline';
+import { COIL_FOOT, COIL_FRAMES, COIL_W, coilFrame } from './coil';
 
 /** Jump on Me on canvas: the tower seen from the side. Spec: docs/specs/games/jump-on-me.md §4 */
 
 const POSE_ART: Record<Pose, ReturnType<typeof art>> = { step: art(stepUrl), spring: art(springUrl), trap: art(trapUrl) };
-const coilArt = art(coilUrl);
+const coil = new Image();
+coil.src = coilUrl;
 export const POSE_URL: Record<Pose, string> = { step: stepUrl, spring: springUrl, trap: trapUrl };
 
 export type Head = { x: number; y: number; avatar: string; name: string; /** When they last landed, on the clock of `t`. */ hit: number };
@@ -132,9 +134,9 @@ export function draw(g: CanvasRenderingContext2D, w: number, h: number, s: Scene
 
   for (const o of s.others) if (shown(o.y)) {
     g.globalAlpha = 0.6;
-    head(g, o, sx(o.x), sy(o.y), u, s.t, dpr);
+    const top = head(g, o, sx(o.x), sy(o.y), u, s.t);
     g.globalAlpha = 1;
-    label(g, o.name, sx(o.x), sy(o.y) - u * 2.5, Math.max(9, u * 0.36));
+    label(g, o.name, sx(o.x), top - u * 0.3, Math.max(9, u * 0.36));
   }
   if (s.me) {
     const { me } = s;
@@ -144,7 +146,7 @@ export function draw(g: CanvasRenderingContext2D, w: number, h: number, s: Scene
     g.translate(sx(me.x), sy(me.y));
     g.scale(1 - k, 1 + k);
     g.globalAlpha = 1 - me.set;
-    head(g, me, 0, 0, u, s.t, dpr);
+    head(g, me, 0, 0, u, s.t);
     g.restore();
   }
 }
@@ -161,19 +163,15 @@ function fossil(g: CanvasRenderingContext2D, q: Stone, x: number, y: number, u: 
   if (q.name) label(g, q.name, x, y + tall + u * 0.25, Math.max(8, u * 0.32));
 }
 
-/** How long a climber's spring takes to open again, in ms. */
-const REBOUND_MS = 220;
-
-/** A climber on their spring, its foot at (x, y): flattened by the landing, then thrown open. */
-function head(g: CanvasRenderingContext2D, p: Head, x: number, y: number, u: number, t: number, dpr: number): void {
-  const since = Math.min(1, Math.max(0, (t - p.hit) / REBOUND_MS));
-  const open = 0.25 + 0.75 * Math.sin((since * Math.PI) / 2) + 0.35 * Math.sin(since * Math.PI) * since;
-  const w = u * 0.95;
-  const s = coilArt.at(w, dpr);
-  const tall = (s ? (w * s.h) / s.w : u * 0.8) * open;
-  if (s) g.drawImage(s.source, x - w / 2, y - tall, w, tall);
+/** A climber on their spring, its foot at (x, y). Returns the height their head tops out at. */
+function head(g: CanvasRenderingContext2D, p: Head, x: number, y: number, u: number, t: number): number {
+  const f = COIL_FRAMES[coilFrame(t - p.hit)]!;
+  const k = (u * 0.6) / COIL_W;
+  const tall = (COIL_FOOT - f[1]) * k;
+  if (coil.naturalWidth > 0) g.drawImage(coil, f[0] - COIL_W / 2, f[1], COIL_W, COIL_FOOT - f[1], x - (COIL_W * k) / 2, y - tall, COIL_W * k, tall);
   const size = BODY * 2.8 * u;
   g.font = `${size}px system-ui, sans-serif`;
   g.fillStyle = '#000';
   g.fillText(p.avatar, x, y - tall - size * 0.42);
+  return y - tall - size;
 }

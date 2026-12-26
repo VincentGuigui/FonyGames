@@ -92,10 +92,11 @@ function jumpOnMe() {
     ...stone('spring', 0.9, '🐙', 63, 63),
     ...stone('trap', 0.9, '🐸', 100, 45),
     ...stone('step', 1.1, '🐧', 22, 10),
-    '<path d="M64 60 V50" stroke="#fff" stroke-width="1.500" stroke-dasharray="0.100 4" stroke-linecap="round"/>',
+    '<path d="M64 60 V55" stroke="#fff" stroke-width="1.500" stroke-dasharray="0.100 4" stroke-linecap="round"/>',
     // The climber, on a spring of their own.
-    sprite('jump-on-me', 'coil', 64, 40, 15),
-    emoji('🦊', 64, 22, 27),
+    // The sheet's fifth drawing, the spring at rest (jump-on-me/coil.ts).
+    `<svg x="58.500" y="26" width="11" height="25.200" viewBox="555 392 108 247"><image width="1344" height="756" href="data:image/png;base64,${readFileSync(join(GAMES, 'jump-on-me/art/coil.png')).toString('base64')}"/></svg>`,
+    emoji('🦊', 64, 15, 27),
   ].join('\n');
 }
 

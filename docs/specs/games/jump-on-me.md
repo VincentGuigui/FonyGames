@@ -61,7 +61,8 @@ would leave them jumping on the ground, with nothing to fall from.
 ## 4. Screens
 
 Lobby → countdown → round → results. The lobby says how high the week's tower stands. The
-round is a side view of avatars on a small spring, flattened at each landing, that follows the climber upwards only; the others of the room are
+round is a side view of avatars on a spring (`art/coil.png`, ten drawings), squashed at each
+landing then flung open, that follows the climber upwards only; the others of the room are
 ghosts, and whoever is out of lives follows the highest. A signed fossil shows its maker's
 avatar in stone and their name in small print. Results say how many fossils the room leaves.
 
