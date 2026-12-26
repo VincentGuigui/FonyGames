@@ -9,7 +9,7 @@
 | **Round length** | 45–60 s |
 | **Inputs** | touch |
 | **Accent colour** | `#D6A35C` |
-| **Status** | 📝 draft — awaiting approval |
+| **Status** | 📝 draft — spec only, no build scheduled |
 
 ## 1. Pitch
 
@@ -59,8 +59,8 @@ Touch: slide to steer. No permission, no fallback needed.
 
 ## 6. Networking
 
-Each phone simulates its own climber. The tower is a Durable Object shared by all rooms,
-one per week, on the same footing as [Waterworld](waterworld.md) §6.
+Each phone simulates its own climber. The tower is stored once for all rooms,
+one per week, wherever [Waterworld](waterworld.md) §12 settles.
 
 | Message | Direction | Payload | Meaning |
 | --- | --- | --- | --- |
@@ -100,4 +100,3 @@ enough.
 ## 12. Open questions
 
 - Floor height, jump height and the share of traps: to be simulated before any build.
-- Same new Durable Object class as Waterworld: the first of the two built pays for it.

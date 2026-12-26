@@ -9,7 +9,7 @@
 | **Round length** | 90 s at most |
 | **Inputs** | touch |
 | **Accent colour** | `#22D3EE` |
-| **Status** | 📝 draft — awaiting approval |
+| **Status** | 📝 draft — spec only, no build scheduled |
 
 ## 1. Pitch
 
@@ -87,9 +87,8 @@ Touch: drag anywhere to steer. No permission, no fallback needed.
 
 ## 6. Networking
 
-Each phone simulates its own swimmer; the room's referee checks it. The world is one more
-Durable Object, one per week, as `Boards` already is one object for all rooms
-([../../realtime-server.md](../../realtime-server.md)). A phone only ever talks to its room.
+Each phone simulates its own swimmer; the room's referee checks it. The world is
+stored once for all rooms (§12). A phone only ever talks to its room.
 
 | Message | Direction | Payload | Meaning |
 | --- | --- | --- | --- |
@@ -101,10 +100,10 @@ Durable Object, one per week, as `Boards` already is one object for all rooms
 | `water-world` | server → clients | `{islets[], taken[]}` | What changed in sight, from any room |
 
 - **The seed never leaves the server**: with it, a phone would know every treasure.
-- Two rooms touching one treasure: the world object decides, the later one sees it gone.
+- Two rooms touching one treasure: the world's store decides, the later one sees it gone.
 - **Load:** about one write per game and a few reads per chunk seen. An islet is some
   20 bytes, so 100,000 games are a few megabytes.
-- **Reset:** a new week is a new object; the old one empties itself a day later.
+- **Reset:** the week is part of the world's key; the old one is erased a day later.
 
 ## 7. Failure & edge cases
 
@@ -112,7 +111,7 @@ Durable Object, one per week, as `Boards` already is one object for all rooms
 | --- | --- |
 | Player leaves or drops mid-round | They drown where last seen: an islet all the same |
 | Drowning on an islet or beside one | It grows by a cell rather than stacking |
-| The world object is unreachable | The round is played on the chunks already seen, and leaves nothing |
+| The world's store is unreachable | The round is played on the chunks already seen, and leaves nothing |
 | The week turns mid-round | The round ends on the old sea and leaves nothing |
 
 ## 8. Anti-cheat
@@ -140,7 +139,21 @@ Land and water differ by texture as well as colour. Breath is a ring and a sound
 
 ## 12. Open questions
 
-- **The name** is that of a 1995 film. Another one would be safer for a public game.
 - Breath, speed and pearl density: to be tuned on real thumbs.
-- A new Durable Object class is needed, and its storage choice is irreversible once
-  deployed (`wrangler.jsonc`).
+- **Where the world is stored**, either way behind the room, so the game is the same:
+
+| | Durable Object (`Boards`, one per week) | MySQL, through a PHP endpoint |
+| --- | --- | --- |
+| New infrastructure | None: the class exists, a week is one more object of it | A table, a migration, an endpoint with the Worker's secret, as `api/played.php` |
+| Two rooms on one treasure | One object answers in turn | A unique key on the cell |
+| Islets from other rooms, live | Can be pushed to rooms in play | Seen at the next read |
+| Reading a chunk mid-swim | Inside Cloudflare | HTTPS to the web host: chunks have to be fetched well ahead |
+| When it is down | The rooms most likely are too | Rooms play on, on a sea that no longer updates |
+| Looking at it, cleaning it | Needs an admin route of its own | The admin centre already reads this database |
+| Rule to change | None | [../../database.md](../../database.md) §1 keeps game state out of MySQL |
+
+## 13. Decided
+
+- Everybody shares one sea; rooms play at the same time.
+- Starts are the home island and the lighthouses (§2.2).
+- The name stays Waterworld, knowing it is that of a 1995 film.
