@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90" width="120" height="90">
+  <!--
+    Fossils, hub card illustration.
+    Style: docs/design/ui-guidelines.md 6 · mechanics: docs/design/illustrations.md
+
+    A climber leaps up a tower of players turned to stone, each in the pose
+    they chose: arms out, a springboard, spikes.
+  -->
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4B2E63"/><stop offset="1" stop-color="#D6A35C"/></linearGradient></defs>
+  <rect width="120" height="90" fill="url(#sky)"/>
+  <path d="M24 0 H96 V90 H24Z" fill="#8A6238"/>
+  <g stroke="#6B4925" stroke-width="1.500" fill="none"><path d="M24 14 H96 M24 32 H96 M24 50 H96 M24 68 H96 M42 0 V14 M74 0 V14 M58 14 V32 M88 14 V32 M36 32 V50 M70 32 V50 M54 50 V68 M84 50 V68 M40 68 V90 M72 68 V90"/></g>
+  <g stroke="#3B2A18" stroke-width="1.800" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(44 77)"><path d="M-15 -7 H15 V-3 H-15Z" fill="#CFC4B2"/><circle cy="3" r="6.500" fill="#B9AE9C"/><path d="M-3.500 1.500 l2 2 m0 -2 l-2 2 M1.500 1.500 l2 2 m0 -2 l-2 2 M-2 6.500 h4" fill="none" stroke-width="1.200"/></g>
+    <g transform="translate(76 64)"><path d="M-9 14 l18 3 M9 12 l-18 3" stroke="#5BC98C" stroke-width="2.500"/><path d="M-11 -7 H11 V-3 H-11Z" fill="#8BF0B8"/><circle cy="3" r="6.500" fill="#B9AE9C"/><path d="M-3.500 1.500 l2 2 m0 -2 l-2 2 M1.500 1.500 l2 2 m0 -2 l-2 2 M-2 6.500 h4" fill="none" stroke-width="1.200"/></g>
+    <g transform="translate(38 46)"><path d="M-10 -3 L-7 -11 L-3.500 -4 L0 -12 L3.500 -4 L7 -11 L10 -3Z" fill="#E5604D"/><circle cy="3" r="6.500" fill="#B9AE9C"/><path d="M-3.500 1.500 l2 2 m0 -2 l-2 2 M1.500 1.500 l2 2 m0 -2 l-2 2 M-2 6.500 h4" fill="none" stroke-width="1.200"/></g>
+    <path d="M74 52 Q76 40 70 32" fill="none" stroke="#fff" stroke-dasharray="1 4"/>
+    <g><path d="M60 25 L52 16 M74 25 L83 17 M63 32 L58 40 M71 32 L77 39" stroke="#FFD93D" stroke-width="4"/><circle cx="67" cy="22" r="9" fill="#FFD93D"/><circle cx="64" cy="19.500" r="1.400" fill="#3B2A18" stroke="none"/><circle cx="70.500" cy="19.500" r="1.400" fill="#3B2A18" stroke="none"/><path d="M63.500 24 Q67 29 71 24Z" fill="#fff"/></g>
+  </g>
+</svg>

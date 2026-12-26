@@ -28,7 +28,7 @@ Hop's Infinite mode is its first user ([orbit-hop.md](specs/games/orbit-hop.md)
 above a 2 s sync per playing room.
 
 The same class holds the **worlds every room shares**, one object per game and week
-(`waterworld:<week>`), whose seed never leaves the server and which empties itself a day
+(`waterworld:<week>`, `fossils:<week>`), whose seed never leaves the server and which empties itself a day
 after its week ([waterworld.md](specs/games/waterworld.md) §6).
 
 ### Endpoints

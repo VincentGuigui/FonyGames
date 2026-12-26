@@ -40,6 +40,7 @@ import { CARD as CORE_CARD } from './core-breaker/card';
 import { CARD as COLOR_BAZAR_CARD } from './color-bazar/card';
 import { CARD as ORBICUBE_CARD } from './orbicube/card';
 import { CARD as WATERWORLD_CARD } from './waterworld/card';
+import { CARD as FOSSILS_CARD } from './fossils/card';
 import { CARD as TALE_CLASH_CARD } from './tale-clash/card';
 import { CARD as BEACH_HUNT_CARD } from './beach-hunt/card';
 import { CARD as ORBIT_HOP_CARD } from './orbit-hop/card';
@@ -101,6 +102,7 @@ export const GAMES: GameCard[] = [
   COLOR_BAZAR_CARD,
   ORBICUBE_CARD,
   WATERWORLD_CARD,
+  FOSSILS_CARD,
   TALE_CLASH_CARD,
   BEACH_HUNT_CARD,
   ORBIT_HOP_CARD,

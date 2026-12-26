@@ -1,8 +1,10 @@
 import { DurableObject } from 'cloudflare:workers';
 import { weekEnd, type Maker, type Store } from '../shared/worlds';
+import type { Floor, Pose, TowerChart } from '../shared/fossils';
 import type { Islet, SeaChart, SeaChunk } from '../shared/waterworld';
 import { cleanList, crowdOf, LIVE_TTL_MS, tally, type Live } from './boardsCore';
 import * as sea from './sea';
+import * as tower from './tower';
 
 /**
  * Boards: the one object every room shares, for what spans rooms. Spec:
@@ -56,6 +58,23 @@ export class Boards extends DurableObject {
   async seaDrown(week: number, x: number, y: number, maker: Maker): Promise<Islet | null> {
     await this.#seed(week);
     return sea.drown(this.#store, x, y, maker);
+  }
+
+  async towerChart(week: number): Promise<TowerChart> {
+    return tower.towerChart(this.#store, weekEnd(week));
+  }
+  async towerLook(week: number, asked: [number, number?][]): Promise<Floor[]> {
+    return tower.lookFloors(this.#store, await this.#seed(week), asked);
+  }
+  async towerSet(week: number, x: number, y: number, pose: Pose, maker: Maker): Promise<Floor | null> {
+    return tower.setStone(this.#store, await this.#seed(week), x, y, pose, maker);
+  }
+  async towerUse(week: number, n: number, id: number, maker: Maker): Promise<Floor | null> {
+    return tower.useStone(this.#store, await this.#seed(week), n, id, maker);
+  }
+  async towerOpen(week: number, n: number): Promise<number> {
+    await this.#seed(week);
+    return tower.openFloor(this.#store, n);
   }
 
   /**

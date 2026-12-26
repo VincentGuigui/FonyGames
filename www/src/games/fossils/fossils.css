@@ -1,0 +1,105 @@
+/* Fossils. Spec: docs/specs/games/fossils.md §4 */
+
+.fossils {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+  background: #3b2a18;
+  color: #fff;
+}
+
+.fossils > .statusbar {
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-3);
+}
+
+.fossils__stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.fossils__tower {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fossils__say {
+  position: absolute;
+  top: 16%;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: 88cqw;
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  font-weight: 700;
+  text-align: center;
+  border-radius: var(--radius);
+  background: rgb(42 30 18 / 85%);
+  pointer-events: none;
+}
+
+.fossils__countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-size: 6rem;
+  font-weight: 800;
+  text-shadow: 0 4px 16px #000a;
+  pointer-events: none;
+}
+
+.fossils__poses {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) max(var(--space-3), env(safe-area-inset-bottom));
+}
+
+.fossils__pose {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-height: 72px;
+  padding: var(--space-2);
+  color: #fff;
+  font: inherit;
+  font-size: var(--font-small);
+  font-weight: 700;
+  background: #5a4227;
+  border: 2px solid #8a6238;
+  border-radius: var(--radius);
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.fossils__pose img {
+  height: 32px;
+  pointer-events: none;
+}
+
+.fossils__pose:active {
+  background: #8a6238;
+}
+
+.fossils__pose:disabled {
+  opacity: 0.4;
+}
+
+.fossil-chart {
+  margin: 0;
+  color: var(--color-text-dim);
+}

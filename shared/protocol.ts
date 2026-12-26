@@ -1,6 +1,7 @@
 import { PLAYERS } from './players';
 import type { FighterAction, FighterBeat, FighterSeat } from './tapFighter';
 import type { Ball as OrbitBall } from './orbitHop';
+import type { Floor as FossilFloor, Pose as FossilPose, TowerChart } from './fossils';
 import type { Islet, SeaChart, SeaChunk, WaterMode } from './waterworld';
 import type { Board as OrbiBoard, OrbiMode } from './orbicube';
 
@@ -471,6 +472,16 @@ export type ClientMessage =
   | { t: 'water-take'; d: { roundId: number; x: number; y: number } }
   /** Waterworld: I drown here. */
   | { t: 'water-drown'; d: { roundId: number; x: number; y: number } }
+  /** Fossils: the lobby asks how the week's tower stands (fossils.md §6). */
+  | { t: 'fossil-map'; d: Record<string, never> }
+  /** Fossils: the floors coming into my view. */
+  | { t: 'fossil-look'; d: { roundId: number; floors: number[] } }
+  /** Fossils: where I am, relayed to the room. */
+  | { t: 'fossil-at'; d: { roundId: number; x: number; y: number } }
+  /** Fossils: I turn to stone, its top here. */
+  | { t: 'fossil-set'; d: { roundId: number; x: number; y: number; pose: FossilPose } }
+  /** Fossils: I bounced off this springboard, or this trap caught me. */
+  | { t: 'fossil-use'; d: { roundId: number; floor: number; stone: number; caught: boolean } }
   /** Popcorn: how many I have caught so far (popcorn.md §6). */
   | { t: 'popcorn-count'; d: { roundId: number; caught: number } }
   | { t: 'tentacules-let-go'; d: { roundId: number; arms: number[] } }
@@ -1514,6 +1525,12 @@ export type ServerMessage =
   /** Waterworld: a treasure is gone; `by` is null when another room had it first. A chest (1) leaves a lighthouse. */
   | { t: 'water-taken'; s: number; d: { roundId: number; x: number; y: number; kind: 0 | 1 | null; by: PlayerId | null } }
   | { t: 'water-islet'; s: number; d: { roundId: number; islet: Islet; by: PlayerId } }
+  | { t: 'fossils'; s: number; d: FossilState }
+  /** Fossils: the week's tower, or null if it cannot be reached. */
+  | { t: 'fossil-map'; s: number; d: { chart: TowerChart | null } }
+  /** Fossils: these floors, whole, in place of what the phone had. */
+  | { t: 'fossil-floors'; s: number; d: { roundId: number; floors: FossilFloor[] } }
+  | { t: 'fossil-at'; s: number; d: { roundId: number; id: PlayerId; x: number; y: number } }
   /** A shot, relayed for every phone to draw: fired by `id` at round time `at`. */
   | { t: 'core-shot'; s: number; d: CoreShot }
   /** Gravity Shooter: the shooter's missile, turning as they aim — relayed, never stored. */
@@ -2306,6 +2323,11 @@ const CLIENT_TYPES = new Set([
   'water-at',
   'water-take',
   'water-drown',
+  'fossil-map',
+  'fossil-look',
+  'fossil-at',
+  'fossil-set',
+  'fossil-use',
   'orbit-height',
   'orbit-ball',
   'tale-pick',
@@ -4694,6 +4716,39 @@ export type WaterState = {
   far: Record<PlayerId, number>;
   /** Islets each has left. */
   islets: Record<PlayerId, number>;
+  solo: boolean;
+  winner: PlayerId | null;
+};
+
+/* ── Fossils ───────────────────────────────────────────────────────────────────
+ * Spec: docs/specs/games/fossils.md
+ *
+ * One tower for every room, held by `Boards`; the round is the room's. Each
+ * phone climbs its own climber.
+ */
+
+export const FOSSIL_MIN_PLAYERS = PLAYERS.fossils[0];
+export const FOSSIL_MAX_PLAYERS = PLAYERS.fossils[1];
+export const FOSSIL_COUNTDOWN_MS = 3000;
+/** How often a room asks what the others changed on its floors. */
+export const FOSSIL_SYNC_MS = 6000;
+
+export type FossilState = {
+  roundId: number;
+  phase: 'playing' | 'done';
+  /** Which week's tower (`weekOf`): a round keeps its own to the end. */
+  week: number;
+  /** The floor everybody starts from: the highest open. */
+  floor: number;
+  startsAt: number;
+  endsAt: number;
+  lives: Record<PlayerId, number>;
+  /** The highest each has been, from the ground. */
+  heights: Record<PlayerId, number>;
+  /** When, in ms after the start: the earlier wins a tie. */
+  reachedAt: Record<PlayerId, number>;
+  /** Fossils each has left. */
+  stones: Record<PlayerId, number>;
   solo: boolean;
   winner: PlayerId | null;
 };
