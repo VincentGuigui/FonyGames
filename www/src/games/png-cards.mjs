@@ -92,13 +92,10 @@ function fossils() {
     ...stone('spring', 0.9, '🐙', 63, 63),
     ...stone('trap', 0.9, '🐸', 100, 45),
     ...stone('step', 1.1, '🐧', 22, 10),
-    '<path d="M64 59 V48" stroke="#fff" stroke-width="1.500" stroke-dasharray="0.100 4" stroke-linecap="round"/>',
-    // The climber, stretched by the bounce.
-    '<g transform="translate(64 26) scale(0.920 1.100)">',
-    '<path d="M-5 9 L-7 17 M5 9 L7 17" stroke="#2A1E12" stroke-width="3.500" stroke-linecap="round"/>',
-    disc(0, 0, 13, '#FF8A3D', 'stroke="#2A1E12" stroke-width="1.600"'),
-    emoji('🦊', 0, 0, 19),
-    '</g>',
+    '<path d="M64 60 V50" stroke="#fff" stroke-width="1.500" stroke-dasharray="0.100 4" stroke-linecap="round"/>',
+    // The climber, on a spring of their own.
+    sprite('fossils', 'coil', 64, 40, 15),
+    emoji('🦊', 64, 22, 27),
   ].join('\n');
 }
 

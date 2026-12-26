@@ -29,7 +29,6 @@ import { Scoreboard } from '../../core/ui/Scoreboard';
 import { GameOverScreen } from '../../core/ui/GameOver';
 import { useT } from '../../core/i18n/strings';
 import { useGameText } from '../../core/i18n/gameText';
-import { colorFor, loadAvatarColors } from '../../core/avatarColor';
 import { POSE_URL, draw } from './render';
 import { boing, crunch, floorUp, hop, prepareSounds, stone as stoneSound } from './sfx';
 import './fossils.css';
@@ -41,8 +40,6 @@ import './fossils.css';
  * the referee where it is, what it lands on and where it turns to stone.
  */
 
-loadAvatarColors();
-
 const POSE_TEXT: Record<Pose, { en: string; fr: string }> = {
   step: { en: 'Step', fr: 'Marche' },
   spring: { en: 'Springboard', fr: 'Ressort' },
@@ -50,7 +47,7 @@ const POSE_TEXT: Record<Pose, { en: string; fr: string }> = {
 };
 
 /** What this phone knows of the tower and of the others, kept out of the renders. */
-type World = { roundId: number; floors: Map<number, Floor>; others: Map<string, { x: number; y: number; tx: number; ty: number }> };
+type World = { roundId: number; floors: Map<number, Floor>; others: Map<string, { x: number; y: number; tx: number; ty: number; falling: boolean; hit: number }> };
 const newWorld = (roundId: number): World => ({ roundId, floors: new Map(), others: new Map() });
 
 export function FossilRoom(props: { game: GameCard }): JSX.Element {
@@ -75,8 +72,12 @@ function FossilRoomInner({ game: card, code }: { game: GameCard; code: string })
     if (msg.t === 'fossil-floors' && msg.d.roundId === w.roundId) for (const f of msg.d.floors) if ((w.floors.get(f.n)?.v ?? -1) <= f.v) w.floors.set(f.n, f);
     if (msg.t === 'fossil-at' && msg.d.roundId === w.roundId && msg.d.id !== meRef.current) {
       const o = w.others.get(msg.d.id);
-      if (o && Math.abs(o.ty - msg.d.y) < 10) [o.tx, o.ty] = [msg.d.x, msg.d.y];
-      else w.others.set(msg.d.id, { x: msg.d.x, y: msg.d.y, tx: msg.d.x, ty: msg.d.y });
+      if (o && Math.abs(o.ty - msg.d.y) < 10) {
+        // Their landings are not sent: a fall that turns into a climb is one.
+        const falling = msg.d.y < o.ty;
+        if (o.falling && !falling) o.hit = performance.now();
+        [o.tx, o.ty, o.falling] = [msg.d.x, msg.d.y, falling];
+      } else w.others.set(msg.d.id, { x: msg.d.x, y: msg.d.y, tx: msg.d.x, ty: msg.d.y, falling: false, hit: 0 });
     }
   }, []);
   const { room, joinUrl, copied, showQr, share, toggleQr } = useGameRoom(code, card, onGame);
@@ -221,6 +222,7 @@ function Tower({ card, state, me, world, avatarOf, nameOf, now, send }: TowerPro
     let clockAt = 0;
     let lookedAt = 0;
     let owed = 0;
+    let hit = 0;
 
     const end = (): void => {
       over = { at: performance.now(), lives: live.current.state.lives[me] ?? 0 };
@@ -284,6 +286,7 @@ function Tower({ card, state, me, world, avatarOf, nameOf, now, send }: TowerPro
           if (mine.y > apex.y) apex = { x: mine.x, y: mine.y };
           if (!r.landing) continue;
           apex = { x: mine.x, y: mine.y };
+          hit = t;
           if (r.landing.on === 'stone') {
             const { stone } = r.landing;
             const n = floorOf(stone.y);
@@ -337,17 +340,17 @@ function Tower({ card, state, me, world, avatarOf, nameOf, now, send }: TowerPro
         say({ t: 'fossil-look', d: { roundId: s.roundId, floors: missing } });
       }
 
-      const headOf = (id: string, x: number, y: number) => ({ x, y, avatar: live.current.avatarOf(id), name: live.current.nameOf(id), colour: colorFor(live.current.avatarOf(id)) ?? card.accent });
+      const headOf = (id: string, x: number, y: number, landed: number) => ({ x, y, avatar: live.current.avatarOf(id), name: live.current.nameOf(id), hit: landed });
       const others = [];
       for (const [id, o] of w.others) {
         o.x += (o.tx - o.x) * Math.min(1, dt * 12);
         o.y += (o.ty - o.y) * Math.min(1, dt * 12);
-        if ((s.lives[id] ?? 0) > 0) others.push(headOf(id, o.x, o.y));
+        if ((s.lives[id] ?? 0) > 0) others.push(headOf(id, o.x, o.y, o.hit));
       }
       draw(g, cw, ch, {
         floors: w.floors.values(),
         cam,
-        me: me in s.lives && (lives > 0 || over) ? { ...headOf(me, mine.x, mine.y), vy: mine.vy, set: over ? Math.min(1, (t - over.at) / 350) : 0 } : null,
+        me: me in s.lives && (lives > 0 || over) ? { ...headOf(me, mine.x, mine.y, hit), vy: mine.vy, set: over ? Math.min(1, (t - over.at) / 350) : 0 } : null,
         others,
         best,
         t,
