@@ -41,6 +41,7 @@ import { CARD as COLOR_BAZAR_CARD } from './color-bazar/card';
 import { CARD as ORBICUBE_CARD } from './orbicube/card';
 import { CARD as WATERWORLD_CARD } from './waterworld/card';
 import { CARD as JUMP_ON_ME_CARD } from './jump-on-me/card';
+import { CARD as CHAINED_COOP_CARD } from './chained-coop/card';
 import { CARD as TALE_CLASH_CARD } from './tale-clash/card';
 import { CARD as BEACH_HUNT_CARD } from './beach-hunt/card';
 import { CARD as ORBIT_HOP_CARD } from './orbit-hop/card';
@@ -103,6 +104,7 @@ export const GAMES: GameCard[] = [
   ORBICUBE_CARD,
   WATERWORLD_CARD,
   JUMP_ON_ME_CARD,
+  CHAINED_COOP_CARD,
   TALE_CLASH_CARD,
   BEACH_HUNT_CARD,
   ORBIT_HOP_CARD,

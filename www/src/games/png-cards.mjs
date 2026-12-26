@@ -100,9 +100,45 @@ function jumpOnMe() {
   ].join('\n');
 }
 
+function chainedCoop() {
+  const box = (x, y, w, h, fill) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" shape-rendering="crispEdges"/>`;
+  // Two units to a pixel of the game: `draw` in chained-coop/render.ts, seen close.
+  const ledge = (x, y, w, top, body, dark) => [box(x, y, w, 9, body), box(x, y, w, 2, top), box(x, y + 8, w, 1, dark), ...Array.from({ length: Math.floor(w / 12) }, (_, i) => box(x + 8 + i * 12, y + 2, 1.5, 6, dark))];
+  const cable = (points) => points.slice(1).flatMap(([x, y], k) => {
+    const [px, py] = points[k];
+    const n = Math.round(Math.hypot(x - px, y - py) / 3);
+    return Array.from({ length: n + 1 }, (_, i) => box(Math.round(px + ((x - px) * i) / n) - 1, Math.round(py + ((y - py) * i) / n) - 1, 2.5, 2.5, i % 2 ? '#404858' : '#F8B030'));
+  });
+  const purse = (x, y, n) => [box(x - 9, y - 4, 18, 8, '#000'), sprite('chained-coop', 'coin', x - 5, y, 6), `<g fill="${n > 9 ? '#F8D038' : '#fff'}" shape-rendering="crispEdges">${digits(n, x - 0.5, y - 2.5)}</g>`];
+  return [
+    ...['#101040', '#181858', '#282070', '#402880', '#603088', '#883878', '#B04858', '#D06840'].map((c, i) => box(0, i * 11, W, 12, c)),
+    ...[[10, 34, 14], [30, 26, 12], [52, 40, 16], [76, 30, 13], [98, 44, 16]].map(([x, h, w]) => box(x, H - h, w, h, '#301858')),
+    box(0, 82, W, 8, '#B02818'),
+    ...[[14, 8], [44, 14], [70, 6], [96, 18], [112, 7]].map(([x, y]) => box(x, y, 1, 1, '#fff')),
+    ...ledge(0, 52, 74, '#78E060', '#A85820', '#582808'),
+    ...ledge(94, 40, 30, '#80D8F8', '#3878D8', '#183878'),
+    ...cable([[20, 42], [50, 41]]),
+    ...cable([[50, 41], [74, 51], [80, 68]]),
+    sprite('chained-coop', 'coin', 100, 32, 8),
+    sprite('chained-coop', 'coin', 111, 32, 8),
+    sprite('chained-coop', 'coin', 84, 26, 8),
+    emoji('🐸', 14, 43, 17),
+    emoji('🦊', 50, 40, 24),
+    emoji('🐼', 81, 70, 17),
+    ...purse(14, 28, 2),
+    ...purse(50, 21, 21),
+    ...purse(98, 66, 0),
+  ].join('\n');
+}
+/** Figures of three pixels by five. */
+function digits(n, x, y) {
+  const shape = { 0: ['111', '101', '101', '101', '111'], 1: ['010', '110', '010', '010', '111'], 2: ['111', '001', '111', '100', '111'] };
+  return [...String(n)].map((d, k) => shape[d].map((r, j) => [...r].map((c, i) => (c === '1' ? `<rect x="${x + k * 4 + i}" y="${y + j}" width="1" height="1"/>` : '')).join('')).join('')).join('');
+}
+
 const check = process.argv.includes('--check');
 const stale = [];
-for (const [game, scene] of Object.entries({ waterworld, 'jump-on-me': jumpOnMe })) {
+for (const [game, scene] of Object.entries({ waterworld, 'jump-on-me': jumpOnMe, 'chained-coop': chainedCoop })) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W * SCALE}" height="${H * SCALE}" viewBox="0 0 ${W} ${H}">${scene()}</svg>`;
   const hash = createHash('sha256').update(svg).digest('hex').slice(0, 32);
   const png = join(GAMES, game, 'art/card.png');

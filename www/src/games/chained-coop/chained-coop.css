@@ -1,0 +1,154 @@
+/* Chained Coop. Spec: docs/specs/games/chained-coop.md §4 */
+
+.chain {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+  background: #101040;
+  color: #fff;
+}
+
+@media (orientation: landscape) {
+  .chain {
+    height: 100cqh;
+  }
+}
+
+.chain > .statusbar {
+  box-sizing: border-box;
+  padding: 2px max(var(--space-3), env(safe-area-inset-right)) 2px max(var(--space-3), env(safe-area-inset-left));
+}
+
+.chain__stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.chain__board {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  image-rendering: pixelated;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The stick, where the thumb came down. */
+.chain__stick {
+  position: absolute;
+  top: -46px;
+  left: -46px;
+  width: 92px;
+  height: 92px;
+  box-sizing: border-box;
+  border: 4px solid rgb(255 255 255 / 45%);
+  background: rgb(0 0 0 / 25%);
+  pointer-events: none;
+  transition: none;
+}
+
+.chain__stick[hidden] {
+  display: none;
+}
+
+.chain__stick i {
+  position: absolute;
+  top: 24px;
+  left: 24px;
+  width: 36px;
+  height: 36px;
+  background: rgb(255 255 255 / 70%);
+  transition: none;
+}
+
+.chain__say {
+  position: absolute;
+  top: 6%;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: 70cqw;
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  font-weight: 700;
+  text-align: center;
+  background: rgb(0 0 0 / 80%);
+  border: 2px solid #fff;
+  pointer-events: none;
+}
+
+.chain__countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font: 800 6rem ui-monospace, Menlo, monospace;
+  text-shadow: 6px 6px 0 #000;
+  pointer-events: none;
+}
+
+.chain__buttons {
+  position: absolute;
+  right: max(var(--space-3), env(safe-area-inset-right));
+  bottom: max(var(--space-3), env(safe-area-inset-bottom));
+  display: flex;
+  gap: var(--space-3);
+}
+
+.chain__button {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 2px;
+  width: 76px;
+  height: 76px;
+  padding: 0;
+  color: #fff;
+  font: inherit;
+  font-size: var(--font-small);
+  font-weight: 700;
+  background: rgb(16 16 64 / 82%);
+  border: 4px solid #f8d038;
+  border-radius: 0;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.chain__button:first-child {
+  border-color: #f85030;
+}
+
+.chain__button b {
+  font-size: 26px;
+  line-height: 32px;
+}
+
+.chain__button img {
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.chain__button:active {
+  background: #5058a8;
+}
+
+.chain__button:disabled {
+  opacity: 0.45;
+}
+
+.chain-turn {
+  margin: 0;
+  color: var(--color-text-dim);
+}
