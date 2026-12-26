@@ -7,9 +7,9 @@
 | **Illustration** | `www/src/games/chained-coop/art/card.png` — a big avatar loaded with coins dragging two others along on a cable, a third one dangling off a ledge |
 | **Players** | 2–8 |
 | **Round length** | about 2 min, no timer |
-| **Inputs** | touch |
+| **Inputs** | touch, phone held sideways |
 | **Accent colour** | `#F0502E` |
-| **Status** | 📝 draft — spec only, waiting for approval |
+| **Status** | 🚧 building — weights, stretch and length untested on real thumbs |
 
 ## 1. Pitch
 
@@ -24,7 +24,7 @@ off their friends. Together you must reach the exit; apart you all want the coin
 3. Coins weigh: drag the others, hold them when they fall, or empty your pockets.
 4. The round ends when everybody still in it stands on the exit.
 
-**Win condition:** §12, open.
+**Win condition:** none. Nobody is called the winner: the results list everybody by wealth.
 **Scoring:** the coins carried at the exit, shown above each avatar with a coin icon.
 
 ### 2.1 Weight and traction
@@ -33,9 +33,10 @@ One rule covers dragging, hanging and falling:
 
 - **Weight** = 1 + coins ÷ 10. Ten coins weigh as much as a second player.
 - A player on the ground pulls, or resists, with a force equal to their weight.
-- When the cable is tight, the side with the greater total wins and the other slides.
+- When the cable is tight, the side with the greater total wins and the other slides. Equals
+  come to a stop.
 - A player hanging in the air pulls down with their whole weight. Those on the ground hold
-  them if together they weigh **at least as much**; otherwise they slide to the edge.
+  them if together they weigh **at least as much**; otherwise they slide to the edge, and over it.
 
 | Situation | Result |
 | --- | --- |
@@ -53,19 +54,22 @@ the others are pulled a step even when they hold.
 
 - Three cells between two neighbours at rest, stretching by **25 %** at most: past that it
   is a wall. It pulls back harder the longer it gets.
-- It goes through platforms, or it would snag at every corner.
-- A hanging player can swing with the stick, and climbs back with a jump when the feet or
-  the cable's end reach a ledge.
+- It bends over the edge of the platform its holder stands on, and goes through the others,
+  or it would snag at every corner.
+- A hanging player swings with the stick, and **climbs the cable by holding up**, onto the
+  platform once at its height, whatever hangs below.
 
 ### 2.3 Moving
 
-- Run, jump (3 cells high, 4 across), and **stand on one another**: heads are solid from
-  above only, so a stack is a ladder and a crowd is never a jam.
+- Run, jump (3 cells high, 4 across), and **stand on one another**: heads and platforms are
+  solid from above only, so a stack is a ladder and a crowd is never a jam. A head that
+  itself hangs in the air is no step.
 - **Springs** throw 7 cells up.
 - **Moving platforms** go across, up and down, or at a slant, and carry whoever stands on
   them.
 - **Spikes** bounce the player off and shake out 25 % of their coins, rounded up.
-- **Pits** are gaps: one hangs in them, or falls.
+- **Pits** are gaps: one hangs in them, or falls. When everybody falls, everybody comes back
+  on the last safe platform and loses 25 % of their coins, which land by the pit.
 
 ### 2.4 Losing coins
 
@@ -100,8 +104,8 @@ Two players with Strength cancel out: each counts the others without theirs.
 - **Then it is checked**: a search over the real physics must reach the exit, or another
   seed is drawn. No map that fails it is ever played.
 - Rich coins and most bonuses sit off the way, some of them only within reach of a stack.
-- Its length is set so that a searching player takes about 2 minutes, by simulation.
-- The direction it runs in: §12, open.
+- It runs across, 240 cells of it. Simulated teams that never hesitate or go back for a coin
+  take about a minute; people are expected to take two.
 
 ## 3. Modes / variations
 
@@ -111,15 +115,15 @@ Two players with Strength cancel out: each counts the others without theirs.
 
 ## 4. Screens
 
-Lobby → countdown → round → results.
+Lobby → countdown → round → results. The lobby is upright; the round is held sideways.
 
 - **Round:** the platforms from the side, drawn as an early console would: a small canvas
   of fat pixels blown up without smoothing, few flat colours, square-wave beeps. The view
-  follows one's own avatar. Above each avatar, their coins; at the edges, an arrow to
-  the exit.
+  follows one's own avatar. Above each avatar, their coins and bonus; in the bar, one's own coins and how far the
+  flag is. The cable reddens as it stretches.
 - **Bottom of the screen:** two buttons, 🪙 *Empty* and 💥 *Boom*, clear of the thumb that
   steers.
-- **Results:** everybody's coins, and who dragged, saved and dropped the most.
+- **Results:** everybody by wealth, with their coins.
 
 ## 5. Inputs & sensors
 
@@ -133,30 +137,34 @@ everybody else's, so no phone can own its player as in the other platform games:
 would each be right and the cable would tear.
 
 - The same step (`shared/chained.ts`, 60 a second) runs on the referee and on every phone.
-- Phones send their stick; the referee sends the bodies 15 times a second.
-- Each phone runs ahead with its own stick, so its jump is immediate, then slides to what
-  the referee says. Others are seen some 100 ms late.
+- Phones send their stick when it changes, with the tick it is for; the referee sends the
+  bodies 15 times a second, with how early each stick came.
+- Each phone runs just far enough ahead for its stick to arrive in time, so its jump is
+  immediate. What the referee says is put back in place and run again up to now; what that
+  moves slides. Measured with 120 ms of round trip and three players: half the corrections
+  are nil, 95 % under a tenth of a cell.
 - Coins, bonuses and the exit are decided by the referee alone.
 
 | Message | Direction | Payload | Meaning |
 | --- | --- | --- | --- |
-| `chain-stick` | client → server | `{roundId, x, up, n}` | My stick, when it changes; `n` numbers it |
+| `chain-stick` | client → server | `{roundId, tick, x, up}` | My stick, from that tick on |
 | `chain-empty` · `chain-boom` | client → server | `{roundId}` | The two buttons |
-| `chain-bodies` | server → clients | `{at, bodies[], n}` | Where everybody is |
-| `chain-coins` | server → clients | `{taken[], dropped[]}` | What changed on the ground |
-| `chained` | server → clients | the round | Seed, coins, bonuses, phase, winner |
+| `chain-bodies` | server → clients | `{tick, bodies[], sticks[]}` | Where everybody is |
+| `chain-things` | server → clients | `{got, prizes, loose, boom, fell}` | Coins and bonuses taken, coins thrown, who came back |
+| `chained` | server → clients | `ChainState` | The whole round: at the start, on a return, at the end |
 
-**Cost:** the referee stays awake for the round only, and writes its state every 5 s rather
-than at every step, to spare Cloudflare's daily write allowance.
+**Cost:** a timer, not alarms, drives the physics, and the round is written down every 5 s:
+each alarm set is a billed write. The room stays awake for the round only. About 7 KB/s to
+each phone with three players.
 
 ## 7. Failure & edge cases
 
 | Case | Behaviour |
 | --- | --- |
-| Everybody falls | §12, open |
-| Player drops out | Their body stands still for 5 s, then leaves the chain; their neighbours are tied together |
+| Everybody falls | Back on the last safe platform, a quarter of the coins lost (§2.3) |
+| Player drops out | Their body stays tied but weighs next to nothing, and the exit no longer waits for it; they play on when they are back |
 | One player left | The round goes on, untied |
-| Someone refuses to move on | Lighter, they get dragged; heavier, the others can wait them out: no timer, but the host may end the round |
+| Someone refuses to move on | Lighter, they get dragged; heavier, the others can wait them out: no timer. Three minutes without anybody touching a stick end the round |
 | A joiner mid-round | Watches, and plays the next one |
 | The room wakes from sleep | It starts again from the last state written, 5 s old at most |
 
@@ -181,7 +189,4 @@ the brief's word, *suicide*: the card is public and read by children.
 
 ## 12. Open questions
 
-- **Which way the map runs**: across, up, or both.
-- **Who wins**: the richest, the room, or both.
-- **What happens when everybody falls.**
-- Weight per coin, stretch and jerk: to be tuned on real thumbs.
+- Weight per coin, stretch, jerk and length: to be tuned on real thumbs.
