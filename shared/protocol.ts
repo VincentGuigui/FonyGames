@@ -1,6 +1,7 @@
 import { PLAYERS } from './players';
 import type { FighterAction, FighterBeat, FighterSeat } from './tapFighter';
 import type { Ball as OrbitBall } from './orbitHop';
+import type { Body as ChainBody, Spot as ChainSpot } from './chained';
 import type { Floor as FossilFloor, Pose as FossilPose, TowerChart } from './fossils';
 import type { Islet, SeaChart, SeaChunk, WaterMode } from './waterworld';
 import type { Board as OrbiBoard, OrbiMode } from './orbicube';
@@ -473,6 +474,10 @@ export type ClientMessage =
   /** Waterworld: I drown here, having last stood on land at `back`. */
   | { t: 'water-drown'; d: { roundId: number; x: number; y: number; back: [x: number, y: number] } }
   /** Jump on Me: the lobby asks how the week's tower stands (jump-on-me.md §6). */
+  /** Chained Coop: my stick from `tick` on. */
+  | { t: 'chain-stick'; d: { roundId: number; tick: number; x: number; up: boolean } }
+  | { t: 'chain-empty'; d: { roundId: number } }
+  | { t: 'chain-boom'; d: { roundId: number } }
   | { t: 'fossil-map'; d: Record<string, never> }
   /** Jump on Me: the floors coming into my view. */
   | { t: 'fossil-look'; d: { roundId: number; floors: number[] } }
@@ -1525,6 +1530,9 @@ export type ServerMessage =
   /** Waterworld: a treasure is gone; `by` is null when another room had it first. A chest (1) leaves a lighthouse. */
   | { t: 'water-taken'; s: number; d: { roundId: number; x: number; y: number; kind: 0 | 1 | null; by: PlayerId | null } }
   | { t: 'water-islet'; s: number; d: { roundId: number; islet: Islet; by: PlayerId } }
+  | { t: 'chained'; s: number; d: ChainState }
+  | { t: 'chain-bodies'; s: number; d: ChainBodies }
+  | { t: 'chain-things'; s: number; d: ChainThings }
   | { t: 'fossils'; s: number; d: FossilState }
   /** Jump on Me: the week's tower, or null if it cannot be reached. */
   | { t: 'fossil-map'; s: number; d: { chart: TowerChart | null } }
@@ -2323,6 +2331,9 @@ const CLIENT_TYPES = new Set([
   'water-at',
   'water-take',
   'water-drown',
+  'chain-stick',
+  'chain-empty',
+  'chain-boom',
   'fossil-map',
   'fossil-look',
   'fossil-at',
@@ -4753,6 +4764,64 @@ export type FossilState = {
   stones: Record<PlayerId, number>;
   solo: boolean;
   winner: PlayerId | null;
+};
+
+/* ── Chained Coop ─────────────────────────────────────────────────────────────
+ * Spec: docs/specs/games/chained-coop.md §6
+ *
+ * The referee runs the physics of `shared/chained.ts`; phones send their stick
+ * and run the same physics ahead of it.
+ */
+
+export const CHAIN_MIN_PLAYERS = PLAYERS['chained-coop'][0];
+export const CHAIN_MAX_PLAYERS = PLAYERS['chained-coop'][1];
+export const CHAIN_COUNTDOWN_MS = 3000;
+export const CHAIN_BEAT_MS = Math.round(1000 / 15);
+/** How often the round is written down, and its room checked. */
+export const CHAIN_SAVE_MS = 5000;
+/** With nobody touching a stick for this long, the round ends: it has no clock. */
+export const CHAIN_IDLE_MS = 180_000;
+/** Between two uses of the button that takes one back to the others. */
+export const CHAIN_BOOM_MS = 1500;
+/** Thrown coins are numbered from here, the map's own from 0. */
+export const CHAIN_LOOSE = 1000;
+
+/** A coin thrown by player `by` at tick `at`, from (fx, fy) to where it lies. */
+export type LooseCoin = ChainSpot & { id: number; fx: number; fy: number; at: number; by: number };
+
+export type ChainState = {
+  roundId: number;
+  phase: 'playing' | 'done';
+  seed: number;
+  startsAt: number;
+  /** In the order they are tied. */
+  ids: PlayerId[];
+  tick: number;
+  bodies: ChainBody[];
+  /** The map's coins and bonuses already taken. */
+  taken: number[];
+  prizes: number[];
+  loose: LooseCoin[];
+};
+
+/** Everybody, some 15 times a second. */
+export type ChainBodies = {
+  roundId: number;
+  tick: number;
+  bodies: ChainBody[];
+  /** Per player: their stick, and the tick and earliness of the last one received. */
+  sticks: [x: number, up: 0 | 1, tick: number, early: number][];
+};
+
+export type ChainThings = {
+  roundId: number;
+  /** Coins picked up, by which player. */
+  got: [coin: number, who: number][];
+  prizes: [prize: number, who: number][];
+  loose: LooseCoin[];
+  boom: [who: number, done: boolean][];
+  /** Everybody fell and is back. */
+  fell: boolean;
 };
 
 /* ── Orbit Hop ─────────────────────────────────────────────────────────────────

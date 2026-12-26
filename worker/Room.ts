@@ -4,6 +4,7 @@ import {
   DUEL_TIMEOUT_MS,
   FIRE_MAX_MS,
   FIRE_MIN_MS,
+  CHAIN_BEAT_MS,
   HOST_GRACE_MS,
   LOBBY_OPTIONS_MAX_CHARS,
   MAX_FRAME_BYTES,
@@ -268,6 +269,20 @@ import {
   type Fossils,
 } from './fossils';
 import type { Floor as FossilFloor, TowerChart } from '../shared/fossils';
+import {
+  newLive as newChainLive,
+  nextDeadline as chainDeadline,
+  onBeat as onChainBeat,
+  onBoom as onChainBoom,
+  onEmpty as onChainEmpty,
+  onPresence as onChainPresence,
+  onStick as onChainStick,
+  startChained,
+  tick as chainTick,
+  toState as chainToState,
+  type Chained,
+  type Ctx as ChainCtx,
+} from './chained';
 import type { Maker } from '../shared/worlds';
 import type { Islet, SeaChart, SeaChunk } from '../shared/waterworld';
 import {
@@ -908,6 +923,21 @@ export class Room extends DurableObject<Env> {
         if (id) await onBazarTap(this.#bazarCtx(), id, msg.d.roundId, msg.d.index, msg.d.side);
         return;
       }
+      case 'chain-stick': {
+        const id = this.#idOf(ws);
+        if (id) onChainStick(this.#chainCtx(), id, msg.d.roundId, msg.d.tick, msg.d.x, msg.d.up);
+        return;
+      }
+      case 'chain-empty': {
+        const id = this.#idOf(ws);
+        if (id) onChainEmpty(this.#chainCtx(), id, msg.d.roundId);
+        return;
+      }
+      case 'chain-boom': {
+        const id = this.#idOf(ws);
+        if (id) onChainBoom(this.#chainCtx(), id, msg.d.roundId);
+        return;
+      }
       case 'fossil-map': {
         const id = this.#idOf(ws);
         if (id) await onFossilMap(this.#fossilCtx(), id);
@@ -1276,6 +1306,12 @@ export class Room extends DurableObject<Env> {
       await this.#rearm();
       return;
     }
+    const chaining = await this.#chained();
+    if (chaining && chaining.phase !== 'done' && Date.now() >= chainDeadline(chaining)) {
+      await chainTick(this.#chainCtx());
+      await this.#rearm();
+      return;
+    }
     const fossilising = await this.#fossils();
     if (fossilising && fossilising.phase !== 'done' && Date.now() >= fossilDeadline(fossilising)) {
       await fossilTick(this.#fossilCtx());
@@ -1549,6 +1585,8 @@ export class Room extends DurableObject<Env> {
     if (orbiing && orbiing.phase !== 'done') return;
     const swimming = await this.#water();
     if (swimming && swimming.phase !== 'done') return;
+    const chaining = await this.#chained();
+    if (chaining && chaining.phase !== 'done') return;
     const fossilising = await this.#fossils();
     if (fossilising && fossilising.phase !== 'done') return;
     const orbiting = await this.#orbit();
@@ -1626,6 +1664,7 @@ export class Room extends DurableObject<Env> {
       || mode === 'orbi'
       || mode === 'water'
       || mode === 'fossil'
+      || mode === 'chain'
       || mode === 'tale'
       || mode === 'beach'
       || mode === 'orbit'
@@ -1673,6 +1712,7 @@ export class Room extends DurableObject<Env> {
       else if (mode === 'bazar') started = await startColorBazar(this.#bazarCtx(), roundId, ids, solo);
       else if (mode === 'orbi') started = await startOrbicube(this.#orbiCtx(), roundId, ids, solo, orbi);
       else if (mode === 'water') started = await startWaterworld(this.#waterCtx(), roundId, ids, solo, water);
+      else if (mode === 'chain') started = await startChained(this.#chainCtx(), roundId, ids, solo);
       else if (mode === 'fossil') started = await startFossils(this.#fossilCtx(), roundId, ids, solo);
       else if (mode === 'orbit') started = await startOrbitHop(this.#orbitCtx(), roundId, ids, solo, orbit);
       else if (mode === 'tale') started = await startTaleClash(this.#taleCtx(), roundId, ids, solo);
@@ -1754,7 +1794,9 @@ export class Room extends DurableObject<Env> {
       this.#send(ws, { t: 'error', d: { code: 'bad-message', message: 'Game unavailable' } });
       return;
     }
-    for (const key of ['duel', 'bomb', 'steady', 'rush', 'hunt', 'spill', 'siege', 'sling', 'chase', 'grid', 'squash', 'neon', 'taptap', 'taps100', 'ufo-hunt', 'abduct', 'tiles', 'gravity', 'asteroid', 'color-match', 'color-hunt', 'math', 'tilt', 'scream', 'dark', 'tttt', 'fighter', 'crowd', 'rhino', 'jump', 'blink', 'merge', 'tentacules', 'vortex', 'brick-pong', 'popcorn', 'puff-up', 'core-breaker', 'color-bazar', 'orbicube', 'waterworld', 'fossils', 'tale-clash', 'beach-hunt', 'orbit-hop', 'roundId', 'scores', 'lobbyOptions']) {
+    this.#chainRun(false);
+    Object.assign(this.#chainLive, newChainLive());
+    for (const key of ['duel', 'bomb', 'steady', 'rush', 'hunt', 'spill', 'siege', 'sling', 'chase', 'grid', 'squash', 'neon', 'taptap', 'taps100', 'ufo-hunt', 'abduct', 'tiles', 'gravity', 'asteroid', 'color-match', 'color-hunt', 'math', 'tilt', 'scream', 'dark', 'tttt', 'fighter', 'crowd', 'rhino', 'jump', 'blink', 'merge', 'tentacules', 'vortex', 'brick-pong', 'popcorn', 'puff-up', 'core-breaker', 'color-bazar', 'orbicube', 'waterworld', 'fossils', 'chained', 'tale-clash', 'beach-hunt', 'orbit-hop', 'roundId', 'scores', 'lobbyOptions']) {
       await this.ctx.storage.delete(key);
     }
     await this.#beachCtx().clearDigs();
@@ -2215,6 +2257,33 @@ export class Room extends DurableObject<Env> {
         };
       },
       watch: this.#waterWatch,
+    };
+  }
+
+  /** The round in memory is ahead of the one written down. */
+  async #chained(): Promise<Chained | null> {
+    return this.#chainLive.s ?? (await this.ctx.storage.get<Chained>('chained')) ?? null;
+  }
+
+  #chainLive = newChainLive();
+  #chainBeat: ReturnType<typeof setInterval> | null = null;
+  /** A timer rather than alarms: each alarm set is a billed write, and a timer keeps the room awake. */
+  #chainRun(on: boolean): void {
+    if (this.#chainBeat !== null) clearInterval(this.#chainBeat);
+    this.#chainBeat = on ? setInterval(() => void onChainBeat(this.#chainCtx()), CHAIN_BEAT_MS) : null;
+  }
+  #chainCtx(): ChainCtx {
+    return {
+      now: () => Date.now(),
+      random: () => Math.random(),
+      nextSeq: () => this.#nextSeq(),
+      broadcast: (msg) => this.#broadcast(msg),
+      load: async () => (await this.ctx.storage.get<Chained>('chained')) ?? null,
+      save: (s) => this.ctx.storage.put('chained', s),
+      setAlarm: () => this.#rearm(),
+      connected: () => this.#present(),
+      run: (on) => this.#chainRun(on),
+      live: this.#chainLive,
     };
   }
 
@@ -2924,6 +2993,13 @@ export class Room extends DurableObject<Env> {
       this.#send(ws, { t: 'waterworld', s: this.#nextSeq(), d: waterToState(swimmingBack) });
     }
 
+    /* Chained Coop: the round as it stands, its player back among the others. */
+    await onChainPresence(this.#chainCtx());
+    const chainingBack = await this.#chained();
+    if (chainingBack && chainingBack.phase !== 'done') {
+      this.#send(ws, { t: 'chained', s: this.#nextSeq(), d: chainToState(chainingBack) });
+    }
+
     /* Jump on Me: the same. */
     const fossilisingBack = await this.#fossils();
     if (fossilisingBack && fossilisingBack.phase !== 'done') {
@@ -3188,6 +3264,7 @@ export class Room extends DurableObject<Env> {
     await neonPlayerGone(this.#neonCtx(), id);
     await waterPlayerGone(this.#waterCtx());
     await fossilPlayerGone(this.#fossilCtx());
+    await onChainPresence(this.#chainCtx());
     // No #ensureHost here: promoting the moment a socket drops is exactly
     // what stole the host role from anyone who refreshed. The alarm handles
     // it once HOST_GRACE_MS has passed.
@@ -3328,6 +3405,8 @@ export class Room extends DurableObject<Env> {
     if (orbiing && orbiing.phase !== 'done') return orbiDeadline(orbiing);
     const swimming = await this.#water();
     if (swimming && swimming.phase !== 'done') return waterDeadline(swimming);
+    const chaining = await this.#chained();
+    if (chaining && chaining.phase !== 'done') return chainDeadline(chaining);
     const fossilising = await this.#fossils();
     if (fossilising && fossilising.phase !== 'done') return fossilDeadline(fossilising);
 
