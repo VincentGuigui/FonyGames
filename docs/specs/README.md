@@ -66,6 +66,8 @@ Each game is sold by **one illustration + one catchy sentence**. Status:
 | [Core Breaker](games/core-breaker.md) | *Smash through the spinning rings, crack the core* | touch | 1–8 | 🚧 building — speeds and ring shares untested on real thumbs |
 | [Color Bazar](games/color-bazar.md) | *Phones on the table. Grab your colour, on any of them* | touch | 2–8 | 🚧 building — timings and decoys untested round a real table |
 | [Orbicube](games/orbicube.md) | *Turn the rings. Bring every colour back together* | touch | 1–8 | 🚧 building — ring gesture and difficulty climb untested on real thumbs |
+| [Waterworld](games/waterworld.md) | *Swim out, drown, become the next island* | touch | 1–8 | 📝 draft — one sea shared by all players, new every week; awaiting approval |
+| [Fossils](games/fossils.md) | *Climb, fall, turn to stone. Others will step on you* | touch | 1–8 | 📝 draft — one tower shared by all players, new every week; awaiting approval |
 
 ### Idea notes (not yet specs)
 
