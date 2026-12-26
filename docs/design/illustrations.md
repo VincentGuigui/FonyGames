@@ -290,6 +290,12 @@ all failing `npm test` when the committed file is stale:
   reusable because `car.png` is authored nose-up at the dart's own local
   `(0, -h/2)`.
 
+**A card may be a picture of its game**: `art/card.png`, composed of the game's own
+sprites and avatars, in place of `card.svg`. Preferred for a game whose screen already
+sells it. The scenes are in `games/png-cards.mjs` (`npm run art:png-cards`), 600×450 and
+under 40 KB; `npm test` fails when a sprite or a scene changed since. Waterworld and
+Fossils are drawn this way.
+
 **A mosaic tile must be a pure-vector card.** Random Game lifts each tile's
 markup verbatim, so an exception card arrives at full weight — Gravity
 Shooter's single tile took that file from 35 KB to 64 KB against its own 40 KB
@@ -372,7 +378,7 @@ predict its lane).
 
 | | Hub card | Sprite |
 | --- | --- | --- |
-| Path | `art/card.svg` | `art/<thing>.svg` |
+| Path | `art/card.svg`, or `art/card.png` (above) | `art/<thing>.svg` |
 | `viewBox` | `0 0 120 90` — 4:3, per ui-guidelines §3 | whatever suits the shape |
 | `width`/`height` | `120` / `90` | required, see §4 |
 | Background | transparent | transparent |

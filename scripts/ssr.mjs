@@ -55,7 +55,7 @@ const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8'));
 /** `src/games/x/art/card.svg` → `/assets/card-HASH.svg`, exactly as the client sees it. */
 const assets = {};
 for (const [key, entry] of Object.entries(manifest)) {
-  if (key.endsWith('.svg')) assets[key] = `/${entry.file}`;
+  if (/\.(svg|png)$/.test(key)) assets[key] = `/${entry.file}`;
 }
 
 /*
@@ -190,7 +190,7 @@ const vitePlugin = {
   name: 'vite-shims',
   setup(build) {
     // `import art from './art/card.svg?url&no-inline'` → the hashed URL.
-    build.onResolve({ filter: /\.svg(\?.*)?$/ }, (args) => {
+    build.onResolve({ filter: /\.(svg|png)(\?.*)?$/ }, (args) => {
       const bare = args.path.split('?')[0];
       const absolute = resolve(dirname(args.importer), bare);
       const key = viteKey(relative(join(ROOT, 'www'), absolute));

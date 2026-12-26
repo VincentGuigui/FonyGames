@@ -126,7 +126,7 @@ function cardsAreLeaves() {
       // A typo here typechecks: ?url&no-inline is a wildcard ambient module.
       check(
         `${rel}'s ${spec} carries ?url&no-inline`,
-        spec.endsWith('.svg?url&no-inline'),
+        /\.(svg|png)\?url&no-inline$/.test(spec),
         'without it Vite base64-inlines anything under 4096 bytes into the JS',
       );
       const file = spec.replace(/\?.*$/, '').replace('./', '');
@@ -200,10 +200,25 @@ function artIsSelfContained() {
   }
 }
 
+/** A card that is a picture of its game: 4:3 like the rest, and as light. */
+function picturesFit() {
+  console.log('\npicture cards');
+  for (const game of folders) {
+    const path = join(GAMES_DIR, game, 'art/card.png');
+    if (!existsSync(path)) continue;
+    const png = readFileSync(path);
+    const [w, h] = [png.readUInt32BE(16), png.readUInt32BE(20)];
+    check(`${game}/art/card.png is 4:3, 480 px wide or more`, w * 3 === h * 4 && w >= 480, [w, h]);
+    check(`${game}/art/card.png is under 40 KB`, png.length <= 40 * 1024, png.length);
+    check(`${game} has one card, not two`, !existsSync(join(GAMES_DIR, game, 'art/card.svg')));
+  }
+}
+
 folderHygiene();
 cardsAreLeaves();
 liveCardsHaveFrench();
 artIsSelfContained();
+picturesFit();
 
 if (failures > 0) throw new Error(`${failures} check(s) failed`);
 console.log('\nall passed');

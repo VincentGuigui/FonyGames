@@ -1,0 +1,124 @@
+/**
+ * The hub cards that are pictures of their game: a posed scene of its own
+ * sprites and avatars, drawn as its `render.ts` draws them, into `art/card.png`.
+ * Contract: docs/design/illustrations.md §4
+ *
+ * Avatars are drawn with the emoji font of the machine that runs this, so the
+ * committed picture is the one that ships: `--check`, part of `npm test`, only
+ * compares hashes of the scene and its sprites.
+ *
+ * Usage:
+ *   node www/src/games/png-cards.mjs           regenerate what is stale
+ *   node www/src/games/png-cards.mjs --check   exit 1 if any is
+ */
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import sharp from 'sharp';
+
+const GAMES = join(process.cwd(), 'www/src/games');
+const W = 120;
+const H = 90;
+/** Pixels to a unit: sharp on the widest card of a 3× phone. */
+const SCALE = 5;
+
+/** A sprite of the game, `w` wide, its middle at (x, y). */
+function sprite(game, name, x, y, w) {
+  const svg = readFileSync(join(GAMES, game, 'art', `${name}.svg`), 'utf8').replace(/\r\n?/g, '\n');
+  const [, sw, sh] = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg);
+  const k = w / Number(sw);
+  const inner = svg.slice(svg.indexOf('>', svg.indexOf('<svg')) + 1, svg.lastIndexOf('</svg>'));
+  return `<g transform="translate(${x - w / 2} ${y - (k * Number(sh)) / 2}) scale(${k})">${inner}</g>`;
+}
+const disc = (x, y, r, fill, more = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" ${more}/>`;
+/** An avatar, `size` high, its middle at (x, y): marked here, and drawn in by `withAvatars` once the scene is hashed. */
+const emoji = (e, x, y, size, more = '') => `<image data-avatar="${e}" x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}" ${more}/>`;
+
+/** The scene with its avatars as pictures: an SVG's own text has no colour emoji here. */
+async function withAvatars(svg) {
+  const seen = [...new Set([...svg.matchAll(/data-avatar="([^"]+)"/g)].map((m) => m[1]))];
+  let out = svg;
+  for (const e of seen) {
+    const drawn = await sharp({ text: { text: e, font: 'Noto Color Emoji', rgba: true, dpi: 600 } }).trim().png().toBuffer();
+    const square = await sharp(drawn).resize(128, 128, { fit: 'contain', background: '#0000' }).png().toBuffer();
+    out = out.replaceAll(`data-avatar="${e}"`, `href="data:image/png;base64,${square.toString('base64')}"`);
+  }
+  return out;
+}
+
+function waterworld() {
+  const isle = (x, y, r) => [disc(x, y, r + 3, '#fff', 'opacity="0.45"'), disc(x, y, r, '#D9AE63'), disc(x, y - 0.6, r - 1.2, '#F5D79A')];
+  const drowned = (e, x, y, turn) => [...isle(x, y, 12), `<g transform="rotate(${turn} ${x} ${y})">${emoji(e, x, y, 16)}</g>`];
+  const wave = (x, y) => `<path d="M${x - 5} ${y} q2.500 -3 5 0 t5 0" fill="none" stroke="#fff" stroke-opacity="0.35" stroke-width="1.200" stroke-linecap="round"/>`;
+  return [
+    '<defs><linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1FB5DA"/><stop offset="1" stop-color="#0E7FB0"/></linearGradient></defs>',
+    `<rect width="${W}" height="${H}" fill="url(#sea)"/>`,
+    ...[[62, 8], [80, 20], [10, 56], [44, 82], [68, 74], [112, 40], [12, 84], [60, 58]].map(([x, y]) => wave(x, y)),
+    ...isle(8, 8, 28),
+    sprite('waterworld', 'palm', 14, 10, 30),
+    ...drowned('🐸', 47, 37, -18),
+    ...drowned('🐙', 27, 62, 14),
+    ...isle(104, 20, 13),
+    sprite('waterworld', 'lighthouse', 104, 15, 15),
+    // The swimmer, two thirds of a breath left.
+    disc(73, 46, 15, 'none', 'stroke="#fff" stroke-opacity="0.35" stroke-width="1"'),
+    disc(73, 46, 9.5, '#FF8A3D', 'stroke="#073B57" stroke-width="1.200"'),
+    emoji('🦊', 73, 46, 14),
+    disc(73, 46, 12.5, 'none', 'stroke="#073B57" stroke-opacity="0.55" stroke-width="3"'),
+    '<path d="M73 33.500 A12.500 12.500 0 1 1 62.200 52.300" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',
+    disc(98, 69, 19, '#FFE27A', 'opacity="0.4"'),
+    sprite('waterworld', 'chest', 98, 69, 28),
+    sprite('waterworld', 'pearl', 55, 74, 11),
+  ].join('\n');
+}
+
+function fossils() {
+  const bricks = [];
+  for (let row = 0; row * 15 < H; row++) {
+    bricks.push(`M0 ${row * 15} H${W}`);
+    for (let x = row % 2 ? 12 : 27; x < W; x += 30) bricks.push(`M${x} ${row * 15} v15`);
+  }
+  // As `statue` in fossils/render.ts: the avatar under a wash of stone.
+  const stone = (pose, half, e, x, y) => {
+    const w = half * 2 * 16;
+    const tall = { step: 60 / 88, spring: 60 / 72, trap: 60 / 72 }[pose] * w;
+    return [sprite('fossils', pose, x, y + tall / 2, w), emoji(e, x, y + 15, 18, 'filter="url(#stone)"')];
+  };
+  return [
+    '<defs><filter id="stone" color-interpolation-filters="sRGB"><feColorMatrix values="0.38 0 0 0 0.418  0 0.38 0 0 0.389  0 0 0.38 0 0.345  0 0 0 1 0"/></filter></defs>',
+    `<rect width="${W}" height="${H}" fill="#8A6238"/>`,
+    `<path d="${bricks.join(' ')}" fill="none" stroke="#6B4925" stroke-width="1"/>`,
+    ...stone('step', 1.1, '🐼', 23, 57),
+    ...stone('spring', 0.9, '🐙', 63, 63),
+    ...stone('trap', 0.9, '🐸', 100, 45),
+    ...stone('step', 1.1, '🐧', 22, 10),
+    '<path d="M64 59 V48" stroke="#fff" stroke-width="1.500" stroke-dasharray="0.100 4" stroke-linecap="round"/>',
+    // The climber, stretched by the bounce.
+    '<g transform="translate(64 26) scale(0.920 1.100)">',
+    '<path d="M-5 9 L-7 17 M5 9 L7 17" stroke="#2A1E12" stroke-width="3.500" stroke-linecap="round"/>',
+    disc(0, 0, 13, '#FF8A3D', 'stroke="#2A1E12" stroke-width="1.600"'),
+    emoji('🦊', 0, 0, 19),
+    '</g>',
+  ].join('\n');
+}
+
+const check = process.argv.includes('--check');
+const stale = [];
+for (const [game, scene] of Object.entries({ waterworld, fossils })) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W * SCALE}" height="${H * SCALE}" viewBox="0 0 ${W} ${H}">${scene()}</svg>`;
+  const hash = createHash('sha256').update(svg).digest('hex').slice(0, 32);
+  const png = join(GAMES, game, 'art/card.png');
+  const manifest = join(GAMES, game, 'art/.card-manifest.json');
+  if (existsSync(png) && existsSync(manifest) && JSON.parse(readFileSync(manifest, 'utf8')).hash === hash) continue;
+  stale.push(game);
+  if (check) continue;
+  const bytes = await sharp(Buffer.from(await withAvatars(svg))).png({ palette: true, compressionLevel: 9 }).toBuffer();
+  writeFileSync(png, bytes);
+  writeFileSync(manifest, `${JSON.stringify({ hash }, null, 2)}\n`);
+  console.log(`png-cards: ${game} ${(bytes.length / 1024).toFixed(1)} KB`);
+}
+if (check && stale.length > 0) {
+  console.error(`png-cards: stale: ${stale.join(', ')} — run \`npm run art:png-cards\` and commit`);
+  process.exit(1);
+}
+if (stale.length === 0) console.log('png-cards: up to date');

@@ -4,7 +4,7 @@
 | --- | --- |
 | **Slug** | `waterworld` |
 | **Catchy sentence** | *Swim out, drown, become the next island* |
-| **Illustration** | `www/src/games/waterworld/art/card.svg` — a swimmer leaping off a tiny island made of piled-up avatars, a chest glinting far out |
+| **Illustration** | `www/src/games/waterworld/art/card.png` — a fox swimming between tiny islands made of drowned players, towards a treasure chest, a lighthouse in the distance |
 | **Players** | 1–8 in a room, everybody in one world |
 | **Round length** | 90 s at most |
 | **Inputs** | touch |

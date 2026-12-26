@@ -4,7 +4,7 @@
 | --- | --- |
 | **Slug** | `fossils` |
 | **Catchy sentence** | *Climb, fall, turn to stone. Others will step on you* |
-| **Illustration** | `www/src/games/fossils/art/card.svg` — a climber leaping up a tower of petrified avatars, each in a different pose |
+| **Illustration** | `www/src/games/fossils/art/card.png` — a fox bouncing up a tower among players turned to stone: two with arms out, one a springboard, one all spikes |
 | **Players** | 1–8 in a room, everybody on one tower |
 | **Round length** | 60 s at most |
 | **Inputs** | touch |
@@ -49,7 +49,8 @@ would leave them jumping on the ground, with nothing to fall from.
 - A floor is 60 units high for a jump of 4 (11 off a springboard), and has a few ledges of
   its own: six on the ground floor, down to two, too far apart to climb without fossils.
 - Simulated, one climber alone opens a bare floor in 14 lives, three rounds.
-- 60 fossils at most on a floor; past that the oldest crumbles.
+- **A fossil lasts until Monday 00:00 UTC**, unless it wears out first (the table above) or
+  its floor fills up: 60 at most, past which the oldest crumbles.
 
 ## 3. Modes / variations
 

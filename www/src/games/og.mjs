@@ -69,7 +69,7 @@ function games() {
   return readdirSync(GAMES, { withFileTypes: true })
     .filter((e) => e.isDirectory())
     .map((e) => e.name)
-    .filter((slug) => existsSync(join(GAMES, slug, 'art/card.svg')))
+    .filter((slug) => existsSync(join(GAMES, slug, 'art/card.svg')) || existsSync(join(GAMES, slug, 'art/card.png')))
     .sort();
 }
 
@@ -104,8 +104,10 @@ function accentOf(slug) {
   return match[1];
 }
 
-/** The card art with its outer <svg> stripped, so it can be placed inside another. */
+/** The card art as SVG markup on a 120×90 field, so it can be placed inside another. */
 function innerArt(slug) {
+  const png = join(GAMES, slug, 'art/card.png');
+  if (existsSync(png)) return `<image width="120" height="90" href="data:image/png;base64,${readFileSync(png).toString('base64')}"/>`;
   // Git may check the same SVG out as CRLF on Windows and LF in CI. resvg draws both
   // identically, so the staleness hash must describe the art rather than the checkout.
   const source = readFileSync(join(GAMES, slug, 'art/card.svg'), 'utf8').replace(/\r\n?/g, '\n');

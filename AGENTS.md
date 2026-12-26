@@ -70,8 +70,8 @@ Two deploy targets, driven from `dev`/`prod`: `dist/` + `api/` → the web host,
    is worth *proposing* when one game genuinely needs it, weighed against its
    bundle cost ([architecture.md](./docs/architecture.md) §4) — never a house
    default, always asked.
-4. **Art is a file.** Illustrations and sprites live in `art/*.svg`, never
-   inline SVG in a component ([illustrations.md](./docs/design/illustrations.md)).
+4. **Art is a file** in `art/`, never inline SVG in a component: sprites in SVG, a
+   hub card in SVG or a PNG composed of the game's own images ([illustrations.md](./docs/design/illustrations.md)).
 5. **Docs and comments are minimal**
    ([documentation.md](./docs/conventions/documentation.md)). Comments say
    *why*, never narrate changes or history, and are written as if the code had
