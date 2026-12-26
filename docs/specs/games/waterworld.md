@@ -21,7 +21,7 @@ treasures. On Monday the sea takes it all back.
 ## 2. Core loop
 
 1. Pick a start: the home island, or any **lighthouse** (§2.2).
-2. Drag to steer. On land breath refills; in the water it drains (5 s, about 20 cells).
+2. Drag to steer. On land breath refills; in the water it drains (4 s at 5 cells/s: 20 cells).
 3. Out of breath, the avatar drowns and **becomes an islet**, for everyone, all week.
 4. A treasure belongs to the first to touch it, worldwide.
 5. **Five lives**: the next one starts on the last island the player stood on, so each
@@ -42,7 +42,7 @@ treasures. On Monday the sea takes it all back.
 
 ### 2.2 Lighthouses: why the world keeps growing
 
-A round is short, so a swimmer has a range: 90 s at 4 cells/s is 360 cells. Simulated
+A round is short, so a swimmer has a range: 90 s at 5 cells/s is 450 cells, 360 at the 4 simulated here. Simulated
 with players heading at random (breath 12 cells, a chest in one chunk of four, one life each):
 
 | Games in the week | Furthest, start at the centre only | Furthest, with lighthouses |

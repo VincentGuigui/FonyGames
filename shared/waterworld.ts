@@ -14,9 +14,9 @@ export const HALF_SEA = 500_000;
 /** The sea is read by squares of this many cells. */
 export const CHUNK = 32;
 
-export const SWIM_SPEED = 4;
+export const SWIM_SPEED = 5;
 export const WALK_SPEED = 6;
-export const BREATH_MS = 5000;
+export const BREATH_MS = 4000;
 /** Land gives a whole breath back in this long: less than it takes to cross an islet. */
 export const REFILL_MS = 400;
 /** How far one breath goes. */
