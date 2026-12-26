@@ -75,7 +75,8 @@ Two consequences:
 Lobby → start picker (a map of the week's islets) → countdown → round → results.
 
 - **Round:** seen from above, about 15 cells across. Breath is a ring round the avatar.
-  Islets show the avatar that made them. An arrow at the edge points to the nearest
+  A signed islet (§10) shows its maker's avatar, and their name in small print; the others
+  are bare. An arrow at the edge points to the nearest
   lighthouse.
 - **Results:** the room's treasure, then the map with the room's new islets lit.
 - **Hub card or lobby:** the week's islets, treasures and furthest point, and the time to
@@ -87,8 +88,9 @@ Touch: drag anywhere to steer. No permission, no fallback needed.
 
 ## 6. Networking
 
-Each phone simulates its own swimmer; the room's referee checks it. The world is
-stored once for all rooms (§12). A phone only ever talks to its room.
+Each phone simulates its own swimmer; the room's referee checks it. The world is one
+`Boards` object per week, the Durable Object class all rooms already share
+([../../realtime-server.md](../../realtime-server.md)). A phone only ever talks to its room.
 
 | Message | Direction | Payload | Meaning |
 | --- | --- | --- | --- |
@@ -102,8 +104,8 @@ stored once for all rooms (§12). A phone only ever talks to its room.
 - **The seed never leaves the server**: with it, a phone would know every treasure.
 - Two rooms touching one treasure: the world's store decides, the later one sees it gone.
 - **Load:** about one write per game and a few reads per chunk seen. An islet is some
-  20 bytes, so 100,000 games are a few megabytes.
-- **Reset:** the week is part of the world's key; the old one is erased a day later.
+  20 bytes, or 60 when signed, so 100,000 games are a few megabytes.
+- **Reset:** a new week is a new object; the old one empties itself a day later.
 
 ## 7. Failure & edge cases
 
@@ -128,9 +130,16 @@ None required: no motion, no movement. The drowning is a cartoon, a "glub" and a
 
 ## 10. Data & privacy
 
-What outlives the room, until the week ends: for each islet its cell and avatar; for each
-treasure taken, its cell. **No nickname, no visitor id, no time of day.** The hub's
-privacy line has to say that an avatar stays in the sea for the week.
+What outlives the room, until the week ends:
+
+- for each islet, its cell;
+- **its maker's avatar and name, only if they chose a name themselves** (it is then in
+  `core/profile.ts` on their phone). A player under a dealt name leaves a bare islet;
+- for each treasure taken, its cell.
+
+No visitor id, no time of day. Before a first round, a player with a name of their own is
+told that everybody will see it on their islet, and may leave a bare one. The hub's privacy
+line has to say it too, and AGENTS.md §7 to list it.
 
 ## 11. Accessibility
 
@@ -140,20 +149,15 @@ Land and water differ by texture as well as colour. Breath is a ring and a sound
 ## 12. Open questions
 
 - Breath, speed and pearl density: to be tuned on real thumbs.
-- **Where the world is stored**, either way behind the room, so the game is the same:
-
-| | Durable Object (`Boards`, one per week) | MySQL, through a PHP endpoint |
-| --- | --- | --- |
-| New infrastructure | None: the class exists, a week is one more object of it | A table, a migration, an endpoint with the Worker's secret, as `api/played.php` |
-| Two rooms on one treasure | One object answers in turn | A unique key on the cell |
-| Islets from other rooms, live | Can be pushed to rooms in play | Seen at the next read |
-| Reading a chunk mid-swim | Inside Cloudflare | HTTPS to the web host: chunks have to be fetched well ahead |
-| When it is down | The rooms most likely are too | Rooms play on, on a sea that no longer updates |
-| Looking at it, cleaning it | Needs an admin route of its own | The admin centre already reads this database |
-| Rule to change | None | [../../database.md](../../database.md) §1 keeps game state out of MySQL |
+- **Names written by strangers, shown to everybody**: today a name is only seen by its own
+  room. A word filter, and a way to take a name off an islet, are needed before opening.
 
 ## 13. Decided
 
 - Everybody shares one sea; rooms play at the same time.
 - Starts are the home island and the lighthouses (§2.2).
 - The name stays Waterworld, knowing it is that of a 1995 film.
+- The sea is stored on Cloudflare rather than in MySQL: islets from other rooms can appear
+  live, no chunk waits on the web host, and game state stays out of the database
+  ([../../database.md](../../database.md) §1).
+- An islet is signed with avatar and name if its maker chose a name (§10).

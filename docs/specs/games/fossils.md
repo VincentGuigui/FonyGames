@@ -60,7 +60,7 @@ Touch: slide to steer. No permission, no fallback needed.
 ## 6. Networking
 
 Each phone simulates its own climber. The tower is stored once for all rooms,
-one per week, wherever [Waterworld](waterworld.md) §12 settles.
+one per week, as [Waterworld](waterworld.md) §6.
 
 | Message | Direction | Payload | Meaning |
 | --- | --- | --- | --- |
