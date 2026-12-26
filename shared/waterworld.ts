@@ -8,7 +8,7 @@ import type { Maker } from './worlds';
  */
 
 export const WATER_ROUND_MS = 90_000;
-export const WATER_LIVES = 3;
+export const WATER_LIVES = 5;
 /** Half the side of the sea, in cells; the home island is at 0, 0. */
 export const HALF_SEA = 500_000;
 /** The sea is read by squares of this many cells. */

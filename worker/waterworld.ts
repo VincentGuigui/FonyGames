@@ -1,7 +1,7 @@
 import { WATER_COUNTDOWN_MS, WATER_MAX_PLAYERS, WATER_MIN_PLAYERS, WATER_SYNC_MS, type PlayerId, type ServerMessage, type WaterState } from '../shared/protocol';
 import { enoughToStart } from '../shared/players';
 import { weekOf, type Maker } from '../shared/worlds';
-import { CHEST_POINTS, PEARL_POINTS, WALK_SPEED, WATER_LIVES, WATER_ROUND_MS, normaliseWaterOptions, type Islet, type SeaChart, type SeaChunk } from '../shared/waterworld';
+import { BREATH_CELLS, CHEST_POINTS, PEARL_POINTS, WALK_SPEED, WATER_LIVES, WATER_ROUND_MS, normaliseWaterOptions, type Islet, type SeaChart, type SeaChunk } from '../shared/waterworld';
 import { emptiest } from './sea';
 
 /**
@@ -69,7 +69,7 @@ export async function startWaterworld(ctx: Ctx, roundId: number, ids: PlayerId[]
   const each = <T>(v: T): Record<PlayerId, T> => Object.fromEntries(ids.map((id) => [id, v]));
   const s: Waterworld = {
     roundId, phase: 'playing', mode, week, start: from, startsAt, endsAt: startsAt + WATER_ROUND_MS,
-    lives: each(WATER_LIVES), pearls: each(0), chests: each(0), far: each(0), islets: each(0),
+    lives: each(WATER_LIVES), back: each(from), pearls: each(0), chests: each(0), far: each(0), islets: each(0),
     winner: null, solo: solo || ids.length < 2, syncAt: startsAt + WATER_SYNC_MS,
   };
   ctx.watch.places.clear();
@@ -132,15 +132,18 @@ export async function onTake(ctx: Ctx, id: PlayerId, roundId: number, x: number,
   say(ctx, s);
 }
 
-export async function onDrown(ctx: Ctx, id: PlayerId, roundId: number, x: number, y: number): Promise<void> {
+export async function onDrown(ctx: Ctx, id: PlayerId, roundId: number, x: number, y: number, back: unknown): Promise<void> {
   const s = await ctx.load();
   if (!playing(s, id, roundId, ctx.now()) || !isPoint(x, y)) return;
   // Said to be somewhere they cannot be: they drown where they were last.
   if (!moved(ctx, s, id, x, y)) ({ x, y } = ctx.watch.places.get(id) ?? { x: s.start[0], y: s.start[1] });
   s.lives[id] = (s.lives[id] ?? 1) - 1;
   s.far[id] = Math.max(s.far[id] ?? 0, Math.round(Math.hypot(x - s.start[0], y - s.start[1])));
+  // The land they left cannot be further than the breath that ran out.
+  if (Array.isArray(back) && isPoint(back[0], back[1]) && Math.hypot(back[0] - x, back[1] - y) <= BREATH_CELLS + SLACK) s.back[id] = [back[0], back[1]];
+  const [bx, by] = s.back[id] ?? s.start;
   await ctx.save(s);
-  ctx.watch.places.set(id, { x: s.start[0], y: s.start[1], at: ctx.now() });
+  ctx.watch.places.set(id, { x: bx, y: by, at: ctx.now() });
   say(ctx, s);
   const islet = await ctx.sea(s.week).drown(Math.round(x), Math.round(y), await ctx.maker(id)).catch(() => null);
   const after = await ctx.load();

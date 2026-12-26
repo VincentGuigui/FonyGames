@@ -470,8 +470,8 @@ export type ClientMessage =
   | { t: 'water-at'; d: { roundId: number; x: number; y: number } }
   /** Waterworld: I touch the treasure at this cell. */
   | { t: 'water-take'; d: { roundId: number; x: number; y: number } }
-  /** Waterworld: I drown here. */
-  | { t: 'water-drown'; d: { roundId: number; x: number; y: number } }
+  /** Waterworld: I drown here, having last stood on land at `back`. */
+  | { t: 'water-drown'; d: { roundId: number; x: number; y: number; back: [x: number, y: number] } }
   /** Fossils: the lobby asks how the week's tower stands (fossils.md §6). */
   | { t: 'fossil-map'; d: Record<string, never> }
   /** Fossils: the floors coming into my view. */
@@ -4710,6 +4710,8 @@ export type WaterState = {
   startsAt: number;
   endsAt: number;
   lives: Record<PlayerId, number>;
+  /** Where each starts their next life: the last land they stood on. */
+  back: Record<PlayerId, [x: number, y: number]>;
   pearls: Record<PlayerId, number>;
   chests: Record<PlayerId, number>;
   /** The furthest from the start each has drowned, in cells. */

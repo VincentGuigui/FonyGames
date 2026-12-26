@@ -955,7 +955,7 @@ export class Room extends DurableObject<Env> {
       }
       case 'water-drown': {
         const id = this.#idOf(ws);
-        if (id) await onWaterDrown(this.#waterCtx(), id, msg.d.roundId, msg.d.x, msg.d.y);
+        if (id) await onWaterDrown(this.#waterCtx(), id, msg.d.roundId, msg.d.x, msg.d.y, msg.d.back);
         return;
       }
       case 'orbi-turn': {

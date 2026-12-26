@@ -24,8 +24,8 @@ treasures. On Monday the sea takes it all back.
 2. Drag to steer. On land breath refills; in the water it drains (5 s, about 20 cells).
 3. Out of breath, the avatar drowns and **becomes an islet**, for everyone, all week.
 4. A treasure belongs to the first to touch it, worldwide.
-5. The next life starts over from the same place: **three lives**, so an early drowning is
-   not a round spent watching.
+5. **Five lives**: the next one starts on the last island the player stood on, so each
+   carries on from where the last one got to.
 6. Results at 90 s, or once everybody is out of lives.
 
 **Win condition:** most treasure in the room; equal, the furthest drowning from the start.
@@ -103,7 +103,7 @@ Each phone simulates its own swimmer; the room's referee checks it. The world is
 | `water-chunks` | server → client(s) | `{chunks[]}` | Those that changed: islets, lighthouses, treasures left |
 | `water-at` | both ways | `{roundId, x, y}` | Where I am, 5 a second, relayed to the room |
 | `water-take` | client → server | `{roundId, x, y}` | I touch a treasure |
-| `water-drown` | client → server | `{roundId, x, y}` | I drown here |
+| `water-drown` | client → server | `{roundId, x, y, back}` | I drown here; `back`, the land I left, is where I start again |
 | `water-taken` · `water-islet` | server → clients | `{x, y, kind, by}` · `{islet, by}` | What the room itself just did |
 | `waterworld` | server → clients | the round | Lives, treasure, distances, winner |
 
@@ -128,8 +128,9 @@ Each phone simulates its own swimmer; the room's referee checks it. The world is
 
 - Speed is checked by the referee between two `water-at`: a leap too far is refused, and
   the player drowns where they were last.
+- The land one starts again from must be within a breath of the drowning.
 - A treasure is only given to a player beside it.
-- An islet must be within a breath of land. **Three per player per round**, so a script
+- An islet must be within a breath of land. **Five per player per round**, so a script
   paves the sea no faster than people do.
 - Nobody can wall others in: islets help, they never block.
 

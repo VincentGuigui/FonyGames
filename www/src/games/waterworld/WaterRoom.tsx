@@ -319,7 +319,9 @@ function Sea({ card, state, me, world, toast, avatarOf, nameOf, now, send }: Sea
   useEffect(() => {
     let raf = 0;
     let last = performance.now();
-    let mine: Swimmer = { x: state.start[0], y: state.start[1], breath: 1, dry: true };
+    const ashoreAt = ([x, y]: readonly [number, number]): Swimmer => ({ x, y, breath: 1, dry: true });
+    let mine = ashoreAt(state.back[me] ?? state.start);
+    let land: [number, number] = [mine.x, mine.y];
     const cam = { x: mine.x, y: mine.y };
     /** When I went under, and the lives I had then. */
     let under: { at: number; lives: number } | null = null;
@@ -356,7 +358,8 @@ function Sea({ card, state, me, world, toast, avatarOf, nameOf, now, send }: Sea
 
       if (under && t - under.at > SINK_MS && lives > 0 && (lives < under.lives || t - under.at > SINK_MS * 2)) {
         under = null;
-        mine = { x: s.start[0], y: s.start[1], breath: 1, dry: true };
+        mine = ashoreAt(s.back[me] ?? s.start);
+        land = [mine.x, mine.y];
         [cam.x, cam.y] = [mine.x, mine.y];
       }
       const playing = ms >= 0 && time() < s.endsAt && lives > 0 && !under;
@@ -364,6 +367,7 @@ function Sea({ card, state, me, world, toast, avatarOf, nameOf, now, send }: Sea
         const push = stick.current;
         const was = mine.dry;
         mine = swim(mine, push?.dx ?? 0, push?.dy ?? 0, dt, w.lands);
+        if (mine.dry) land = [mine.x, mine.y];
         if (was && !mine.dry) splash();
         if (!was && mine.dry) ashore();
         if (mine.breath < 0.35 && !mine.dry && t - beatAt > 480) {
@@ -382,7 +386,7 @@ function Sea({ card, state, me, world, toast, avatarOf, nameOf, now, send }: Sea
           under = { at: t, lives };
           glub();
           navigator.vibrate?.([60, 40, 90]);
-          say({ t: 'water-drown', d: { roundId, x: mine.x, y: mine.y } });
+          say({ t: 'water-drown', d: { roundId, x: mine.x, y: mine.y, back: land } });
         } else if (t - sentAt > SEND_MS) {
           sentAt = t;
           say({ t: 'water-at', d: { roundId, x: mine.x, y: mine.y } });
