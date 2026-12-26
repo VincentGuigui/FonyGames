@@ -184,7 +184,8 @@ export function useRoom(
       if (Object.keys(d).length === 0) return;
       clientRef.current?.send({ t: 'set-profile', d });
       // Remembered for the next room, so a player names themselves once per phone.
-      saveProfile(d);
+      // A dealt name kept as it was is not one they chose.
+      saveProfile(name === me?.name ? { ...(d.avatar ? { avatar: d.avatar } : {}) } : d);
     },
   };
 }

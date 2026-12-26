@@ -197,6 +197,7 @@ export function ProfileSheet({
           // are the other half of what this sheet is for.
           onInput={(e) => setName((e.target as HTMLInputElement).value)}
         />
+        <p class="profile__note">{t.parts.nameSeen}</p>
 
         <AvatarPicker current={avatar} onPick={setAvatar} />
 

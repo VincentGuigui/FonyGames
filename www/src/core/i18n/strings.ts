@@ -158,6 +158,7 @@ export interface UiStrings {
     you: string;
     cancel: string;
     yourName: string;
+    nameSeen: string;
     save: string;
     yourAvatar: string;
     useAvatar: (avatar: string) => string;
@@ -168,7 +169,7 @@ const en: UiStrings = {
   hub: {
     tagline: 'Silly multiplayer games for the phone already in your pocket.',
     privacy:
-      "No install, no account. Positions and sensor readings never leave the room you're playing in. A little activity — what you tapped, roughly where from — is recorded to see how the site's actually used.",
+      "No install, no account. Positions and sensor readings never leave the room you're playing in. A little activity — what you tapped, roughly where from — is recorded to see how the site's actually used. In shared worlds, your islands and fossils stay for the week, with your name if you chose one.",
     sourceLink: 'Source on GitHub',
     filterLabel: 'Type',
     filterAll: 'All',
@@ -278,6 +279,7 @@ const en: UiStrings = {
     you: 'You',
     cancel: 'Cancel',
     yourName: 'Your name',
+    nameSeen: 'Other players will see this name.',
     save: 'Save',
     yourAvatar: 'Your avatar',
     useAvatar: (avatar) => `Use ${avatar}`,
@@ -288,7 +290,7 @@ const fr: UiStrings = {
   hub: {
     tagline: 'Des jeux multijoueurs rigolos pour le téléphone que vous avez déjà en poche.',
     privacy:
-      "Aucune installation, aucun compte. Les positions et données de capteurs ne sortent jamais de la salle où vous jouez. Un peu d'activité — ce que vous avez tapé, votre origine approximative — est enregistré pour voir comment le site est réellement utilisé.",
+      "Aucune installation, aucun compte. Les positions et données de capteurs ne sortent jamais de la salle où vous jouez. Un peu d'activité — ce que vous avez tapé, votre origine approximative — est enregistré pour voir comment le site est réellement utilisé. Dans les mondes partagés, vos îles et fossiles restent la semaine, avec votre nom si vous en avez choisi un.",
     sourceLink: 'Code source sur GitHub',
     filterLabel: 'Type',
     filterAll: 'Tous',
@@ -399,6 +401,7 @@ const fr: UiStrings = {
     you: 'Vous',
     cancel: 'Annuler',
     yourName: 'Votre nom',
+    nameSeen: 'Les autres joueurs verront ce nom.',
     save: 'Enregistrer',
     yourAvatar: 'Votre avatar',
     useAvatar: (avatar) => `Utiliser ${avatar}`,
