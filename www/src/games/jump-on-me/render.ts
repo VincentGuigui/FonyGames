@@ -5,7 +5,7 @@ import springUrl from './art/spring.svg?url&no-inline';
 import trapUrl from './art/trap.svg?url&no-inline';
 import coilUrl from './art/coil.svg?url&no-inline';
 
-/** Fossils on canvas: the tower seen from the side. Spec: docs/specs/games/fossils.md §4 */
+/** Jump on Me on canvas: the tower seen from the side. Spec: docs/specs/games/jump-on-me.md §4 */
 
 const POSE_ART: Record<Pose, ReturnType<typeof art>> = { step: art(stepUrl), spring: art(springUrl), trap: art(trapUrl) };
 const coilArt = art(coilUrl);

@@ -31,10 +31,10 @@ import { useT } from '../../core/i18n/strings';
 import { useGameText } from '../../core/i18n/gameText';
 import { POSE_URL, draw } from './render';
 import { boing, crunch, floorUp, hop, prepareSounds, stone as stoneSound } from './sfx';
-import './fossils.css';
+import './jump-on-me.css';
 
 /**
- * Fossils' room screen. Spec: docs/specs/games/fossils.md §4
+ * Jump on Me's room screen. Spec: docs/specs/games/jump-on-me.md §4
  *
  * This phone climbs its own climber over the floors it has been sent, and tells
  * the referee where it is, what it lands on and where it turns to stone.

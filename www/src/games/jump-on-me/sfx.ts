@@ -1,7 +1,7 @@
 /**
- * Fossils' sounds, synthesised so they cost no file: a hop, a springboard's
+ * Jump on Me's sounds, synthesised so they cost no file: a hop, a springboard's
  * boing, stone setting, a trap's crunch, a floor reached.
- * Spec: docs/specs/games/fossils.md §4
+ * Spec: docs/specs/games/jump-on-me.md §4
  */
 
 let context: AudioContext | null = null;

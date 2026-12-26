@@ -1,6 +1,6 @@
 /**
  * What the worlds shared by every room have in common: a week, and a signature.
- * Specs: docs/specs/games/waterworld.md · docs/specs/games/fossils.md
+ * Specs: docs/specs/games/waterworld.md · docs/specs/games/jump-on-me.md
  */
 
 const DAY = 86_400_000;

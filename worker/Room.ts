@@ -2924,7 +2924,7 @@ export class Room extends DurableObject<Env> {
       this.#send(ws, { t: 'waterworld', s: this.#nextSeq(), d: waterToState(swimmingBack) });
     }
 
-    /* Fossils: the same. */
+    /* Jump on Me: the same. */
     const fossilisingBack = await this.#fossils();
     if (fossilisingBack && fossilisingBack.phase !== 'done') {
       this.#send(ws, { t: 'fossils', s: this.#nextSeq(), d: fossilToState(fossilisingBack) });

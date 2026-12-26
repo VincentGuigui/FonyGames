@@ -2,7 +2,7 @@ import { FLOOR_H, FOSSIL_LIVES, SET_UNDER, SPRING_USES, TOWER_W, climb, floorOf,
 import { type Store } from '../shared/worlds';
 import { STONES_MAX, ledgesOf, lookFloors, openFloor, setStone, towerChart, useStone } from './tower';
 
-/** Fossils' tower and climber. Spec: docs/specs/games/fossils.md §2 */
+/** Jump on Me's tower and climber. Spec: docs/specs/games/jump-on-me.md §2 */
 
 let failures = 0;
 let checks = 0;

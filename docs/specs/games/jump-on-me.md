@@ -1,10 +1,10 @@
-# Fossils
+# Jump on Me
 
 | | |
 | --- | --- |
-| **Slug** | `fossils` |
+| **Slug** | `jump-on-me` (`fossils` in the code: modules, messages, storage) |
 | **Catchy sentence** | *Climb, fall, turn to stone. Others will step on you* |
-| **Illustration** | `www/src/games/fossils/art/card.png` — a fox bouncing up a tower among players turned to stone: two with arms out, one a springboard, one all spikes |
+| **Illustration** | `www/src/games/jump-on-me/art/card.png` — a fox bouncing up a tower among players turned to stone: two with arms out, one a springboard, one all spikes |
 | **Players** | 1–8 in a room, everybody on one tower |
 | **Round length** | 60 s at most |
 | **Inputs** | touch |

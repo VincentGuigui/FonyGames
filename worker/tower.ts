@@ -2,7 +2,7 @@ import { rng, type Maker, type Store } from '../shared/worlds';
 import { FLOOR_H, LEDGE_HALF, SPRING_USES, TOWER_W, floorOf, footOf, signed, taken, trapAllowed, within, type Floor, type Ledge, type Pose, type Stone, type TowerChart } from '../shared/fossils';
 
 /**
- * One week of Fossils' tower, shared by every room. Spec: docs/specs/games/fossils.md §2.1
+ * One week of Jump on Me's tower, shared by every room. Spec: docs/specs/games/jump-on-me.md §2.1
  *
  * A floor's own ledges come from the seed; only its fossils are stored. Runs in
  * `Boards` (worker/boards.ts).

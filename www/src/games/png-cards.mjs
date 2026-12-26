@@ -72,17 +72,17 @@ function waterworld() {
   ].join('\n');
 }
 
-function fossils() {
+function jumpOnMe() {
   const bricks = [];
   for (let row = 0; row * 15 < H; row++) {
     bricks.push(`M0 ${row * 15} H${W}`);
     for (let x = row % 2 ? 12 : 27; x < W; x += 30) bricks.push(`M${x} ${row * 15} v15`);
   }
-  // As `statue` in fossils/render.ts: the avatar under a wash of stone.
+  // As `statue` in jump-on-me/render.ts: the avatar under a wash of stone.
   const stone = (pose, half, e, x, y) => {
     const w = half * 2 * 16;
     const tall = { step: 60 / 88, spring: 60 / 72, trap: 60 / 72 }[pose] * w;
-    return [sprite('fossils', pose, x, y + tall / 2, w), emoji(e, x, y + 15, 18, 'filter="url(#stone)"')];
+    return [sprite('jump-on-me', pose, x, y + tall / 2, w), emoji(e, x, y + 15, 18, 'filter="url(#stone)"')];
   };
   return [
     '<defs><filter id="stone" color-interpolation-filters="sRGB"><feColorMatrix values="0.38 0 0 0 0.418  0 0.38 0 0 0.389  0 0 0.38 0 0.345  0 0 0 1 0"/></filter></defs>',
@@ -94,14 +94,14 @@ function fossils() {
     ...stone('step', 1.1, '🐧', 22, 10),
     '<path d="M64 60 V50" stroke="#fff" stroke-width="1.500" stroke-dasharray="0.100 4" stroke-linecap="round"/>',
     // The climber, on a spring of their own.
-    sprite('fossils', 'coil', 64, 40, 15),
+    sprite('jump-on-me', 'coil', 64, 40, 15),
     emoji('🦊', 64, 22, 27),
   ].join('\n');
 }
 
 const check = process.argv.includes('--check');
 const stale = [];
-for (const [game, scene] of Object.entries({ waterworld, fossils })) {
+for (const [game, scene] of Object.entries({ waterworld, 'jump-on-me': jumpOnMe })) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W * SCALE}" height="${H * SCALE}" viewBox="0 0 ${W} ${H}">${scene()}</svg>`;
   const hash = createHash('sha256').update(svg).digest('hex').slice(0, 32);
   const png = join(GAMES, game, 'art/card.png');

@@ -294,7 +294,7 @@ all failing `npm test` when the committed file is stale:
 sprites and avatars, in place of `card.svg`. Preferred for a game whose screen already
 sells it. The scenes are in `games/png-cards.mjs` (`npm run art:png-cards`), 600×450 and
 under 40 KB; `npm test` fails when a sprite or a scene changed since. Waterworld and
-Fossils are drawn this way.
+Jump on Me are drawn this way.
 
 **A mosaic tile must be a pure-vector card.** Random Game lifts each tile's
 markup verbatim, so an exception card arrives at full weight — Gravity

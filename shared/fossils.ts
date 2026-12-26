@@ -1,7 +1,7 @@
 import type { Maker } from './worlds';
 
 /**
- * Fossils' tower and climber. Spec: docs/specs/games/fossils.md §2
+ * Jump on Me's tower and climber. Spec: docs/specs/games/jump-on-me.md §2
  *
  * Pure, shared by the phones, the referee and the tower's own object. Lengths
  * are in units: the tower is `TOWER_W` wide, and heights go up from the ground.

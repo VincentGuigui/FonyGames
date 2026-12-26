@@ -472,15 +472,15 @@ export type ClientMessage =
   | { t: 'water-take'; d: { roundId: number; x: number; y: number } }
   /** Waterworld: I drown here, having last stood on land at `back`. */
   | { t: 'water-drown'; d: { roundId: number; x: number; y: number; back: [x: number, y: number] } }
-  /** Fossils: the lobby asks how the week's tower stands (fossils.md §6). */
+  /** Jump on Me: the lobby asks how the week's tower stands (jump-on-me.md §6). */
   | { t: 'fossil-map'; d: Record<string, never> }
-  /** Fossils: the floors coming into my view. */
+  /** Jump on Me: the floors coming into my view. */
   | { t: 'fossil-look'; d: { roundId: number; floors: number[] } }
-  /** Fossils: where I am, relayed to the room. */
+  /** Jump on Me: where I am, relayed to the room. */
   | { t: 'fossil-at'; d: { roundId: number; x: number; y: number } }
-  /** Fossils: I turn to stone, its top here. */
+  /** Jump on Me: I turn to stone, its top here. */
   | { t: 'fossil-set'; d: { roundId: number; x: number; y: number; pose: FossilPose } }
-  /** Fossils: I bounced off this springboard, or this trap caught me. */
+  /** Jump on Me: I bounced off this springboard, or this trap caught me. */
   | { t: 'fossil-use'; d: { roundId: number; floor: number; stone: number; caught: boolean } }
   /** Popcorn: how many I have caught so far (popcorn.md §6). */
   | { t: 'popcorn-count'; d: { roundId: number; caught: number } }
@@ -1526,9 +1526,9 @@ export type ServerMessage =
   | { t: 'water-taken'; s: number; d: { roundId: number; x: number; y: number; kind: 0 | 1 | null; by: PlayerId | null } }
   | { t: 'water-islet'; s: number; d: { roundId: number; islet: Islet; by: PlayerId } }
   | { t: 'fossils'; s: number; d: FossilState }
-  /** Fossils: the week's tower, or null if it cannot be reached. */
+  /** Jump on Me: the week's tower, or null if it cannot be reached. */
   | { t: 'fossil-map'; s: number; d: { chart: TowerChart | null } }
-  /** Fossils: these floors, whole, in place of what the phone had. */
+  /** Jump on Me: these floors, whole, in place of what the phone had. */
   | { t: 'fossil-floors'; s: number; d: { roundId: number; floors: FossilFloor[] } }
   | { t: 'fossil-at'; s: number; d: { roundId: number; id: PlayerId; x: number; y: number } }
   /** A shot, relayed for every phone to draw: fired by `id` at round time `at`. */
@@ -4722,15 +4722,15 @@ export type WaterState = {
   winner: PlayerId | null;
 };
 
-/* ── Fossils ───────────────────────────────────────────────────────────────────
- * Spec: docs/specs/games/fossils.md
+/* ── Jump on Me ────────────────────────────────────────────────────────────────
+ * Spec: docs/specs/games/jump-on-me.md
  *
  * One tower for every room, held by `Boards`; the round is the room's. Each
  * phone climbs its own climber.
  */
 
-export const FOSSIL_MIN_PLAYERS = PLAYERS.fossils[0];
-export const FOSSIL_MAX_PLAYERS = PLAYERS.fossils[1];
+export const FOSSIL_MIN_PLAYERS = PLAYERS['jump-on-me'][0];
+export const FOSSIL_MAX_PLAYERS = PLAYERS['jump-on-me'][1];
 export const FOSSIL_COUNTDOWN_MS = 3000;
 /** How often a room asks what the others changed on its floors. */
 export const FOSSIL_SYNC_MS = 6000;

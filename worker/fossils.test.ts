@@ -2,7 +2,7 @@ import { FOSSIL_SYNC_MS, type ServerMessage } from '../shared/protocol';
 import { FLOOR_H, FOSSIL_LIVES, FOSSIL_ROUND_MS, type Floor } from '../shared/fossils';
 import { newWatch, nextDeadline, onAt, onLook, onMap, onPlayerGone, onSet, onUse, startFossils, tick, type Ctx, type Fossils } from './fossils';
 
-/** Fossils' referee. Spec: docs/specs/games/fossils.md §6–§8 */
+/** Jump on Me's referee. Spec: docs/specs/games/jump-on-me.md §6–§8 */
 
 let failures = 0;
 let checks = 0;

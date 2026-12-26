@@ -4,7 +4,7 @@ import { weekOf, type Maker } from '../shared/worlds';
 import { FOSSIL_LIVES, FOSSIL_ROUND_MS, POSES, SPRING, TOWER_W, floorOf, footOf, type Floor, type Pose, type TowerChart } from '../shared/fossils';
 
 /**
- * Fossils' referee. Spec: docs/specs/games/fossils.md §6–§8
+ * Jump on Me's referee. Spec: docs/specs/games/jump-on-me.md §6–§8
  *
  * It keeps the round — lives and heights — and stands between the phones and
  * the tower, which every room shares and which lives outside this room's own
