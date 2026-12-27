@@ -149,6 +149,9 @@ export function endsRound(msg: ServerMessage): boolean {
     case 'gravity':
       return msg.d.phase === 'done' && msg.d.winner !== null;
 
+    case 'climb':
+      return msg.d.phase === 'done' && msg.d.winners.length > 0;
+
     // No winner to look for: a round was played if its players went anywhere.
     case 'chained':
       return msg.d.phase === 'done' && msg.d.taken.length > 0;

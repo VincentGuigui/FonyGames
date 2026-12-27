@@ -283,6 +283,18 @@ import {
   type Chained,
   type Ctx as ChainCtx,
 } from './chained';
+import {
+  nextDeadline as climbDeadline,
+  onFree as onClimbFree,
+  onPiece as onClimbPiece,
+  onPresence as onClimbPresence,
+  onStep as onClimbStep,
+  startClimb,
+  tick as climbTick,
+  toState as climbToState,
+  type Climb,
+  type Ctx as ClimbCtx,
+} from './climbDuo';
 import type { Maker } from '../shared/worlds';
 import type { Islet, SeaChart, SeaChunk } from '../shared/waterworld';
 import {
@@ -684,7 +696,7 @@ export class Room extends DurableObject<Env> {
         });
         return;
       case 'start':
-        await this.#onStart(ws, msg.d.mode, msg.d.drag, msg.d.roles, msg.d.symbols, msg.d.math, msg.d.blink, msg.d.merge, msg.d.tentacules, msg.d.solo === true, msg.d.orbit, msg.d.core, msg.d.orbi, msg.d.water);
+        await this.#onStart(ws, msg.d.mode, msg.d.drag, msg.d.roles, msg.d.symbols, msg.d.math, msg.d.blink, msg.d.merge, msg.d.tentacules, msg.d.solo === true, msg.d.orbit, msg.d.core, msg.d.orbi, msg.d.water, msg.d.climb);
         return;
       case 'tap':
         await this.#onTap(ws, msg.d);
@@ -921,6 +933,21 @@ export class Room extends DurableObject<Env> {
       case 'bazar-tap': {
         const id = this.#idOf(ws);
         if (id) await onBazarTap(this.#bazarCtx(), id, msg.d.roundId, msg.d.index, msg.d.side);
+        return;
+      }
+      case 'climb-piece': {
+        const id = this.#idOf(ws);
+        if (id) await onClimbPiece(this.#climbCtx(), id, msg.d);
+        return;
+      }
+      case 'climb-step': {
+        const id = this.#idOf(ws);
+        if (id) await onClimbStep(this.#climbCtx(), id, msg.d.roundId, msg.d.k, msg.d.dir);
+        return;
+      }
+      case 'climb-free': {
+        const id = this.#idOf(ws);
+        if (id) await onClimbFree(this.#climbCtx(), id, msg.d.roundId);
         return;
       }
       case 'chain-stick': {
@@ -1306,6 +1333,12 @@ export class Room extends DurableObject<Env> {
       await this.#rearm();
       return;
     }
+    const duoing = await this.#climb();
+    if (duoing && duoing.phase !== 'done' && Date.now() >= climbDeadline(duoing)) {
+      await climbTick(this.#climbCtx());
+      await this.#rearm();
+      return;
+    }
     const chaining = await this.#chained();
     if (chaining && chaining.phase !== 'done' && Date.now() >= chainDeadline(chaining)) {
       await chainTick(this.#chainCtx());
@@ -1511,6 +1544,8 @@ export class Room extends DurableObject<Env> {
     orbi?: unknown,
     /** Waterworld's mode and start, sanitised by `normaliseWaterOptions`. */
     water?: unknown,
+    /** Climb Duo's pairing, sanitised by `normaliseTurn`. */
+    climb?: unknown,
   ): Promise<void> {
     const id = this.#idOf(ws);
     const hostId = (await this.ctx.storage.get<PlayerId>('hostId')) ?? null;
@@ -1587,6 +1622,8 @@ export class Room extends DurableObject<Env> {
     if (swimming && swimming.phase !== 'done') return;
     const chaining = await this.#chained();
     if (chaining && chaining.phase !== 'done') return;
+    const duoing = await this.#climb();
+    if (duoing && duoing.phase !== 'done') return;
     const fossilising = await this.#fossils();
     if (fossilising && fossilising.phase !== 'done') return;
     const orbiting = await this.#orbit();
@@ -1665,6 +1702,7 @@ export class Room extends DurableObject<Env> {
       || mode === 'water'
       || mode === 'fossil'
       || mode === 'chain'
+      || mode === 'climb'
       || mode === 'tale'
       || mode === 'beach'
       || mode === 'orbit'
@@ -1712,6 +1750,7 @@ export class Room extends DurableObject<Env> {
       else if (mode === 'bazar') started = await startColorBazar(this.#bazarCtx(), roundId, ids, solo);
       else if (mode === 'orbi') started = await startOrbicube(this.#orbiCtx(), roundId, ids, solo, orbi);
       else if (mode === 'water') started = await startWaterworld(this.#waterCtx(), roundId, ids, solo, water);
+      else if (mode === 'climb') started = await startClimb(this.#climbCtx(), roundId, ids, solo, climb);
       else if (mode === 'chain') started = await startChained(this.#chainCtx(), roundId, ids, solo);
       else if (mode === 'fossil') started = await startFossils(this.#fossilCtx(), roundId, ids, solo);
       else if (mode === 'orbit') started = await startOrbitHop(this.#orbitCtx(), roundId, ids, solo, orbit);
@@ -1796,7 +1835,8 @@ export class Room extends DurableObject<Env> {
     }
     this.#chainRun(false);
     Object.assign(this.#chainLive, newChainLive());
-    for (const key of ['duel', 'bomb', 'steady', 'rush', 'hunt', 'spill', 'siege', 'sling', 'chase', 'grid', 'squash', 'neon', 'taptap', 'taps100', 'ufo-hunt', 'abduct', 'tiles', 'gravity', 'asteroid', 'color-match', 'color-hunt', 'math', 'tilt', 'scream', 'dark', 'tttt', 'fighter', 'crowd', 'rhino', 'jump', 'blink', 'merge', 'tentacules', 'vortex', 'brick-pong', 'popcorn', 'puff-up', 'core-breaker', 'color-bazar', 'orbicube', 'waterworld', 'fossils', 'chained', 'tale-clash', 'beach-hunt', 'orbit-hop', 'roundId', 'scores', 'lobbyOptions']) {
+    this.#climbLive.s = null;
+    for (const key of ['duel', 'bomb', 'steady', 'rush', 'hunt', 'spill', 'siege', 'sling', 'chase', 'grid', 'squash', 'neon', 'taptap', 'taps100', 'ufo-hunt', 'abduct', 'tiles', 'gravity', 'asteroid', 'color-match', 'color-hunt', 'math', 'tilt', 'scream', 'dark', 'tttt', 'fighter', 'crowd', 'rhino', 'jump', 'blink', 'merge', 'tentacules', 'vortex', 'brick-pong', 'popcorn', 'puff-up', 'core-breaker', 'color-bazar', 'orbicube', 'waterworld', 'fossils', 'chained', 'climb-duo', 'tale-clash', 'beach-hunt', 'orbit-hop', 'roundId', 'scores', 'lobbyOptions']) {
       await this.ctx.storage.delete(key);
     }
     await this.#beachCtx().clearDigs();
@@ -2257,6 +2297,26 @@ export class Room extends DurableObject<Env> {
         };
       },
       watch: this.#waterWatch,
+    };
+  }
+
+  #climbLive: ClimbCtx['live'] = { s: null };
+  /** The round in memory is ahead of the one written down. */
+  async #climb(): Promise<Climb | null> {
+    return this.#climbLive.s ?? (await this.ctx.storage.get<Climb>('climb-duo')) ?? null;
+  }
+  #climbCtx(): ClimbCtx {
+    return {
+      now: () => Date.now(),
+      random: () => Math.random(),
+      nextSeq: () => this.#nextSeq(),
+      broadcast: (msg) => this.#broadcast(msg),
+      send: (id, msg) => this.#sendTo(id, msg),
+      load: async () => (await this.ctx.storage.get<Climb>('climb-duo')) ?? null,
+      save: (s) => this.ctx.storage.put('climb-duo', s),
+      setAlarm: () => this.#rearm(),
+      connected: () => this.#present(),
+      live: this.#climbLive,
     };
   }
 
@@ -2993,6 +3053,13 @@ export class Room extends DurableObject<Env> {
       this.#send(ws, { t: 'waterworld', s: this.#nextSeq(), d: waterToState(swimmingBack) });
     }
 
+    /* Climb Duo: every board as it stands. */
+    await onClimbPresence(this.#climbCtx());
+    const duoingBack = await this.#climb();
+    if (duoingBack && duoingBack.phase !== 'done') {
+      this.#send(ws, { t: 'climb', s: this.#nextSeq(), d: climbToState(duoingBack) });
+    }
+
     /* Chained Coop: the round as it stands, its player back among the others. */
     await onChainPresence(this.#chainCtx());
     const chainingBack = await this.#chained();
@@ -3265,6 +3332,7 @@ export class Room extends DurableObject<Env> {
     await waterPlayerGone(this.#waterCtx());
     await fossilPlayerGone(this.#fossilCtx());
     await onChainPresence(this.#chainCtx());
+    await onClimbPresence(this.#climbCtx());
     // No #ensureHost here: promoting the moment a socket drops is exactly
     // what stole the host role from anyone who refreshed. The alarm handles
     // it once HOST_GRACE_MS has passed.
@@ -3407,6 +3475,8 @@ export class Room extends DurableObject<Env> {
     if (swimming && swimming.phase !== 'done') return waterDeadline(swimming);
     const chaining = await this.#chained();
     if (chaining && chaining.phase !== 'done') return chainDeadline(chaining);
+    const duoing = await this.#climb();
+    if (duoing && duoing.phase !== 'done') return climbDeadline(duoing);
     const fossilising = await this.#fossils();
     if (fossilising && fossilising.phase !== 'done') return fossilDeadline(fossilising);
 

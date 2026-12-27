@@ -2,6 +2,7 @@ import { PLAYERS } from './players';
 import type { FighterAction, FighterBeat, FighterSeat } from './tapFighter';
 import type { Ball as OrbitBall } from './orbitHop';
 import type { Body as ChainBody, Spot as ChainSpot } from './chained';
+import type { Board as ClimbBoard, Climber, Piece as ClimbPiece } from './climbDuo';
 import type { Floor as FossilFloor, Pose as FossilPose, TowerChart } from './fossils';
 import type { Islet, SeaChart, SeaChunk, WaterMode } from './waterworld';
 import type { Board as OrbiBoard, OrbiMode } from './orbicube';
@@ -156,6 +157,8 @@ export type ClientMessage =
         orbi?: { mode?: string; endless?: boolean };
         /** Waterworld's mode and start (waterworld.md §2), sanitised by `normaliseWaterOptions`. */
         water?: { mode?: string; start?: string | [number, number] };
+        /** Climb Duo's pairing (climb-duo.md §4), sanitised by `normaliseTurn`. */
+        climb?: { turn?: number };
         /**
          * Solo test mode — start with one player, for looking at a game rather than
          * playing it. Set by a browser that has signed into the admin centre; the
@@ -478,6 +481,10 @@ export type ClientMessage =
   | { t: 'chain-stick'; d: { roundId: number; tick: number; x: number; up: boolean } }
   | { t: 'chain-empty'; d: { roundId: number } }
   | { t: 'chain-boom'; d: { roundId: number } }
+  /** Climb Duo: where my piece is, or settles; my `k`th step; and my partner set free. */
+  | { t: 'climb-piece'; d: { roundId: number; n: number; rev: number; x: number; y: number; r: number; lock: boolean } }
+  | { t: 'climb-step'; d: { roundId: number; k: number; dir: number } }
+  | { t: 'climb-free'; d: { roundId: number } }
   | { t: 'fossil-map'; d: Record<string, never> }
   /** Jump on Me: the floors coming into my view. */
   | { t: 'fossil-look'; d: { roundId: number; floors: number[] } }
@@ -1533,6 +1540,9 @@ export type ServerMessage =
   | { t: 'chained'; s: number; d: ChainState }
   | { t: 'chain-bodies'; s: number; d: ChainBodies }
   | { t: 'chain-things'; s: number; d: ChainThings }
+  | { t: 'climb'; s: number; d: ClimbState }
+  | { t: 'climb-now'; s: number; d: { roundId: number; duo: number; piece: ClimbPiece; rev: number; climber: Climber; k: number } }
+  | { t: 'climb-board'; s: number; d: { roundId: number; duo: number; side: ClimbSide; why: ClimbWhy[] } }
   | { t: 'fossils'; s: number; d: FossilState }
   /** Jump on Me: the week's tower, or null if it cannot be reached. */
   | { t: 'fossil-map'; s: number; d: { chart: TowerChart | null } }
@@ -2334,6 +2344,9 @@ const CLIENT_TYPES = new Set([
   'chain-stick',
   'chain-empty',
   'chain-boom',
+  'climb-piece',
+  'climb-step',
+  'climb-free',
   'fossil-map',
   'fossil-look',
   'fossil-at',
@@ -4764,6 +4777,48 @@ export type FossilState = {
   stones: Record<PlayerId, number>;
   solo: boolean;
   winner: PlayerId | null;
+};
+
+/* ── Climb Duo ────────────────────────────────────────────────────────────────
+ * Spec: docs/specs/games/climb-duo.md §6
+ */
+
+export const CLIMB_MIN_PLAYERS = PLAYERS['climb-duo'][0];
+export const CLIMB_MAX_PLAYERS = PLAYERS['climb-duo'][1];
+export const CLIMB_COUNTDOWN_MS = 3000;
+export const CLIMB_ROUND_MS = 300_000;
+export const CLIMB_SAVE_MS = 5000;
+/** How long a duo may be a player short. */
+export const CLIMB_GONE_MS = 10_000;
+
+export type ClimbSide = {
+  /** Who builds first, then who climbs first. One alone does both. */
+  ids: PlayerId[];
+  swapped: boolean;
+  board: ClimbBoard;
+  piece: ClimbPiece;
+  /** Rises whenever the board changes under the piece. */
+  rev: number;
+  climber: Climber;
+  /** The last step heard. */
+  k: number;
+  best: number;
+  /** Squashed until then; 0 when not. */
+  downUntil: number;
+  swapUntil: number;
+  /** Rows about to be lost to another duo. */
+  hits: { rows: number[]; at: number; by: number }[];
+  out: boolean;
+};
+export type ClimbWhy = { what: 'lock' | 'squash' | 'free' | 'back' | 'warn' | 'attack' | 'swap' | 'out'; rows: number[] };
+export type ClimbState = {
+  roundId: number;
+  phase: 'playing' | 'done';
+  seed: number;
+  startsAt: number;
+  endsAt: number;
+  duos: ClimbSide[];
+  winners: number[];
 };
 
 /* ── Chained Coop ─────────────────────────────────────────────────────────────
