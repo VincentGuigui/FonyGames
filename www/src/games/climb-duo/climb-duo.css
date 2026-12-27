@@ -1,0 +1,334 @@
+/* Climb Duo. Spec: docs/specs/games/climb-duo.md §4 */
+
+.duo {
+  --role: #f2a33a;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+  background: #14182b;
+  color: #fff;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.duo--climbs {
+  --role: #35c4dc;
+}
+
+.duo > .statusbar {
+  box-sizing: border-box;
+  padding: 4px var(--space-3);
+}
+
+.duo__stage {
+  position: relative;
+  container-type: size;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  perspective: 900px;
+}
+
+/* Eight cells by twenty, as large as fits beside the side column. */
+.duo__frame {
+  flex: none;
+  width: min(100cqw - 96px, 40cqh - 3px);
+  aspect-ratio: 8 / 20;
+  border-radius: 6px;
+  outline: 3px solid var(--role);
+  transition: outline-color 400ms;
+}
+
+.duo__board {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.duo__side {
+  flex: none;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 76px;
+  padding: 4px 0;
+}
+
+.duo__side p {
+  margin: 0;
+  color: rgb(255 255 255 / 70%);
+  font-size: var(--font-small);
+  text-align: center;
+}
+
+.duo__next {
+  width: 76px;
+  height: 46px;
+}
+
+.duo__rival {
+  margin: 0;
+  text-align: center;
+}
+
+.duo__rival canvas {
+  display: block;
+  width: 52px;
+  height: 104px;
+  margin: 0 auto;
+  background: #1e2440;
+  border-top: 2px dashed #fff;
+}
+
+.duo__rival figcaption {
+  font-size: var(--font-small);
+  white-space: nowrap;
+}
+
+.duo__rival--out {
+  opacity: 0.3;
+}
+
+.duo__free {
+  display: grid;
+  gap: 2px;
+  place-items: center;
+  min-height: 64px;
+  margin-top: auto;
+  padding: 4px;
+  color: #fff;
+  font: inherit;
+  font-size: var(--font-small);
+  font-weight: 700;
+  line-height: 1.1;
+  background: #2a3052;
+  border: 2px solid rgb(255 255 255 / 30%);
+  border-radius: 12px;
+  touch-action: manipulation;
+}
+
+.duo__free b {
+  font-size: 22px;
+}
+
+.duo__free:disabled {
+  opacity: 0.4;
+}
+
+.duo__free--now {
+  background: #c22f40;
+  border-color: #fff;
+  animation: duo-pulse 700ms ease-in-out infinite alternate;
+}
+
+@keyframes duo-pulse {
+  to {
+    scale: 1.08;
+  }
+}
+
+.duo__pad {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  padding: 8px 12px max(12px, env(safe-area-inset-bottom));
+  animation: duo-rise 500ms ease-out;
+}
+
+.duo__pad--climber {
+  grid-template-columns: 1fr 1fr;
+}
+
+@keyframes duo-rise {
+  from {
+    opacity: 0;
+    translate: 0 60%;
+  }
+}
+
+.duo__button {
+  height: 72px;
+  padding: 0;
+  color: #14182b;
+  font: 700 30px/1 system-ui, sans-serif;
+  background: var(--role);
+  border: 0;
+  border-radius: 16px;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.duo__button:active {
+  filter: brightness(1.25);
+}
+
+.duo__say {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 1;
+  width: max-content;
+  max-width: 90cqw;
+  margin: 0;
+  padding: 6px 14px;
+  font-weight: 700;
+  text-align: center;
+  background: rgb(0 0 0 / 82%);
+  border-radius: 99px;
+  pointer-events: none;
+}
+
+.duo__countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-size: 6rem;
+  font-weight: 800;
+  text-shadow: 0 4px 24px #000;
+  pointer-events: none;
+}
+
+/* The board goes all the way round while the two players cross. */
+.duo__frame--swap {
+  animation: duo-around 2300ms cubic-bezier(0.6, 0, 0.3, 1);
+}
+
+@keyframes duo-around {
+  50% {
+    scale: 0.78;
+  }
+
+  to {
+    transform: rotateY(360deg);
+  }
+}
+
+.duo__swap {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+  background: radial-gradient(rgb(20 24 43 / 88%), rgb(20 24 43 / 45%));
+  animation: duo-fade 2500ms;
+  pointer-events: none;
+}
+
+@keyframes duo-fade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+
+  10%,
+  88% {
+    opacity: 1;
+  }
+}
+
+.duo__swap strong {
+  font-size: 2.2rem;
+}
+
+.duo__swap em {
+  margin-top: 24px;
+  font-size: 1.3rem;
+  font-style: normal;
+  font-weight: 700;
+  color: var(--role);
+}
+
+.duo__cross {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 0;
+  width: min(280px, 80cqw);
+  text-align: center;
+}
+
+.duo__cross i {
+  font-size: 2.2rem;
+  font-style: normal;
+}
+
+.duo__cross span {
+  display: grid;
+  font-size: 3rem;
+  line-height: 1.2;
+  /* Each ends under the other's job. */
+  animation: duo-cross 1500ms 400ms cubic-bezier(0.6, 0, 0.3, 1) both;
+}
+
+.duo__cross span:last-child {
+  --way: -1;
+}
+
+.duo__cross small {
+  overflow: hidden;
+  font-size: var(--font-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes duo-cross {
+  50% {
+    translate: calc(50% * var(--way, 1)) calc(-40px * var(--way, 1));
+    scale: 1.2;
+  }
+
+  to {
+    translate: calc(100% * var(--way, 1)) 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .duo__frame--swap,
+  .duo__free--now,
+  .duo__pad {
+    animation: none;
+  }
+
+  .duo__cross span {
+    animation-duration: 1ms;
+  }
+}
+
+.duo-pairs ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.duo-pairs li {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.duo-pairs li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.duo-pairs p {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-dim);
+}

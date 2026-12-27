@@ -130,6 +130,27 @@ function chainedCoop() {
     ...purse(98, 66, 0),
   ].join('\n');
 }
+function climbDuo() {
+  // As `block` in climb-duo/render.ts.
+  const c = 11;
+  const block = (col, row, fill) => `<g transform="translate(${16 + col * c} ${H - (row + 1) * c})"><rect x="0.400" y="0.400" width="${c - 0.8}" height="${c - 0.8}" rx="1.600" fill="${fill}"/><path d="M1.600 1.600 H${c - 1.6}" stroke="#fff" stroke-opacity="0.5" stroke-width="1.200" stroke-linecap="round"/></g>`;
+  const at = (fill, ...cells) => cells.map(([x, y]) => block(x, y, fill));
+  return [
+    `<rect width="${W}" height="${H}" fill="#14182B"/>`,
+    `<rect x="16" width="${8 * c}" height="${H}" fill="#1E2440"/>`,
+    ...Array.from({ length: 7 }, (_, i) => `<path d="M${16 + (i + 1) * c} 0 V${H}" stroke="#fff" stroke-opacity="0.06" stroke-width="0.500"/>`),
+    ...at('#35C4DC', [0, 0], [1, 0], [2, 0], [3, 0]),
+    ...at('#F2A33A', [4, 0], [5, 0], [6, 0], [6, 1]),
+    ...at('#5BC27A', [2, 1], [3, 1], [3, 2], [4, 2]),
+    ...at('#B27BE8', [4, 1], [5, 1], [5, 2], [5, 3]),
+    ...at('#F0637A', [6, 2], [6, 3], [6, 4], [7, 4]),
+    ...at('#F4D24A', [0, 5], [1, 5], [0, 6], [1, 6]),
+    `<path d="M16 9 H${16 + 8 * c}" stroke="#fff" stroke-width="1" stroke-dasharray="3 2.500"/>`,
+    sprite('climb-duo', 'flag', 98, 13, 15),
+    emoji('🦊', 16 + 4.5 * c, H - 3.5 * c - 1.5, 15),
+  ].join('\n');
+}
+
 /** Figures of three pixels by five. */
 function digits(n, x, y) {
   const shape = { 0: ['111', '101', '101', '101', '111'], 1: ['010', '110', '010', '010', '111'], 2: ['111', '001', '111', '100', '111'] };
@@ -138,7 +159,7 @@ function digits(n, x, y) {
 
 const check = process.argv.includes('--check');
 const stale = [];
-for (const [game, scene] of Object.entries({ waterworld, 'jump-on-me': jumpOnMe, 'chained-coop': chainedCoop })) {
+for (const [game, scene] of Object.entries({ waterworld, 'jump-on-me': jumpOnMe, 'chained-coop': chainedCoop, 'climb-duo': climbDuo })) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W * SCALE}" height="${H * SCALE}" viewBox="0 0 ${W} ${H}">${scene()}</svg>`;
   const hash = createHash('sha256').update(svg).digest('hex').slice(0, 32);
   const png = join(GAMES, game, 'art/card.png');

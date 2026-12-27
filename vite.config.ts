@@ -68,6 +68,7 @@ export default defineConfig({
         waterworld: 'www/waterworld/index.html',
         'jump-on-me': 'www/jump-on-me/index.html',
         'chained-coop': 'www/chained-coop/index.html',
+        'climb-duo': 'www/climb-duo/index.html',
         'tale-clash': 'www/tale-clash/index.html',
         'beach-hunt': 'www/beach-hunt/index.html',
         'orbit-hop': 'www/orbit-hop/index.html',
