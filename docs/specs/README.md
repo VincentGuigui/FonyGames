@@ -69,6 +69,7 @@ Each game is sold by **one illustration + one catchy sentence**. Status:
 | [Waterworld](games/waterworld.md) | *Swim out, drown, become the next island* | touch | 1–8 | 🚧 building — one sea shared by all players, new every week |
 | [Jump on Me](games/jump-on-me.md) | *Climb, fall, turn to stone. Others will step on you* | touch | 1–8 | 🚧 building — one tower shared by all players, new every week |
 | [Chained Coop](games/chained-coop.md) | *Chained together. Get rich, or get dragged* | touch | 2–8 | 🚧 building — weights, stretch and length untested on real thumbs |
+| [Climb Duo](games/climb-duo.md) | *One drops the blocks. The other climbs them* | touch | 2–8, even | 🚧 building — board size and pace untested on real thumbs |
 
 ### Idea notes (not yet specs)
 
