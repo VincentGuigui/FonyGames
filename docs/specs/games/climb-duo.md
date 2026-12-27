@@ -33,7 +33,7 @@ Every duo gets the same pieces in the same order.
 ### 2.1 The climber
 
 - Steps left or right; a step into a block climbs it when it is one high and there is room
-  above both. Falls any distance unharmed.
+  above both. Falls any distance unharmed. Starts at the foot of the right wall.
 - Stands on the falling piece as on any other block.
 
 ### 2.2 A piece on the climber
@@ -45,7 +45,7 @@ What counts is how many blocks the piece has **in the climber's column**:
   the climber stood in. They are back in the same place **1 s** later; meanwhile nothing
   touches them.
 
-The builder sees where the piece will land, in red if it would squash their partner.
+Both see where the piece will land, in red and crossed out if it would squash.
 
 ### 2.3 Stuck
 
@@ -104,13 +104,13 @@ what the referee says. The rules are one file, `shared/climbDuo.ts`, run by all.
 | `climb-piece` | client → server | `{roundId, n, rev, x, y, r, lock}` | Where my piece is; `lock` to settle it |
 | `climb-step` | client → server | `{roundId, k, dir}` | My `k`th step |
 | `climb-free` | client → server | `{roundId}` | *Free them* |
-| `climb-now` | server → clients | piece, climber, `ack` | What moved: the piece to its duo, the climber to all |
+| `climb-now` | server → clients | piece, climber, last `k` heard | What moved: the piece to its duo, the climber to all |
 | `climb-board` | server → clients | one duo, whole | Its board changed |
 | `climb` | server → clients | the round | At the start, on a return, at the end |
 
-A piece whose `n` or `rev` is not the referee's is ignored: the board changed under it, and
+A lock the board refuses is answered with the whole board. A piece whose `n` or `rev` is not the referee's is ignored: the board changed under it, and
 the phone is about to hear where its piece now is. The round lives in memory and is
-written down when a piece settles.
+written down every 5 s.
 
 ## 7. Failure & edge cases
 
@@ -142,4 +142,5 @@ With reduced motion the swap is a fade.
 
 ## 12. Open questions
 
-Board size, fall speed and attack strength, to be tuned on real thumbs.
+Board size, fall speed and attack strength, to be tuned on real thumbs. Simulated duos
+reach the flag in 11 pieces when they aim well, 16 when three in ten fall anywhere.
