@@ -50,7 +50,7 @@ check('goes up through one', apex({ x: 5, y: 0, vy: 14.4 }, 5, [{ ...bare, stone
 const roof: Floor = { ...bare, ledges: [[5, 4]] };
 const under = apex({ x: 5, y: 0, vy: 14.4 }, 5, [roof]);
 check('a ledge stops one coming up under it', Math.abs(under.y + TALL - (4 - LEDGE_THICK)) < 1e-6, under);
-check('and is a wall from the side', apex({ x: 2, y: 0, vy: 14.4 }, 5, [roof]).x <= 3.36);
+check('and is a wall from the side', apex({ x: 1, y: 0, vy: 14.4 }, 5, [roof]).x <= 3.36);
 check('but is stood on from above', (() => { let k: Climber = { x: 5, y: 5, vy: 0 }; let l = null as ReturnType<typeof climb>['landing']; while (!l) ({ c: k, landing: l } = climb(k, 5, DT, [roof])); return k.y === 4 && l.on === 'ledge'; })());
 check('the foot of a floor lets one through', climb({ x: 5, y: FLOOR_H - 0.1, vy: 14 }, 5, DT, [bare]).c.y > FLOOR_H);
 check('misses one aside', land(stone({ x: 8 })).k.y === 0);
@@ -62,7 +62,7 @@ const one = await setStone(s, SEED, 5, 3.3, 'step', fox);
 check('a signed step', one?.stones.length === 1 && one.stones[0]!.avatar === '🦊' && one.stones[0]!.name === 'Vix' && one.v === 1);
 check('bare under a dealt name', (await setStone(s, SEED, 2, 3.3, 'step', null))?.stones[1]?.avatar === undefined);
 check('never across another', (await setStone(s, SEED, 5.5, 3.5, 'step', fox)) === null);
-check('whole between the walls', (await setStone(memory(), SEED, 9.5, 2, 'step', null))?.stones[0]?.x === TOWER_W - 1.1);
+check('whole between the walls', (await setStone(memory(), SEED, TOWER_W - 0.5, 2, 'step', null))?.stones[0]?.x === TOWER_W - 1.1);
 check('nor in the ground, nor on a floor not open', (await setStone(s, SEED, 5, 0.2, 'step', fox)) === null && (await setStone(s, SEED, 5, 70, 'step', fox)) === null);
 check('a trap too many is a step', (await setStone(s, SEED, 8, 3.3, 'trap', fox))?.stones[2]?.pose === 'step');
 check('one in five may be a trap, beside something safe', trapAllowed({ ledges: [], stones: [1, 2, 3, 4].map((id) => stone({ id })) }, 3.5) && !trapAllowed({ ledges: [], stones: [1, 2, 3, 4].map((id) => stone({ id })) }, 9) && !trapAllowed({ ledges: [], stones: [1, 2, 3].map((id) => stone({ id })) }, 3));
@@ -94,7 +94,7 @@ check('a floor already had is not sent again', (await lookFloors(s, SEED, [[0, 3
 
 console.log('\na bare floor can be climbed (§2)');
 // Every jump from every place that can be stood on: until the next floor is in reach, turn to stone at the highest of them.
-const AIMS = [0.5, 2.2, 3.9, 5.6, 7.3, 9.5];
+const AIMS = [0.5, 2.2, 3.9, 5.6, 7.3, 9, 10.7, 13.5];
 const livesFor = async (seed: number, n: number): Promise<number> => {
   const store = memory();
   await store.put('tower', { top: n, stones: 0 });

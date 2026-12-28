@@ -1,5 +1,5 @@
 import { FOSSIL_SYNC_MS, type ServerMessage } from '../shared/protocol';
-import { FLOOR_H, FOSSIL_LIVES, FOSSIL_ROUND_MS, type Floor } from '../shared/fossils';
+import { FLOOR_H, FOSSIL_LIVES, FOSSIL_ROUND_MS, TOWER_W, type Floor } from '../shared/fossils';
 import { newWatch, nextDeadline, onAt, onLook, onMap, onPlayerGone, onSet, onUse, startFossils, tick, type Ctx, type Fossils } from './fossils';
 
 /** Jump on Me's referee. Spec: docs/specs/games/jump-on-me.md §6–§8 */
@@ -64,7 +64,7 @@ await startFossils(h.ctx, 1, ['a', 'b'], false);
 h.at(1000);
 await onAt(h.ctx, 'a', 1, 5, 12);
 await onAt(h.ctx, 'a', 1, 5, 80);
-await onAt(h.ctx, 'a', 1, 14, 12);
+await onAt(h.ctx, 'a', 1, TOWER_W + 1, 12);
 check('a climb is relayed, a leap or a wall crossed is not', h.sent.filter((m) => m.t === 'fossil-at').length === 1 && h.s().heights.a === 12);
 h.at(2000);
 await onAt(h.ctx, 'b', 1, 5, 13);

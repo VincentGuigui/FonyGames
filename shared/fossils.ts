@@ -9,7 +9,7 @@ import type { Maker } from './worlds';
 
 export const FOSSIL_ROUND_MS = 60_000;
 export const FOSSIL_LIVES = 10;
-export const TOWER_W = 10;
+export const TOWER_W = 14;
 /** A floor's height. Its foot is a ledge the whole way across. */
 export const FLOOR_H = 60;
 
@@ -18,7 +18,7 @@ export const GRAVITY = 26;
 export const JUMP = 14.4;
 export const SPRING = 24;
 /** The fastest a climber slides, in units a second. */
-export const SLIDE = 16;
+export const SLIDE = 22;
 /** Half a climber's width. */
 export const BODY = 0.5;
 /** From the foot of a climber's spring to the top of their head. */
