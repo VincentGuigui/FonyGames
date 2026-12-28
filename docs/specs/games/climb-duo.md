@@ -87,9 +87,10 @@ Lobby → countdown → round → results.
 
 Touch only, no permission.
 
-- **Builder:** left, right, turn, drop, and *Free them*. On the board: slide to move, tap to
-  turn, flick down to drop.
-- **Climber:** two large buttons, left and right, held to keep going.
+- **Builder:** left, turn, drop, right, in that order, and *Free them*. Or by swipe anywhere
+  above the buttons: sideways to move, up (or a tap) to turn, down to drop.
+- **Climber:** two large buttons, left and right, held to keep going; or a swipe sideways,
+  one step per cell crossed.
 
 Keyboard: arrows and space.
 

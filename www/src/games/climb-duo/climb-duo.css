@@ -23,6 +23,7 @@
 }
 
 .duo__stage {
+  touch-action: none;
   position: relative;
   container-type: size;
   flex: 1;

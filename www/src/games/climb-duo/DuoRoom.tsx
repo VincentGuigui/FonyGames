@@ -224,7 +224,7 @@ const TELL_MS = 80;
 const HOLD_MS = 190;
 const SLIDE_MS = 70;
 const STEP_MS = 140;
-const FLICK = 45;
+const FLICK = 36;
 const ACT = { west: 'west', east: 'east', left: 'left', right: 'right', turn: 'turn', drop: 'drop' } as const;
 
 type View = { clock: number; duo: ClimbSide | null; kind: number; stuck: boolean; warned: boolean };
@@ -398,23 +398,31 @@ function Board({ card, state, world, me, nameOf, avatarOf, now, send }: BoardPro
     };
   }, []);
 
-  const finger = useRef<{ id: number; x: number; y: number; from: number; at: number; moved: boolean } | null>(null);
+  const finger = useRef<{ id: number; x: number; y: number; from: number; at: number; moved: boolean; done: boolean } | null>(null);
   const down = (e: PointerEvent): void => {
+    if (finger.current || (e.target as HTMLElement).closest('button')) return;
     e.preventDefault();
-    if (finger.current) return;
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    finger.current = { id: e.pointerId, x: e.clientX, y: e.clientY, from: e.clientY, at: performance.now(), moved: false };
+    finger.current = { id: e.pointerId, x: e.clientX, y: e.clientY, from: e.clientY, at: performance.now(), moved: false, done: false };
   };
   const move = (e: PointerEvent): void => {
     const f = finger.current;
     const el = canvas.current;
-    if (!f || !el || f.id !== e.pointerId) return;
+    const w = world.current;
+    if (!f || !el || !w || f.id !== e.pointerId || f.done) return;
+    const { builds } = role(w);
+    const dy = e.clientY - f.from;
+    // Up or down counts once, and never in the middle of a slide: a drop cannot be taken back.
+    if (builds && !f.moved && Math.abs(dy) > FLICK && Math.abs(dy) > 1.5 * Math.abs(e.clientX - f.x)) {
+      f.done = true;
+      return act(dy < 0 ? 'turn' : 'drop');
+    }
     const cell = el.clientWidth / 8;
     while (Math.abs(e.clientX - f.x) >= cell * 0.8) {
       const dir = Math.sign(e.clientX - f.x);
       f.x += dir * cell * 0.8;
       f.moved = true;
-      act(dir > 0 ? 'right' : 'left');
+      act(builds ? (dir > 0 ? 'right' : 'left') : dir > 0 ? 'east' : 'west');
     }
   };
   const up = (e: PointerEvent): void => {
@@ -422,9 +430,7 @@ function Board({ card, state, world, me, nameOf, avatarOf, now, send }: BoardPro
     if (!f || f.id !== e.pointerId) return;
     finger.current = null;
     if (e.type === 'pointercancel') return;
-    const quick = performance.now() - f.at < 350;
-    if (!f.moved && quick && e.clientY - f.from > FLICK) act('drop');
-    else if (!f.moved && quick && Math.hypot(e.clientX - f.x, e.clientY - f.from) < 12) act('turn');
+    if (!f.done && !f.moved && performance.now() - f.at < 350 && Math.hypot(e.clientX - f.x, e.clientY - f.from) < 12) act('turn');
   };
 
   const w = world.current;
@@ -470,9 +476,9 @@ function Board({ card, state, world, me, nameOf, avatarOf, now, send }: BoardPro
   return (
     <div class={`duo${now2?.climbs && !now2.builds ? ' duo--climbs' : ''}`} style={{ '--game-accent': card.accent } as JSX.CSSProperties}>
       <StatusBar status={`${job} · 🚩 ${d?.climber.y ?? 0}/${FLAG}`} title={card.title} concept={card.concept} rules={card.rules} screen={card.screen} />
-      <div class="duo__stage">
+      <div class="duo__stage" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()}>
         <div class={`duo__frame${swapping ? ' duo__frame--swap' : ''}`}>
-          <canvas ref={canvas} class="duo__board" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()} aria-label={text({ en: 'Your duo’s board', fr: 'Le plateau de votre duo' })} />
+          <canvas ref={canvas} class="duo__board" aria-label={text({ en: 'Your duo’s board', fr: 'Le plateau de votre duo' })} />
         </div>
         <aside class="duo__side">
           <p>{text({ en: 'Next', fr: 'Ensuite' })}</p>
@@ -514,9 +520,9 @@ function Board({ card, state, world, me, nameOf, avatarOf, now, send }: BoardPro
       {now2?.builds && (
         <div key={`b${d?.swapped}`} class="duo__pad">
           {hold(ACT.left, '◀', text({ en: 'Piece left', fr: 'Pièce à gauche' }))}
-          {hold(ACT.right, '▶', text({ en: 'Piece right', fr: 'Pièce à droite' }))}
           {hold(ACT.turn, '⟳', text({ en: 'Turn', fr: 'Tourner' }), false)}
           {hold(ACT.drop, '⤓', text({ en: 'Drop', fr: 'Lâcher' }), false)}
+          {hold(ACT.right, '▶', text({ en: 'Piece right', fr: 'Pièce à droite' }))}
         </div>
       )}
     </div>
