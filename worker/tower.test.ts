@@ -126,7 +126,7 @@ const livesFor = async (seed: number, n: number): Promise<number> => {
 };
 const runs = [];
 for (const n of [0, 3, 6]) for (const seed of [0, 1, 2, 4]) runs.push(await livesFor(seed, n));
-check('by one person, in a handful of rounds, whatever its ledges', Math.max(...runs) <= 6 * FOSSIL_LIVES, runs);
+check('by one person, in a handful of rounds, whatever its ledges', Math.max(...runs) <= 3 * FOSSIL_LIVES, runs);
 console.log(`  (lives: ${runs.join(' ')}; ${FOSSIL_LIVES} a round)`);
 
 console.log('\nthe spring (§4)');

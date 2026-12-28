@@ -25,7 +25,7 @@ you, bounce off you, or curse you.
    there, mid-air, for a life. Whoever falls out of sight becomes a step where their last
    jump was highest.
 4. A fossil stands at once, for the whole world, and the next life starts from the foot of
-   the floor: **five lives**.
+   the floor: **ten lives**.
 
 Turning to stone is therefore a move, not only an ending: on a bare floor the first
 climbers build their own staircase, one life at a time. A choice offered only after a fall
@@ -50,7 +50,7 @@ would leave them jumping on the ground, with nothing to fall from.
   its own: six on the ground floor, down to two, too far apart to climb without fossils.
 - **A ledge is solid all round**: one goes round it to land on it. Fossils and the foot of
   a floor let climbers up through them, so nobody can wall the tower off.
-- Simulated, one climber alone opens a bare floor in 12 to 16 lives, three or four rounds.
+- Simulated, one climber alone opens a bare floor in 12 to 16 lives, two rounds.
 - **A fossil lasts until Monday 00:00 UTC**, unless it wears out first (the table above) or
   its floor fills up: 60 at most, past which the oldest crumbles.
 

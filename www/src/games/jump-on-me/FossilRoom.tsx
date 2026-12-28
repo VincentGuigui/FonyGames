@@ -4,7 +4,6 @@ import type { GameCard } from '../../core/types';
 import { FOSSIL_MAX_PLAYERS, FOSSIL_MIN_PLAYERS, type FossilState, type ServerMessage } from '../../../../shared/protocol';
 import { enoughToStart } from '../../../../shared/players';
 import {
-  FOSSIL_LIVES,
   JUMP,
   POSES,
   SET_UNDER,
@@ -384,7 +383,7 @@ function Tower({ card, state, me, world, avatarOf, nameOf, now, send }: TowerPro
   const countdown = Math.ceil((state.startsAt - clock) / 1000);
   const secs = Math.max(0, Math.min(60, Math.ceil((state.endsAt - clock) / 1000)));
   const lives = state.lives[me] ?? 0;
-  const status = `⏱ ${secs} s · 🏔 ${Math.floor(state.heights[me] ?? 0)} m · ${'❤️'.repeat(lives)}${'🖤'.repeat(Math.max(0, FOSSIL_LIVES - lives))}`;
+  const status = `⏱ ${secs} s · 🏔 ${Math.floor(state.heights[me] ?? 0)} m · ${lives > 0 ? '❤️' : '🖤'} ${lives}`;
   const say =
     countdown > 0 ? null
     : !(me in state.lives) ? text({ en: 'You are in for the next round.', fr: 'Vous jouerez à la prochaine manche.' })

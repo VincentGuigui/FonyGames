@@ -8,7 +8,7 @@ import type { Maker } from './worlds';
  */
 
 export const FOSSIL_ROUND_MS = 60_000;
-export const FOSSIL_LIVES = 5;
+export const FOSSIL_LIVES = 10;
 export const TOWER_W = 10;
 /** A floor's height. Its foot is a ledge the whole way across. */
 export const FLOOR_H = 60;
