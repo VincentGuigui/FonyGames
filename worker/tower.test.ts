@@ -1,6 +1,6 @@
-import { LEDGE_THICK, TALL, FLOOR_H, FOSSIL_LIVES, SET_UNDER, SPRING_USES, TOWER_W, climb, floorOf, footOf, taken, trapAllowed, type Climber, type Floor, type Stone } from '../shared/fossils';
+import { GRAVITY, JUMP, LEDGE_THICK, TALL, FLOOR_H, FOSSIL_LIVES, SET_UNDER, SPRING_USES, TOWER_W, climb, floorOf, footOf, taken, trapAllowed, type Climber, type Floor, type Stone } from '../shared/fossils';
 import { type Store } from '../shared/worlds';
-import { NEUTRAL, coilFrame } from '../www/src/games/jump-on-me/coil';
+import { COIL_MAX, COIL_MIN, COIL_REST, COIL_W, NEUTRAL, coilFrame, coilTall } from '../www/src/games/jump-on-me/coil';
 import { STONES_MAX, ledgesOf, lookFloors, openFloor, setStone, towerChart, useStone } from './tower';
 
 /** Jump on Me's tower and climber. Spec: docs/specs/games/jump-on-me.md §2 */
@@ -130,7 +130,13 @@ check('by one person, in a handful of rounds, whatever its ledges', Math.max(...
 console.log(`  (lives: ${runs.join(' ')}; ${FOSSIL_LIVES} a round)`);
 
 console.log('\nthe spring (§4)');
-check('squashed by a landing, flung open, then at rest', coilFrame(30) === 0 && coilFrame(199) === 9 && coilFrame(900) === NEUTRAL && coilFrame(-5) === NEUTRAL);
+check('squashed by a landing, flung open, then at rest', coilTall(30) === COIL_MIN && coilTall(200) === COIL_MAX && coilTall(900) === COIL_REST && coilTall(-5) === COIL_REST);
+check('drawn with the nearest of the ten', coilFrame(COIL_MIN) === 0 && coilFrame(COIL_MAX) === 9 && coilFrame(COIL_REST) === NEUTRAL);
+/** The head's height through a jump, as `head` in render.ts draws it: every turn it takes, in ms. */
+const turns: number[] = [];
+const headAt = (ms: number): number => JUMP * (ms / 1000) - (GRAVITY / 2) * (ms / 1000) ** 2 + (coilTall(ms) * 0.6) / COIL_W;
+for (let ms = 40; ms < 1100; ms += 5) if ((headAt(ms) - headAt(ms - 5)) * (headAt(ms + 5) - headAt(ms)) < 0) turns.push(ms);
+check('the head goes up once and comes down once', turns.length === 1, turns);
 
 if (failures > 0) throw new Error(`${failures} of ${checks} check(s) failed`);
 console.log(`\nall passed (${checks} checks)`);

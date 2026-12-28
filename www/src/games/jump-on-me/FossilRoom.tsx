@@ -211,6 +211,8 @@ function Tower({ card, state, me, world, avatarOf, nameOf, now, send }: TowerPro
     const foot = footOf(state.floor);
     const fresh = (): Climber => ({ x: TOWER_W / 2, y: foot, vy: JUMP });
     let mine = fresh();
+    /** One step before `mine`: what is drawn is between the two. */
+    let was = mine;
     let cam = foot - UNDER;
     /** Where this jump, and this life, went highest. */
     let apex = { x: mine.x, y: mine.y };
@@ -223,6 +225,10 @@ function Tower({ card, state, me, world, avatarOf, nameOf, now, send }: TowerPro
     let owed = 0;
     let hit = 0;
 
+    const between = (): { x: number; y: number } => {
+      const k = Math.min(1, owed / STEP);
+      return { x: was.x + (mine.x - was.x) * k, y: was.y + (mine.y - was.y) * k };
+    };
     const end = (): void => {
       over = { at: performance.now(), lives: live.current.state.lives[me] ?? 0 };
       navigator.vibrate?.([50, 30, 80]);
@@ -270,6 +276,7 @@ function Tower({ card, state, me, world, avatarOf, nameOf, now, send }: TowerPro
       if (over && t - over.at > SET_MS && lives > 0 && (lives < over.lives || t - over.at > SET_MS * 2)) {
         over = null;
         mine = fresh();
+        was = mine;
         apex = { x: mine.x, y: mine.y };
         cam = foot - UNDER;
         aim.current = mine.x;
@@ -280,12 +287,14 @@ function Tower({ card, state, me, world, avatarOf, nameOf, now, send }: TowerPro
         owed += dt;
         while (owed >= STEP && !over) {
           owed -= STEP;
+          was = mine;
           const r = climb(mine, aim.current, STEP, w.floors.values());
           mine = r.c;
           if (mine.y > apex.y) apex = { x: mine.x, y: mine.y };
           if (!r.landing) continue;
           apex = { x: mine.x, y: mine.y };
-          hit = t;
+          // Already giving in the frame that lands, or the head would hop before it sinks.
+          hit = t - 16;
           if (r.landing.on === 'stone') {
             const { stone } = r.landing;
             const n = floorOf(stone.y);
@@ -312,7 +321,7 @@ function Tower({ card, state, me, world, avatarOf, nameOf, now, send }: TowerPro
           }
         }
         best = Math.max(best, mine.y);
-        cam = Math.max(cam, mine.y - high * EYE);
+        cam = Math.max(cam, between().y - high * EYE);
         if (!over && mine.y < cam - 0.4) {
           // Out of sight: stone where this jump was highest.
           end();
@@ -346,10 +355,11 @@ function Tower({ card, state, me, world, avatarOf, nameOf, now, send }: TowerPro
         o.y += (o.ty - o.y) * Math.min(1, dt * 12);
         if ((s.lives[id] ?? 0) > 0) others.push(headOf(id, o.x, o.y, o.hit));
       }
+      const seen = between();
       draw(g, cw, ch, {
         floors: [...w.floors.values()],
         cam,
-        me: me in s.lives && (lives > 0 || over) ? { ...headOf(me, mine.x, mine.y, hit), vy: mine.vy, set: over ? Math.min(1, (t - over.at) / 350) : 0 } : null,
+        me: me in s.lives && (lives > 0 || over) ? { ...headOf(me, seen.x, seen.y, hit), vy: mine.vy, set: over ? Math.min(1, (t - over.at) / 350) : 0 } : null,
         others,
         best,
         t,

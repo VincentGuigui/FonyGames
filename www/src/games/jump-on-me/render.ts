@@ -4,7 +4,7 @@ import stepUrl from './art/step.svg?url&no-inline';
 import springUrl from './art/spring.svg?url&no-inline';
 import trapUrl from './art/trap.svg?url&no-inline';
 import coilUrl from './art/coil.png?url&no-inline';
-import { COIL_FOOT, COIL_FRAMES, COIL_W, coilFrame } from './coil';
+import { COIL_FOOT, COIL_FRAMES, COIL_MIN, COIL_W, coilFrame, coilTall } from './coil';
 
 /** Jump on Me on canvas: the tower seen from the side. Spec: docs/specs/games/jump-on-me.md §4 */
 
@@ -30,25 +30,31 @@ const TAU = Math.PI * 2;
 /** The bricks' hue, floor after floor. */
 const WALLS = [['#8A6238', '#6B4925'], ['#6F7A4A', '#535C35'], ['#4E7377', '#385558'], ['#5D5A85', '#444166'], ['#7C4F70', '#5D3953'], ['#8C4B41', '#69362E']] as const;
 
-/** An avatar turned to stone, drawn once: greyed emoji are slow to filter each frame. */
-const statues = new Map<string, HTMLCanvasElement>();
-function statue(avatar: string): HTMLCanvasElement {
-  const had = statues.get(avatar);
+/** Avatars as pictures, drawn once: as text they shake when they grow or move by less than a pixel, and stone ones are slow to grey. */
+const PIC = 192;
+const PIC_FONT = 148;
+const PIC_MIDDLE = 104;
+const pictures = new Map<string, HTMLCanvasElement>();
+function picture(avatar: string, stone: boolean): HTMLCanvasElement {
+  const key = `${stone ? 'stone' : 'live'} ${avatar}`;
+  const had = pictures.get(key);
   if (had) return had;
   const c = document.createElement('canvas');
-  c.width = c.height = 96;
+  c.width = c.height = PIC;
   const g = c.getContext('2d');
   if (g) {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.font = '74px system-ui, sans-serif';
+    g.font = `${PIC_FONT}px system-ui, sans-serif`;
     g.fillStyle = '#000';
-    g.fillText(avatar, 48, 52);
-    g.globalCompositeOperation = 'source-atop';
-    g.fillStyle = 'rgb(172 160 142 / 62%)';
-    g.fillRect(0, 0, 96, 96);
+    g.fillText(avatar, PIC / 2, PIC_MIDDLE);
+    if (stone) {
+      g.globalCompositeOperation = 'source-atop';
+      g.fillStyle = 'rgb(172 160 142 / 62%)';
+      g.fillRect(0, 0, PIC, PIC);
+    }
   }
-  statues.set(avatar, c);
+  pictures.set(key, c);
   return c;
 }
 
@@ -144,14 +150,11 @@ export function draw(g: CanvasRenderingContext2D, w: number, h: number, s: Scene
   }
   if (s.me) {
     const { me } = s;
-    // Stretched going up, squashed coming down.
+    // Stretched going up, squashed coming down: the head alone, and about its middle, or a landing would throw it up.
     const k = Math.max(-0.12, Math.min(0.16, me.vy * 0.008)) * (1 - me.set);
-    g.save();
-    g.translate(sx(me.x), sy(me.y));
-    g.scale(1 - k, 1 + k);
     g.globalAlpha = 1 - me.set;
-    head(g, me, 0, 0, u, s.t, roomOver(s.floors, me));
-    g.restore();
+    head(g, me, sx(me.x), sy(me.y), u, s.t, roomOver(s.floors, me), k);
+    g.globalAlpha = 1;
   }
 }
 
@@ -172,23 +175,21 @@ function fossil(g: CanvasRenderingContext2D, q: Stone, x: number, y: number, u: 
   if (s) g.drawImage(s.source, x - w / 2, y - u * 0.05, w, tall);
   if (q.avatar) {
     const size = u * 1.05;
-    g.drawImage(statue(q.avatar), x - size / 2, y + u * 0.35, size, size);
+    g.drawImage(picture(q.avatar, true), x - size / 2, y + u * 0.35, size, size);
   } else disc(g, x, y + u * 0.85, u * 0.36, '#9C917F');
   if (q.name) label(g, q.name, x, y + tall + u * 0.25, Math.max(8, u * 0.32));
 }
 
 /** A climber on their spring, its foot at (x, y), with `room` units above it. Returns the height their head tops out at. */
-function head(g: CanvasRenderingContext2D, p: Head, x: number, y: number, u: number, t: number, room: number): number {
+function head(g: CanvasRenderingContext2D, p: Head, x: number, y: number, u: number, t: number, room: number, stretch = 0): number {
   const k = (u * 0.6) / COIL_W;
   const size = BODY * 2.8 * u;
-  let n = coilFrame(t - p.hit);
   // Under a ledge the spring gives, rather than the head going through.
-  while (n > 0 && (COIL_FOOT - COIL_FRAMES[n]![1]) * k + size > room * u) n--;
-  const f = COIL_FRAMES[n]!;
-  const tall = (COIL_FOOT - f[1]) * k;
+  const tall = Math.max(COIL_MIN * k, Math.min(coilTall(t - p.hit) * k, room * u - size * (1 + stretch / 2)));
+  const f = COIL_FRAMES[coilFrame(tall / k)]!;
   if (coil.naturalWidth > 0) g.drawImage(coil, f[0] - COIL_W / 2, f[1], COIL_W, COIL_FOOT - f[1], x - (COIL_W * k) / 2, y - tall, COIL_W * k, tall);
-  g.font = `${size}px system-ui, sans-serif`;
-  g.fillStyle = '#000';
-  g.fillText(p.avatar, x, y - tall - size * 0.42);
+  const w = (size * PIC) / PIC_FONT;
+  const [across, up] = [w * (1 - stretch), w * (1 + stretch)];
+  g.drawImage(picture(p.avatar, false), x - across / 2, y - tall - size * 0.42 - (up * PIC_MIDDLE) / PIC, across, up);
   return y - tall - size;
 }

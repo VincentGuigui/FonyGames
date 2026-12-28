@@ -12,15 +12,32 @@ export const COIL_FOOT = 639;
 /** At rest. */
 export const NEUTRAL = 4;
 
-/** Squashed by the landing, flung open by the jump, then back to rest: when, in ms, and which drawing. */
-const BOUNCE = [[0, NEUTRAL], [30, 0], [200, 9], [480, NEUTRAL]] as const;
+/** How tall each drawing is, in the sheet's pixels. */
+const TALLS = COIL_FRAMES.map(([, top]) => COIL_FOOT - top);
+export const COIL_MIN = TALLS[0]!;
+export const COIL_MAX = TALLS.at(-1)!;
+export const COIL_REST = TALLS[NEUTRAL]!;
 
-/** The drawing to show `since` ms after a landing. */
-export function coilFrame(since: number): number {
-  for (let i = 1; i < BOUNCE.length; i++) {
-    const [from, a] = BOUNCE[i - 1]!;
-    const [to, b] = BOUNCE[i]!;
-    if (since < to) return Math.round(a + (b - a) * Math.max(0, (since - from) / (to - from)));
+/** When, in ms after a landing, the spring is squashed, then fully open, then at rest. */
+const SQUASHED = 30;
+const OPEN = 200;
+const REST = 900;
+
+/**
+ * How tall the spring is `since` ms after a landing: squashed, flung open, then
+ * back to rest. It closes slower than a jump loses speed, or the head would come
+ * down before the top of the jump and go up again.
+ */
+export function coilTall(since: number): number {
+  if (since <= 0 || since >= REST) return COIL_REST;
+  if (since < SQUASHED) return COIL_REST + ((COIL_MIN - COIL_REST) * since) / SQUASHED;
+  if (since < OPEN) {
+    const k = 1 - (since - SQUASHED) / (OPEN - SQUASHED);
+    return COIL_MAX + (COIL_MIN - COIL_MAX) * k * k;
   }
-  return NEUTRAL;
+  const k = (since - OPEN) / (REST - OPEN);
+  return COIL_MAX + (COIL_REST - COIL_MAX) * k * k * (3 - 2 * k);
 }
+
+/** The drawing nearest to that height. */
+export const coilFrame = (tall: number): number => TALLS.reduce((best, h, i) => (Math.abs(h - tall) < Math.abs(TALLS[best]! - tall) ? i : best), 0);
