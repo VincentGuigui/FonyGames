@@ -226,9 +226,13 @@ export function useGameOrientation(orientation: ScreenOrientation | undefined, o
     if (!on || orientation !== 'landscape' || typeof document === 'undefined') return;
     const root = document.documentElement;
     root.dataset['landscape'] = 'on';
+    // A game only one of whose players is sideways has a portrait frame everywhere else.
+    const frame = root.dataset['frame'];
+    if (frame) root.dataset['frame'] = 'landscape';
     const release = lockUpright(screen as Orientationish, 'landscape');
     return () => {
       delete root.dataset['landscape'];
+      if (frame) root.dataset['frame'] = frame;
       release();
       // Back to the lobby's portrait, which is what the page holds outside a round.
       lockUpright(screen as Orientationish, 'portrait');

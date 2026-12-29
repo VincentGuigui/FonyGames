@@ -38,6 +38,7 @@ import {
   middle,
   normaliseSetup,
   wayLeft,
+  waysFrom,
   whereIs,
   type Spot,
   type Thing,
@@ -125,8 +126,10 @@ export async function startMaze(ctx: Ctx, roundId: number, ids: PlayerId[], solo
   const startsAt = now + MAZE_COUNTDOWN_MS;
   const setup = normaliseSetup(options);
   const duos = crews(ids, setup).map((pair): MazeDuo => ({ ids: pair, outAt: null, left: false, score: 0, way: 0 }));
+  // One cell ahead, to be walked to at once.
+  const ahead = middle(waysFrom(grid, START)[0]!);
   const sides = duos.map((): Side => ({
-    at: { ...middle(START), a: facing(grid, START) }, back: 0, coins: 0, light: { ...middle(START), up: false }, met: [], gone: [], hp: {}, safeUntil: 0,
+    at: { ...middle(START), a: facing(grid, START) }, back: 0, coins: 0, light: { ...ahead, up: false }, met: [], gone: [], hp: {}, safeUntil: 0,
     heardAt: startsAt, legs: 1, toldAt: 0, foe: null, taps: [{ n: 0, at: 0 }, { n: 0, at: 0 }], goneAt: null,
   }));
   const s: Maze = {

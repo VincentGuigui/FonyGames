@@ -39,7 +39,7 @@ if (hasNamedChunk(hub, 'lobby') || hasNamedChunk(hub, 'protocol')) {
 
 const routes = Object.values(manifest).filter((entry) => entry.isEntry && entry.src?.endsWith('/index.html'));
 const motionRoutes = new Set(['pass-the-bomb', 'shake-rush', 'steady-hand']);
-const orientationRoutes = new Set(['ghost-hunt', 'neon-fall']);
+const orientationRoutes = new Set(['ghost-hunt', 'neon-fall', 'maze-duo']);
 
 for (const route of routes) {
   const slug = route.src.split('/')[0];
@@ -52,6 +52,9 @@ if (!tone?.isDynamicEntry) fail('Tone audio is not a dynamic entry');
 
 const photosphere = entries.find((entry) => entry.src?.includes('photosphere.jpg?url'));
 if (!photosphere?.isDynamicEntry) fail('Ghost Hunt photosphere is not a dynamic entry');
+
+const maze = entries.find((entry) => entry.src?.endsWith('maze-duo/view3d.ts'));
+if (!maze?.isDynamicEntry) fail('Maze Duo 3D view is not a dynamic entry');
 
 if (process.exitCode) process.exit();
 console.log(`payload guard passed (${routes.length} game/admin entries)`);

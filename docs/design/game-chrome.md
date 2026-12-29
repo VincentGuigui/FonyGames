@@ -545,6 +545,7 @@ phone shape, centred, and the rest of the window is background.
 | portrait (or free) | any way | at most **9:16** wide: `max-width: 100dvh × 9/16`, centred |
 | landscape | landscape | at most **16:9** tall: `height ≤ 100vw × 9/16`, centred vertically |
 | landscape | portrait (its lobby) | the portrait rule |
+| free, for a player whose own screen is sideways (Maze Duo's Lost) | landscape | the landscape rule while `useGameOrientation` is on |
 
 **The rule is a cap, never a stretch:** a board may be longer than its phone
 shape, never fatter. A phone is longer than 9:16 (≈ 9:19.5), so a portrait game

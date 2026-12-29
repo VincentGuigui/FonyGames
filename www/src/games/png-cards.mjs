@@ -151,6 +151,47 @@ function climbDuo() {
   ].join('\n');
 }
 
+function mazeDuo() {
+  // A crossing seen from inside, as view3d.ts lights it: walls of stone running off to a vanishing point.
+  const [vx, vy] = [60, 36];
+  const to = (x, y, k) => `${(vx + (x - vx) * k).toFixed(2)} ${(vy + (y - vy) * k).toFixed(2)}`;
+  const slab = (points, fill) => `<path d="M${points.join('L')}z" fill="${fill}"/>`;
+  /** A side wall from depth `a` to depth `b`, courses and joints drawn in. */
+  const side = (x, a, b, fill, dark) => [
+    slab([to(x, -34, a), to(x, -34, b), to(x, 96, b), to(x, 96, a)], fill),
+    ...[0, 1, 2, 3, 4].map((r) => `<path d="M${to(x, -34 + r * 32.5, a)}L${to(x, -34 + r * 32.5, b)}" stroke="${dark}" stroke-width="1.200"/>`),
+    ...[0, 1, 2, 3].flatMap((r) => [0.25, 0.75].map((q) => a + (b - a) * (r % 2 ? q : 1 - q * 0.8)).map((k) => `<path d="M${to(x, -34 + r * 32.5, k)}L${to(x, -34 + (r + 1) * 32.5, k)}" stroke="${dark}" stroke-width="1.200"/>`)),
+  ];
+  const face = (x0, x1, k, fill, dark) => [
+    slab([to(x0, -34, k), to(x1, -34, k), to(x1, 96, k), to(x0, 96, k)], fill),
+    ...[1, 2, 3].map((r) => `<path d="M${to(x0, -34 + r * 32.5, k)}L${to(x1, -34 + r * 32.5, k)}" stroke="${dark}" stroke-width="1"/>`),
+    ...[0, 1, 2, 3].flatMap((r) => [0.33, 0.8].map((q) => x0 + (x1 - x0) * (r % 2 ? q : 1 - q)).map((x) => `<path d="M${to(x, -34 + r * 32.5, k)}L${to(x, -34 + (r + 1) * 32.5, k)}" stroke="${dark}" stroke-width="1"/>`)),
+  ];
+  return [
+    '<defs><radialGradient id="pool" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#FFD890"/><stop offset="0.45" stop-color="#D9985A" stop-opacity="0.75"/><stop offset="1" stop-color="#6B4A5A" stop-opacity="0"/></radialGradient>',
+    '<linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE9B0" stop-opacity="0.75"/><stop offset="1" stop-color="#FFC858" stop-opacity="0.12"/></linearGradient></defs>',
+    `<rect width="${W}" height="${H}" fill="#070817"/>`,
+    ...[[12, 6], [33, 4], [52, 9], [70, 3], [109, 5], [58, 18], [40, 14]].map(([x, y]) => disc(x, y, 0.5, '#AAB6FF')),
+    `<rect y="${vy}" width="${W}" height="${H - vy}" fill="#14142A"/>`,
+    // The dark corridor on the left, two eyes in it.
+    ...face(-60, 60, 0.32, '#1B1B3C', '#0D0D22'),
+    ...side(-26, 1.6, 0.5, '#22224A', '#101028'),
+    // The lit one on the right.
+    ...side(150, 1.6, 0.34, '#C99A86', '#6B4A4E'),
+    ...face(64, 150, 0.34, '#B98A78', '#6B4A4E'),
+    '<ellipse cx="86" cy="66" rx="42" ry="24" fill="url(#pool)"/>',
+    // What parts them.
+    ...side(60, 0.62, 0.33, '#E0B098', '#7A565A'),
+    slab([to(52, -34, 0.62), to(68, -34, 0.62), to(68, 96, 0.62), to(52, 96, 0.62)], '#8A6A78'),
+    '<path d="M83 14 L89 14 L98 66 L74 66z" fill="url(#beam)"/>',
+    sprite('maze-duo', 'lamp', 86, 14, 34),
+    sprite('maze-duo', 'coin', 92, 61, 10),
+    sprite('maze-duo', 'coin', 80, 56, 7),
+    sprite('maze-duo', 'eyes', 29, 47, 34),
+    emoji('🦊', 57, 70, 32),
+  ].join('\n');
+}
+
 /** Figures of three pixels by five. */
 function digits(n, x, y) {
   const shape = { 0: ['111', '101', '101', '101', '111'], 1: ['010', '110', '010', '010', '111'], 2: ['111', '001', '111', '100', '111'] };
@@ -159,7 +200,7 @@ function digits(n, x, y) {
 
 const check = process.argv.includes('--check');
 const stale = [];
-for (const [game, scene] of Object.entries({ waterworld, 'jump-on-me': jumpOnMe, 'chained-coop': chainedCoop, 'climb-duo': climbDuo })) {
+for (const [game, scene] of Object.entries({ waterworld, 'jump-on-me': jumpOnMe, 'chained-coop': chainedCoop, 'climb-duo': climbDuo, 'maze-duo': mazeDuo })) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W * SCALE}" height="${H * SCALE}" viewBox="0 0 ${W} ${H}">${scene()}</svg>`;
   const hash = createHash('sha256').update(svg).digest('hex').slice(0, 32);
   const png = join(GAMES, game, 'art/card.png');

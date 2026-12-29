@@ -42,7 +42,7 @@ nobody gets out in 5 minutes, the duo nearest the exit; a duo playing alone has 
 
 ### 2.2 The light
 
-- One per duo, held by Master alone. **Set down**, it lies on the ground of a cell and
+- One per duo, held by Master alone, one cell ahead of Lost at the start. **Set down**, it lies on the ground of a cell and
   lights the corridors around it, walls casting their shadows.
 - **Dragged**, it rises into the sky and follows the finger. Lost sees it over the walls, as
   a star: a direction to walk in, but the ground goes dark until it lands, in half a second.
@@ -72,7 +72,7 @@ One: `classic`.
 Lobby → primer (Lost only) → countdown → round → results.
 
 - **Lobby:** the duos and *Change duos*, as in [Climb Duo](climb-duo.md) §4, with who is Lost
-  and who is Master.
+  and who is Master (*Guide* on screen), and *Swap roles*.
 - **Lost, phone on its side:** the maze in 3D, full screen. On the right, a vertical track
   with arrows at its ends and one's avatar in the middle: pushed up it walks, down it
   backs away, the further the faster; released, it springs back. Bottom left, one icon
@@ -131,10 +131,10 @@ bundled and compressed, against a budget of 150 KB a game
 | PlayCanvas | 300 KB | A whole game engine |
 | Babylon.js | 139 KB, 392 KB with the parts it loads later | The same |
 
-Loaded only on **Lost's phone**, on demand, from the lobby on: neither Master, the hub nor
-any other game pays for it. With the game's own code it sits right at the budget.
+`view3d.ts` is loaded only on **Lost's phone**, on demand, from the lobby on: neither Master, the hub nor
+any other game pays for it. Lost's phone loads 150 KB, right at the budget; Master's 11 KB.
 One shadow-casting light, resolution capped, 30 frames a second at worst on a mid-range
-phone: below that, shadows go first. Without WebGL a player can be Master, not Lost.
+phone: below that, shadows go first, then sharpness. Without WebGL a player can be Master, not Lost.
 
 ## 7. Failure & edge cases
 

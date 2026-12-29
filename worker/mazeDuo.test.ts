@@ -154,7 +154,7 @@ const thing = (w: World, kind: Kind, k = 0) => w.ctx.live.things.filter((t) => t
   await w.at('a', coin);
   check('and only once', w.s().sides[0]!.coins === 1);
   onLight(w.ctx, 'a', { roundId: 1, x: 3.2, y: 3.8, up: false });
-  check('Lost has no hand on the light', w.s().sides[0]!.light.x === 0.5);
+  check('Lost has no hand on the light', apart(w.s().sides[0]!.light, middle(START)) === 1);
   onLight(w.ctx, 'b', { roundId: 1, x: 3.2, y: 3.8, up: true });
   const { up } = w.s().sides[0]!.light;
   onLight(w.ctx, 'b', { roundId: 1, x: 3.2, y: 3.8, up: false });

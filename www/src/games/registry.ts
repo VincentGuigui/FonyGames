@@ -43,6 +43,7 @@ import { CARD as WATERWORLD_CARD } from './waterworld/card';
 import { CARD as JUMP_ON_ME_CARD } from './jump-on-me/card';
 import { CARD as CHAINED_COOP_CARD } from './chained-coop/card';
 import { CARD as CLIMB_DUO_CARD } from './climb-duo/card';
+import { CARD as MAZE_DUO_CARD } from './maze-duo/card';
 import { CARD as TALE_CLASH_CARD } from './tale-clash/card';
 import { CARD as BEACH_HUNT_CARD } from './beach-hunt/card';
 import { CARD as ORBIT_HOP_CARD } from './orbit-hop/card';
@@ -107,6 +108,7 @@ export const GAMES: GameCard[] = [
   JUMP_ON_ME_CARD,
   CHAINED_COOP_CARD,
   CLIMB_DUO_CARD,
+  MAZE_DUO_CARD,
   TALE_CLASH_CARD,
   BEACH_HUNT_CARD,
   ORBIT_HOP_CARD,
