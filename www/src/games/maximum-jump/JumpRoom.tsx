@@ -1,3 +1,4 @@
+import { Avatars } from '../../core/ui/Avatars';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
@@ -339,7 +340,7 @@ function JumpRoomInner({ game: card, code }: { game: GameCard; code: string }): 
 
         <div class="maxjump__ladder">
           {Object.entries(state.jumpers).map(([id, j]) => (
-            <span key={id}>{avatarOf(id)} <b>{j.best > 0 ? text({ en: `${j.best.toFixed(2)} m`, fr: `${j.best.toFixed(2)} m` }) : '—'}</b></span>
+            <span key={id}><Avatars text={avatarOf(id)} /> <b>{j.best > 0 ? text({ en: `${j.best.toFixed(2)} m`, fr: `${j.best.toFixed(2)} m` }) : '—'}</b></span>
           ))}
         </div>
       </div>

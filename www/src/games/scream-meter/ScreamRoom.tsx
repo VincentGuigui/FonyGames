@@ -1,3 +1,4 @@
+import { Avatars } from '../../core/ui/Avatars';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
@@ -335,7 +336,7 @@ function ScreamRoomInner({ game: card, code }: { game: GameCard; code: string })
         <ul class="scream__room" aria-label={text({ en: 'Players', fr: 'Joueurs' })}>
           {players.filter((p) => p.connected).map((p) => (
             <li key={p.id} class={`scream__player ${state.reported.includes(p.id) ? 'scream__player--in' : ''}`}>
-              <span aria-hidden="true">{p.avatar}</span>
+              <span aria-hidden="true"><Avatars text={p.avatar} /></span>
             </li>
           ))}
         </ul>

@@ -1,3 +1,4 @@
+import { Avatars } from '../../core/ui/Avatars';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import type { Player, PlayerId } from '../../../../shared/protocol';
@@ -133,7 +134,7 @@ export function SiegeBoard({
               disabled={cooling || out}
               onClick={() => lob(id)}
             >
-              <span aria-hidden="true">{p?.avatar ?? '?'}</span>
+              <span aria-hidden="true"><Avatars text={p?.avatar ?? '?'} /></span>
               <span class="siege__lob-name">{p?.name ?? text({ en: 'neighbour', fr: 'voisin' })}</span>
             </button>
           );

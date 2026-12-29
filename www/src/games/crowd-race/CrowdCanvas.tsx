@@ -1,3 +1,4 @@
+import { fillAvatars } from '../../core/avatarArt';
 import { useEffect, useRef } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { CROWD_FINISH_Y, CROWD_SCREEN_HEIGHT, CROWD_START_Y, CROWD_STREET_WIDTH } from '../../../../shared/protocol';
@@ -135,7 +136,7 @@ export function CrowdCanvas({ run, myAvatar, rivals, onFrame }: Props): JSX.Elem
       for (const rival of rivals()) {
         ctx.save();
         ctx.globalAlpha = 0.75;
-        ctx.fillText(rival.avatar, rival.x, flip(rival.y));
+        fillAvatars(ctx, rival.avatar, rival.x, flip(rival.y));
         ctx.restore();
       }
 
@@ -143,7 +144,7 @@ export function CrowdCanvas({ run, myAvatar, rivals, onFrame }: Props): JSX.Elem
       // under the crowd. Halved along with every hitbox below (spec §2.1
       // follow-up).
       ctx.font = `${17}px system-ui, sans-serif`;
-      ctx.fillText(myAvatar, state.x, flip(state.y));
+      fillAvatars(ctx, myAvatar, state.x, flip(state.y));
 
       ctx.restore();
       frame = requestAnimationFrame(draw);

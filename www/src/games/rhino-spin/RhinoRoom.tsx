@@ -1,3 +1,4 @@
+import { Avatars } from '../../core/ui/Avatars';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
@@ -279,7 +280,7 @@ function RhinoRoomInner({ game: card, code }: { game: GameCard; code: string }):
 
         <div class="rhino__ladder">
           {Object.entries(state.spins).map(([id, n]) => (
-            <span key={id}>{avatarOf(id)} <b>{n}</b></span>
+            <span key={id}><Avatars text={avatarOf(id)} /> <b>{n}</b></span>
           ))}
         </div>
       </div>

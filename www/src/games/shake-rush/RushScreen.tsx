@@ -1,3 +1,4 @@
+import { Avatars } from '../../core/ui/Avatars';
 import type { JSX } from 'preact';
 import type { Player, PlayerId } from '../../../../shared/protocol';
 import type { GameScreen } from '../../core/types';
@@ -174,7 +175,7 @@ export function RushScreen({
           return (
             <li key={id} class={`rush__lane ${isMe ? 'rush__lane--me' : ''} ${away ? 'rush__lane--away' : ''}`}>
               <span class="rush__lane-who">
-                <span aria-hidden="true">{p?.avatar ?? '🙂'}</span>
+                <span aria-hidden="true"><Avatars text={p?.avatar ?? '🙂'} /></span>
                 <span class="rush__lane-name">{isMe ? text({ en: 'You', fr: 'Vous' })
                   : (p?.name ?? text({ en: 'Someone', fr: 'Quelqu’un' }))}</span>
                 {away && <span class="rush__lane-away">{text({ en: 'away', fr: 'absent' })}</span>}
@@ -191,7 +192,7 @@ export function RushScreen({
               >
                 <span class="rush__lane-fill" style={{ width: `${progress(state.at[id]) * 100}%` }} />
                 <span class="rush__runner" style={{ left: `${progress(state.at[id]) * 100}%` }} aria-hidden="true">
-                  {isHome ? '🏁' : (p?.avatar ?? '🙂')}
+                  <Avatars text={isHome ? '🏁' : (p?.avatar ?? '🙂')} />
                 </span>
               </span>
               <span class="rush__lane-n">{toGo(state.at[id])}</span>

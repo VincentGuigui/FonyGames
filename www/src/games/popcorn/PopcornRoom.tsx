@@ -1,3 +1,4 @@
+import { Avatars } from '../../core/ui/Avatars';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
@@ -255,7 +256,7 @@ function Pan({ card, state, me, avatarOf, send, now }: PanProps): JSX.Element {
         <ul class="popcorn__rivals" aria-label={text({ en: 'Players', fr: 'Joueurs' })}>
           {others.map(([id, n]) => (
             <li key={id}>
-              {avatarOf(id)} {n}
+              <Avatars text={`${avatarOf(id)} ${n}`} />
             </li>
           ))}
         </ul>

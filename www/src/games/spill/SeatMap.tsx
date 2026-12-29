@@ -1,3 +1,4 @@
+import { avatarUrl } from '../../core/avatarArt';
 import type { JSX } from 'preact';
 import type { Player, PlayerId } from '../../../../shared/protocol';
 import { screenAngleTo, seatLayout } from '../../../../shared/spillGeometry';
@@ -75,9 +76,13 @@ export function SeatMap({
               <rect x={p.x - 13} y={p.y - 20} width={26} height={40} rx={5} />
               <line x1={p.x} y1={p.y - 20} x2={p.x} y2={p.y - 13} class="seatmap__top" />
             </g>
-            <text x={p.x} y={p.y + 6} class="seatmap__face">
-              {gone ? '·' : (person?.avatar ?? '?')}
-            </text>
+            {!gone && avatarUrl(person?.avatar ?? '') ? (
+              <image x={p.x - 9} y={p.y - 9} width={18} height={18} href={avatarUrl(person?.avatar ?? '') ?? undefined} />
+            ) : (
+              <text x={p.x} y={p.y + 6} class="seatmap__face">
+                {gone ? '·' : (person?.avatar ?? '?')}
+              </text>
+            )}
             <text x={p.x} y={p.y + 30} class="seatmap__name">
               {seat === mine ? text({ en: 'you', fr: 'vous' }) : (person?.name ?? '')}
             </text>

@@ -1,3 +1,4 @@
+import { Avatars } from '../../core/ui/Avatars';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
@@ -536,7 +537,7 @@ function Party({ card, state, me, host, present, avatarOf, nameOf, now, send }: 
         {!coop && state.seats.length > 1 && (
           <ul class="orbi__others">
             <li class="orbi__others-label">{text({ en: 'On puzzle', fr: 'Au puzzle' })}</li>
-            {state.seats.map((id, i) => (id === me ? null : <li key={id}>{avatarOf(id)} <b>{(state.boards[i]?.solved ?? 0) + 1}</b></li>))}
+            {state.seats.map((id, i) => (id === me ? null : <li key={id}><Avatars text={avatarOf(id)} /> <b>{(state.boards[i]?.solved ?? 0) + 1}</b></li>))}
           </ul>
         )}
       </div>

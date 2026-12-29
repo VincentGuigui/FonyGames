@@ -1,3 +1,4 @@
+import { Avatars } from './Avatars';
 import type { JSX } from 'preact';
 import type { PlayerId } from '../../../../shared/protocol';
 
@@ -153,7 +154,7 @@ export function Scoreboard({
           }
         >
           <span class="scores__avatar" aria-hidden="true">
-            {r.avatar}
+            <Avatars text={r.avatar} />
           </span>
           <span class="scores__name">{r.name}</span>
           <span class="scores__value">

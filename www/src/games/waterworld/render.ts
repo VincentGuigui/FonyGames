@@ -1,3 +1,4 @@
+import { fillAvatars } from '../../core/avatarArt';
 import { art } from '../../core/art/sprites';
 import { HOME_RADIUS, ISLET_RADIUS, LIGHT_RADIUS, type SeaChart, type SeaChunk, TILE } from '../../../../shared/waterworld';
 import chestUrl from './art/chest.svg?url&no-inline';
@@ -112,7 +113,7 @@ export function draw(g: CanvasRenderingContext2D, w: number, h: number, s: Scene
       g.rotate((hash(i.x, i.y) - 0.5) * 1.4);
       g.font = `${u * 1.35}px system-ui, sans-serif`;
       g.fillStyle = '#000';
-      g.fillText(i.avatar, 0, u * 0.06);
+      fillAvatars(g, i.avatar, 0, u * 0.06);
       g.restore();
       if (i.name) label(g, i.name, sx(i.x), sy(i.y) + u * 1.55, Math.max(9, u * 0.42));
     } else {
@@ -145,7 +146,7 @@ export function draw(g: CanvasRenderingContext2D, w: number, h: number, s: Scene
     g.stroke();
     g.font = `${size * u * 1.45}px system-ui, sans-serif`;
     g.fillStyle = '#000';
-    g.fillText(p.avatar, 0, size * u * 0.08);
+    fillAvatars(g, p.avatar, 0, size * u * 0.08);
     g.restore();
   };
   for (const o of s.others) if (seen(o.x, o.y, 2)) {

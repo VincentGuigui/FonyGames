@@ -1,3 +1,4 @@
+import { Avatars } from '../../core/ui/Avatars';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
@@ -318,7 +319,7 @@ function TiltRoomInner({ game: card, code }: { game: GameCard; code: string }): 
                 class={`tilt__dot ${id === myId ? 'tilt__dot--me' : ''} ${car.left ? 'tilt__dot--left' : ''}`}
                 style={{ top: `${Math.min(100, ((car.lap * track.length + car.s) / (state.laps * track.length)) * 100)}%` }}
               >
-                {avatarOf(id)}
+                <Avatars text={avatarOf(id)} />
               </span>
             ))}
           </div>

@@ -1,3 +1,4 @@
+import { fillAvatars } from '../../core/avatarArt';
 import { BEACH_COLS, BEACH_ROWS, type BeachObject } from '../../../../shared/protocol';
 import { HAMMER_TAPS, HAND_COINS, HINT, SCREW_TURNS, heightAt, uncovered } from '../../../../shared/beachHunt';
 
@@ -220,11 +221,11 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
   ctx.font = `${Math.round(b.w * 0.06)}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
   for (const o of s.objects) {
     const who = s.holders.get(o.id);
-    if (who && o.by === null) ctx.fillText(who, px(o.x), py(o.y) - o.r * b.w * 1.2);
+    if (who && o.by === null) fillAvatars(ctx, who, px(o.x), py(o.y) - o.r * b.w * 1.2);
   }
   for (const d of s.diggers) {
     ctx.globalAlpha = d.fade;
-    ctx.fillText(d.avatar, px(d.x), py(d.y) - b.w * 0.05);
+    fillAvatars(ctx, d.avatar, px(d.x), py(d.y) - b.w * 0.05);
   }
   ctx.globalAlpha = 1;
 

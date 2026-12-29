@@ -1,3 +1,4 @@
+import { Avatars } from '../../core/ui/Avatars';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
@@ -433,7 +434,7 @@ function Party({ card, state, me, avatarOf, now, send }: PartyProps): JSX.Elemen
               const got = r[shownIndex];
               return (
                 <li key={id} class={got === undefined ? 'puff__other puff__other--waiting' : 'puff__other'}>
-                  {avatarOf(id)}
+                  <Avatars text={avatarOf(id)} />
                   <b>{got === undefined ? '…' : got < 0 ? '💥' : '✓'}</b>
                 </li>
               );

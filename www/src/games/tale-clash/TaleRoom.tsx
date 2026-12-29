@@ -1,3 +1,4 @@
+import { Avatars } from '../../core/ui/Avatars';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
@@ -314,7 +315,7 @@ function Board({ card, state, me, avatarOf, nameOf, now, pick }: BoardProps): JS
       {/* One fixed-height slot above the board: the timer while picking, the duellists while revealing — so the board never moves. */}
       <div class="tale__top" aria-live="polite">
         {versus !== null ? (
-          <p class="tale__versus">{versus}</p>
+          <p class="tale__versus"><Avatars text={versus} /></p>
         ) : (
           <div class="tale__timer" aria-hidden="true">
             {timer !== null && <span style={{ width: `${timer * 100}%` }} />}
@@ -343,7 +344,7 @@ function Board({ card, state, me, avatarOf, nameOf, now, pick }: BoardProps): JS
               <span class="tale__emoji">{LOOK[h].emoji}</span>
               <span class="tale__name">{text(LOOK[h].name)}</span>
               {lastCount[h] !== undefined && <span class="tale__count">{times(lastCount[h] ?? 0)}</span>}
-              {who.length > 0 && <span class="tale__who">{who.map(avatarOf).join('')}</span>}
+              {who.length > 0 && <span class="tale__who"><Avatars text={who.map(avatarOf).join('')} /></span>}
             </div>
           );
         })}
@@ -365,7 +366,7 @@ function Board({ card, state, me, avatarOf, nameOf, now, pick }: BoardProps): JS
       <ul class="tale__players" aria-label={text({ en: 'Players', fr: 'Joueurs' })}>
         {state.seats.map((id) => (
           <li key={id} class={state.contenders.includes(id) ? '' : 'tale__player--out'}>
-            {avatarOf(id)} {pointsOf(id)}
+            <Avatars text={`${avatarOf(id)} ${pointsOf(id)}`} />
             {picking && state.contenders.includes(id) && !isBot(id) && <span class="tale__picked">{state.picked.includes(id) ? ' ✔' : ' …'}</span>}
           </li>
         ))}

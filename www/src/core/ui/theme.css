@@ -75,6 +75,15 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* An avatar's picture, sized and seated like the emoji it stands for. */
+.avatar {
+  display: inline-block;
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+  vertical-align: -0.25em;
+}
+
 button {
   font: inherit;
   color: inherit;

@@ -1,3 +1,4 @@
+import { Avatars } from '../../core/ui/Avatars';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
@@ -223,7 +224,7 @@ function MathRoomInner({ game: card, code }: { game: GameCard; code: string }): 
                 {revealing && <span class="math__mark" aria-hidden="true">{correct ? '✓' : '✕'}</span>}
                 {fellForIt.length > 0 && (
                   <span class="math__who" aria-hidden="true">
-                    {fellForIt.map((id) => avatarOf(id)).join('')}
+                    <Avatars text={fellForIt.map((id) => avatarOf(id)).join('')} />
                   </span>
                 )}
               </button>

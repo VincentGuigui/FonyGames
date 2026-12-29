@@ -1,3 +1,4 @@
+import { Avatars } from '../../core/ui/Avatars';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
@@ -639,7 +640,7 @@ function Sky({ card, state, me, avatarOf, others, crowd, milestones, now, report
         <ol class="orbit__bar" aria-label={text({ en: 'Heights', fr: 'Hauteurs' })}>
           {Object.entries(heights).map(([id, n]) => (
             <li key={id} class={id === me ? 'orbit__mark orbit__mark--me' : 'orbit__mark'} style={{ bottom: `${(n / top) * 100}%` }}>
-              {avatarOf(id)}
+              <Avatars text={avatarOf(id)} />
               <span class="visually-hidden">{n}</span>
             </li>
           ))}

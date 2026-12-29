@@ -1,3 +1,4 @@
+import { Avatars } from '../core/ui/Avatars';
 import { useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import type { Player, PlayerId, RoomSnapshot } from '../../../shared/protocol';
@@ -112,7 +113,7 @@ export function PlayerList({
             }`}
           >
             <span class="player__avatar" aria-hidden="true">
-              {p.avatar}
+              <Avatars text={p.avatar} />
             </span>
             <span class="player__name">{p.name}</span>
             {extra && <span class="player__tag">{extra}</span>}
@@ -230,7 +231,7 @@ export function AvatarPicker({
             aria-pressed={current === a}
             onClick={() => onPick(a)}
           >
-            {a}
+            <Avatars text={a} />
           </button>
         ))}
       </div>

@@ -1,3 +1,4 @@
+import { Avatars } from '../../core/ui/Avatars';
 import { useEffect, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import type { BombMatch, Player, PlayerId } from '../../../../shared/protocol';
@@ -121,7 +122,7 @@ export function BombScreen({
         />
 
         <p class="bombscreen__holder-avatar" aria-hidden="true">
-          {avatar(state.holder)}
+          <Avatars text={avatar(state.holder)} />
         </p>
         <p class="bombscreen__holder-name">{text({ en: `${name(state.holder)} has it`, fr: `${name(state.holder)} l’a` })}</p>
         <p class="bombscreen__still-in">{text({ en: `${state.alive.length} still in`, fr: `${state.alive.length} encore en jeu` })}</p>
@@ -202,7 +203,7 @@ export function BombScreen({
       </StatusBar>
 
       <p class="bombscreen__holder-avatar" aria-hidden="true">
-        {avatar(state.holder)}
+        <Avatars text={avatar(state.holder)} />
       </p>
       <p class="bombscreen__holder-name">{text({ en: `${name(state.holder)} has it`, fr: `${name(state.holder)} l’a` })}</p>
       <p class="bombscreen__how">

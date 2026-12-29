@@ -1,3 +1,4 @@
+import { Avatars } from '../../core/ui/Avatars';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import type { Player, PlayerId } from '../../../../shared/protocol';
@@ -259,7 +260,7 @@ export function SpillBoard({
                 top: `${50 - Math.cos(bearing) * PEER_RADIUS_Y}%`,
               }}
             >
-              <span class="spill__peer-who">{gone ? '·' : (p?.avatar ?? '?')}</span>
+              <span class="spill__peer-who"><Avatars text={gone ? '·' : (p?.avatar ?? '?')} /></span>
               <strong class="spill__peer-count">{levels[id] ?? '–'}</strong>
             </span>
           );
@@ -323,7 +324,7 @@ export function SpillBoard({
               disabled={locked || gone}
               onClick={() => send(game.angleToSeat(seat), FALLBACK_SPEED)}
             >
-              <span aria-hidden="true">{gone ? '·' : (p?.avatar ?? '?')}</span>
+              <span aria-hidden="true"><Avatars text={gone ? '·' : (p?.avatar ?? '?')} /></span>
               <span class="spill__aim-name">{gone ? text({ en: 'out', fr: 'éliminé' }) : (p?.name ?? text({ en: `seat ${seat + 1}`, fr: `place ${seat + 1}` }))}</span>
             </button>
           );

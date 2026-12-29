@@ -1,3 +1,4 @@
+import { fillAvatars } from '../../core/avatarArt';
 import type { CoreState } from '../../../../shared/protocol';
 import { BALL_R, CORE_R, LAUNCH_R, MAG, REBUILD_MS, WALL_R, clampAim, inDanger, isBroken, ringAngle, ringFallen, seatAngle, waveAt, waveIn, type Arena, type Ball } from '../../../../shared/coreBreaker';
 
@@ -456,6 +457,6 @@ export function draw(el: HTMLCanvasElement | null, sc: Scene, fx: Fx): void {
     const a = seatAngle(i, n) + sc.turn;
     const r = (LAUNCH_R - 0.16) * R;
     g.fillStyle = sc.colours[i] as string;
-    g.fillText(`${sc.avatarOf(id)} ${sc.s.hits[id] ?? 0}`, Math.max(30, Math.min(w - 30, cx + Math.cos(a) * r)), Math.max(16, Math.min(h - 16, cy + Math.sin(a) * r)));
+    fillAvatars(g, `${sc.avatarOf(id)} ${sc.s.hits[id] ?? 0}`, Math.max(30, Math.min(w - 30, cx + Math.cos(a) * r)), Math.max(16, Math.min(h - 16, cy + Math.sin(a) * r)));
   });
 }

@@ -1,3 +1,4 @@
+import { Avatars } from './Avatars';
 import type { JSX } from 'preact';
 import { arrange, type BestIs, type Me, type ScoreRow } from './Scoreboard';
 
@@ -52,7 +53,7 @@ export function WideScoreboard({
           }
         >
           <span class="wscores__avatar" aria-hidden="true">
-            {r.avatar}
+            <Avatars text={r.avatar} />
           </span>
           <span class="wscores__name">{r.name}</span>
           <span class="wscores__value">

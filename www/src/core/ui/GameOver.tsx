@@ -1,3 +1,4 @@
+import { Avatars } from './Avatars';
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import type { PlayerId } from '../../../../shared/protocol';
@@ -223,7 +224,7 @@ export function GameOver({
   return (
     <section class="gameover" aria-label="Result">
       <p class="gameover__crest" aria-hidden="true">
-        {champion?.avatar ?? '🏁'}
+        <Avatars text={champion?.avatar ?? '🏁'} />
       </p>
       {/*
         `aria-live` here and nowhere else on this screen: the result is the one thing a
@@ -247,7 +248,7 @@ export function GameOver({
             }
           >
             <span class="gameover__avatar" aria-hidden="true">
-              {r.avatar}
+              <Avatars text={r.avatar} />
             </span>
             <span class="gameover__name">{r.name}</span>
             <span class="gameover__score">

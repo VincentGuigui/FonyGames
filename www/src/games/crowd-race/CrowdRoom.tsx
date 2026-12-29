@@ -1,3 +1,4 @@
+import { Avatars } from '../../core/ui/Avatars';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
@@ -242,7 +243,7 @@ function CrowdRoomInner({ game: card, code }: { game: GameCard; code: string }):
                 class={`crowd__dot ${id === myId ? 'crowd__dot--me' : ''} ${w.away ? 'crowd__dot--away' : ''}`}
                 style={{ bottom: `${progressOf(w.y) * 100}%` }}
               >
-                {avatarOf(id)}
+                <Avatars text={avatarOf(id)} />
               </span>
             ))}
           </div>

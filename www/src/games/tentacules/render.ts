@@ -1,3 +1,4 @@
+import { fillAvatars } from '../../core/avatarArt';
 import { TENT_ARMS, TENT_SQUAT_MS, TENT_SUMMIT_M, TENT_HANG_MS } from '../../../../shared/protocol';
 import { REACH, START_BODY, armHome, bandPegs, startPegs, type Peg, type Point } from '../../../../shared/tentacules';
 import { art, type SpriteSheet } from '../../core/art/sprites';
@@ -397,7 +398,7 @@ export function draw(ctx: CanvasRenderingContext2D, f: Frame): void {
     ctx.font = `600 ${Math.round(w * 0.034)}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(255,255,255,0.75)';
-    ctx.fillText(`${s.avatar} ${s.name}`, sx(f, s.body.x), y - HEAD * w * 0.95);
+    fillAvatars(ctx, `${s.avatar} ${s.name}`, sx(f, s.body.x), y - HEAD * w * 0.95);
     ctx.textAlign = 'left';
   }
 

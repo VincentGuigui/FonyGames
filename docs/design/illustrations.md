@@ -129,6 +129,13 @@ rasterises it to a `<canvas>` once per size bucket, and hands back something
 > scaled and rotated. Anything that changes its shape, its fill, its alpha over
 > time, or its agreement with the physics stays procedural.
 
+**Avatars are sprites shared by every game**: one 128 × 128 SVG each in
+`www/src/core/art/avatars/`, looking **right** when they have a side, since games run that
+way; the others face the player. An avatar stays an emoji on the wire and in the code.
+Show it with `<Avatars text=…/>` on a page and `fillAvatars()` on a canvas
+(`core/avatarArt.ts`), never as bare text; a picture kept from it waits for
+`avatarSettled()`. A new avatar in `shared/names.ts` needs its file, which `npm test` checks.
+
 | Game | Sprite | Stays procedural |
 | --- | --- | --- |
 | goat-siege | goats (three designs, one set for adults and kids), cabbage, stump | sky, ground, fence, the chomp burst, the arc-driven shadow, the empty-slot ring |
@@ -136,7 +143,7 @@ rasterises it to a `<canvas>` once per size bucket, and hands back something
 | spill | the drop | the pool (two summed sines on level and tilt), the splash (age-driven) |
 | cat-and-mouse | the cat, the mouse (filled **and** hollow) | the floor and its grid, the grace ring (turns on a clock), the own-icon ring (depends who is looking) |
 | gravity-shooter | the ship, **hue-rotated per pilot's avatar** (below) | the star and planets, the missile's trail, the aim preview, the shot-clock blink |
-| tilt-race | the car, **hue-rotated to this phone's own avatar** (below) | the road surface, the rails, the start line, rivals (drawn as their own emoji, not a sprite) |
+| tilt-race | the car, **hue-rotated to this phone's own avatar** (below) | the road surface, the rails, the start line, rivals (drawn as their own avatar) |
 | tap-duel | — | no canvas; the bullseye is CSS |
 
 ### A fill variant is derived, never maintained by hand

@@ -1,3 +1,4 @@
+import { avatarSettled, fillAvatars } from '../../core/avatarArt';
 import { art } from '../../core/art/sprites';
 import { BODY, HALF, LEDGE_HALF, LEDGE_THICK, TOWER_W, floorOf, footOf, type Floor, type Pose, type Stone } from '../../../../shared/fossils';
 import stepUrl from './art/step.svg?url&no-inline';
@@ -47,14 +48,14 @@ function picture(avatar: string, stone: boolean): HTMLCanvasElement {
     g.textBaseline = 'middle';
     g.font = `${PIC_FONT}px system-ui, sans-serif`;
     g.fillStyle = '#000';
-    g.fillText(avatar, PIC / 2, PIC_MIDDLE);
+    fillAvatars(g, avatar, PIC / 2, PIC_MIDDLE);
     if (stone) {
       g.globalCompositeOperation = 'source-atop';
       g.fillStyle = 'rgb(172 160 142 / 62%)';
       g.fillRect(0, 0, PIC, PIC);
     }
   }
-  pictures.set(key, c);
+  if (avatarSettled(avatar)) pictures.set(key, c);
   return c;
 }
 

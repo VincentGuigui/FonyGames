@@ -1,3 +1,4 @@
+import { fillAvatars } from '../../core/avatarArt';
 import { COLS, FLAG, HALF, ROWS, blockAt, cellsOf, type Board, type Cell, type Climber, type Piece } from '../../../../shared/climbDuo';
 import flagUrl from './art/flag.svg?url&no-inline';
 
@@ -125,7 +126,7 @@ export function drawBoard(g: CanvasRenderingContext2D, w: number, h: number, s: 
   g.fillStyle = '#fff';
   g.shadowColor = '#fff';
   g.shadowBlur = c * 0.35;
-  g.fillText(s.avatar, 0, -c * 0.13);
+  fillAvatars(g, s.avatar, 0, -c * 0.13);
   g.restore();
 
   for (const p of s.pops) {
@@ -164,5 +165,5 @@ export function drawRival(g: CanvasRenderingContext2D, w: number, h: number, boa
   g.textAlign = 'center';
   g.textBaseline = 'alphabetic';
   g.fillStyle = '#fff';
-  g.fillText(avatar, Math.max(c * 1.3, Math.min(w - c * 1.3, (climber.x + 0.5) * c)), h - climber.y * c - c * 0.2);
+  fillAvatars(g, avatar, Math.max(c * 1.3, Math.min(w - c * 1.3, (climber.x + 0.5) * c)), h - climber.y * c - c * 0.2);
 }

@@ -1,3 +1,4 @@
+import { fillAvatars } from '../../core/avatarArt';
 import { useEffect, useRef } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { TILT_CAR_LENGTH, TILT_CAR_WIDTH, TILT_CRUISE_SPEED, TILT_SMOKE_VARIANTS } from '../../../../shared/protocol';
@@ -224,7 +225,7 @@ export function TrackCanvas({ track, car, rivals, myAvatar, span = 460, onFrame 
         ctx.translate(on.at.x, on.at.y);
         // No counter-rotation needed any more: the world never turns, so an
         // avatar drawn upright stays upright.
-        ctx.fillText(rival.avatar, 0, 0);
+        fillAvatars(ctx, rival.avatar, 0, 0);
         ctx.restore();
       }
       ctx.restore();

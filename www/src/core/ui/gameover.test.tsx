@@ -66,7 +66,7 @@ console.log('\nwho won');
 {
   check('the winner is named', html().includes('You won'));
   check('by name when it is not you', html({ me: B }).includes('Ana won'));
-  check('their avatar is the crest', /gameover__crest[^>]*>🦊/.test(html()));
+  check('their avatar is the crest', /gameover__crest[^>]*><img class="avatar" src="[^"]*" alt="🦊"/.test(html()));
   // A round nobody won is a real state in five of these games — an emptied room, a duel
   // both players false-started, a hunt with no catches.
   check('nobody winning is said, not left blank',

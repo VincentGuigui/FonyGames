@@ -1,3 +1,4 @@
+import { Avatars } from '../../core/ui/Avatars';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
@@ -209,7 +210,7 @@ function Party({ card, state, me, nameOf, avatarOf, now, send }: PartyProps): JS
           const owner = ownerOf(c);
           return taken.has(squareId(index, side)) ? (
             <span key={`${index}-${side}t`} class="bazar__slot bazar__slot--taken" style={{ '--colour': hue.hex } as JSX.CSSProperties}>
-              {owner === undefined ? '✕' : avatarOf(owner)}
+              <Avatars text={owner === undefined ? '✕' : avatarOf(owner)} />
             </span>
           ) : (
             <button

@@ -1,3 +1,4 @@
+import { Avatars } from '../../core/ui/Avatars';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
@@ -550,13 +551,13 @@ function Beach({ card, state, me, sandRef, events, diggers, nameOf, avatarOf, no
       {countdown > 0 && <p class="beach__countdown" aria-live="assertive">{countdown}</p>}
       {toast && (
         <p key={toast.key} class="beach__toast" aria-live="polite" onAnimationEnd={() => setToast(null)}>
-          {toast.text}
+          <Avatars text={toast.text} />
         </p>
       )}
       <ul class="beach__scores" aria-label={text({ en: 'Players', fr: 'Joueurs' })}>
         {others.map(([id, n]) => (
           <li key={id}>
-            {avatarOf(id)} {n}
+            <Avatars text={`${avatarOf(id)} ${n}`} />
           </li>
         ))}
       </ul>

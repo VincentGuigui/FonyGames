@@ -1,3 +1,4 @@
+import { Avatars } from '../../core/ui/Avatars';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
@@ -884,7 +885,7 @@ function MergeRoomInner({ game: card, code }: { game: GameCard; code: string }):
                   aria-label={text({ en: `Watch ${nameOf(id)}’s board`, fr: `Voir le plateau de ${nameOf(id)}` })}
                   onClick={() => setSpy(id)}
                 >
-                  <span class="merge__rival-avatar" aria-hidden="true">{avatarOf(id)}</span>
+                  <span class="merge__rival-avatar" aria-hidden="true"><Avatars text={avatarOf(id)} /></span>
                   <b class="merge__rival-score">{text(standing(e, mode))}</b>
                   <Thumb board={e.board} />
                 </button>
@@ -897,7 +898,7 @@ function MergeRoomInner({ game: card, code }: { game: GameCard; code: string }):
         {countdown > 0 && mode === 'highlander' && state.last && state.last.round === (state.round ?? 1) - 1 && (
           <p class="merge__banner" aria-live="polite">
             {state.last.winner
-              ? text({ en: `${avatarOf(state.last.winner)} ${nameOf(state.last.winner)} wins round ${state.last.round}`, fr: `${avatarOf(state.last.winner)} ${nameOf(state.last.winner)} gagne la manche ${state.last.round}` })
+              ? <Avatars text={text({ en: `${avatarOf(state.last.winner)} ${nameOf(state.last.winner)} wins round ${state.last.round}`, fr: `${avatarOf(state.last.winner)} ${nameOf(state.last.winner)} gagne la manche ${state.last.round}` })} />
               : text({ en: `Nobody solved round ${state.last.round}`, fr: `Personne n’a résolu la manche ${state.last.round}` })}
           </p>
         )}
@@ -933,7 +934,7 @@ function MergeRoomInner({ game: card, code }: { game: GameCard; code: string }):
             onClick={() => setSpy(null)}
           >
             <p class="merge__spy-who">
-              <span aria-hidden="true">{avatarOf(spy)}</span> {nameOf(spy)} · <b>{text(standing(watched, mode))}</b>
+              <span aria-hidden="true"><Avatars text={avatarOf(spy)} /></span> {nameOf(spy)} · <b>{text(standing(watched, mode))}</b>
             </p>
             <Spy board={watched.board} />
             <p class="merge__spy-hint">{text({ en: 'Tap anywhere to close', fr: 'Touchez n’importe où pour fermer' })}</p>

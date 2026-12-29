@@ -1,3 +1,4 @@
+import { fillAvatars } from '../../core/avatarArt';
 import { HOLE_R, MOON_R, ballAt, centreAt, holeAt, isBonus, moonAt, planetOf, rng, type Ball, type Planet } from '../../../../shared/orbitHop';
 import { PERK_LOOK } from './perks';
 
@@ -327,7 +328,7 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
     ctx.arc(toX(o.x), toY(o.y), 0.026 * w, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 0.75;
-    ctx.fillText(o.avatar, toX(o.x), toY(o.y));
+    fillAvatars(ctx, o.avatar, toX(o.x), toY(o.y));
   }
   ctx.globalAlpha = 1;
 
@@ -396,7 +397,7 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
     ctx.font = `${Math.round(0.055 * w)}px ${EMOJI_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(s.avatar, cx, cy);
+    fillAvatars(ctx, s.avatar, cx, cy);
     ctx.globalAlpha = 1;
   }
   if (s.beam && s.ball.mode !== 'lost') {
@@ -426,7 +427,7 @@ export function draw(ctx: CanvasRenderingContext2D, w: number, h: number, s: Sce
     ctx.font = `${Math.round(0.055 * w)}px ${EMOJI_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(s.avatar, bx, by);
+    fillAvatars(ctx, s.avatar, bx, by);
   }
 
   if (s.flash > 0 && !s.reduced) {

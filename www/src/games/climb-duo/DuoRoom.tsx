@@ -1,3 +1,4 @@
+import { Avatars } from '../../core/ui/Avatars';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
@@ -160,8 +161,8 @@ function DuoRoomInner({ game: card, code }: { game: GameCard; code: string }): J
           <ul>
             {duosOf(here.map((p) => p.id), turn).map((ids) => (
               <li key={ids.join()}>
-                <span>🧱 {avatarOf(ids[0]!)} {nameOf(ids[0]!)}</span>
-                <span>🧗 {ids[1] === undefined ? '…' : `${avatarOf(ids[1])} ${nameOf(ids[1])}`}</span>
+                <span>🧱 <Avatars text={`${avatarOf(ids[0]!)} ${nameOf(ids[0]!)}`} /></span>
+                <span>🧗 <Avatars text={ids[1] === undefined ? '…' : `${avatarOf(ids[1])} ${nameOf(ids[1])}`} /></span>
               </li>
             ))}
           </ul>
@@ -486,7 +487,7 @@ function Board({ card, state, world, me, nameOf, avatarOf, now, send }: BoardPro
           {(w?.duos ?? []).map((o, i) => i !== w?.mine && (
             <figure key={i} class={`duo__rival${o.out ? ' duo__rival--out' : ''}`}>
               <canvas ref={(el) => void (el ? rivals.current.set(i, el) : rivals.current.delete(i))} aria-hidden="true" />
-              <figcaption aria-label={o.ids.map(nameOf).join(' & ')}>{o.ids.map(avatarOf).join('')} {o.climber.y}</figcaption>
+              <figcaption aria-label={o.ids.map(nameOf).join(' & ')}><Avatars text={`${o.ids.map(avatarOf).join('')} ${o.climber.y}`} /></figcaption>
             </figure>
           ))}
           {now2?.builds && (
@@ -504,8 +505,8 @@ function Board({ card, state, world, me, nameOf, avatarOf, now, send }: BoardPro
             <div class="duo__cross">
               <i aria-hidden="true">🧱</i>
               <i aria-hidden="true">🧗</i>
-              <span>{avatarOf(d.ids[0]!)}<small>{nameOf(d.ids[0]!)}</small></span>
-              <span>{avatarOf(d.ids[1] ?? d.ids[0]!)}<small>{nameOf(d.ids[1] ?? d.ids[0]!)}</small></span>
+              <span><Avatars text={avatarOf(d.ids[0]!)} /><small>{nameOf(d.ids[0]!)}</small></span>
+              <span><Avatars text={avatarOf(d.ids[1] ?? d.ids[0]!)} /><small>{nameOf(d.ids[1] ?? d.ids[0]!)}</small></span>
             </div>
             <em>{now2?.builds ? text({ en: 'Now you build', fr: 'À vous de construire' }) : now2?.climbs ? text({ en: 'Now you climb', fr: 'À vous de grimper' }) : ''}</em>
           </div>
