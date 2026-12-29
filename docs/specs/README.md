@@ -70,6 +70,7 @@ Each game is sold by **one illustration + one catchy sentence**. Status:
 | [Jump on Me](games/jump-on-me.md) | *Climb, fall, turn to stone. Others will step on you* | touch | 1–8 | 🚧 building — one tower shared by all players, new every week |
 | [Chained Coop](games/chained-coop.md) | *Chained together. Get rich, or get dragged* | touch | 2–8 | 🚧 building — weights, stretch and length untested on real thumbs |
 | [Climb Duo](games/climb-duo.md) | *One drops the blocks. The other climbs them* | touch | 2–8, even | 🚧 building — board size and pace untested on real thumbs |
+| [Maze Duo](games/maze-duo.md) | *One is lost in the dark. The other holds the light* | touch · orientation | 2–8, even | 📝 draft — awaiting approval |
 
 ### Idea notes (not yet specs)
 
