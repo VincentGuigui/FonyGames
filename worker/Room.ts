@@ -295,6 +295,19 @@ import {
   type Climb,
   type Ctx as ClimbCtx,
 } from './climbDuo';
+import {
+  nextDeadline as mazeDeadline,
+  onAt as onMazeAt,
+  onHit as onMazeHit,
+  onLight as onMazeLight,
+  onPresence as onMazePresence,
+  onSeen as onMazeSeen,
+  show as showMaze,
+  startMaze,
+  tick as mazeTick,
+  type Ctx as MazeCtx,
+  type Maze,
+} from './mazeDuo';
 import type { Maker } from '../shared/worlds';
 import type { Islet, SeaChart, SeaChunk } from '../shared/waterworld';
 import {
@@ -696,7 +709,7 @@ export class Room extends DurableObject<Env> {
         });
         return;
       case 'start':
-        await this.#onStart(ws, msg.d.mode, msg.d.drag, msg.d.roles, msg.d.symbols, msg.d.math, msg.d.blink, msg.d.merge, msg.d.tentacules, msg.d.solo === true, msg.d.orbit, msg.d.core, msg.d.orbi, msg.d.water, msg.d.climb);
+        await this.#onStart(ws, msg.d.mode, msg.d.drag, msg.d.roles, msg.d.symbols, msg.d.math, msg.d.blink, msg.d.merge, msg.d.tentacules, msg.d.solo === true, msg.d.orbit, msg.d.core, msg.d.orbi, msg.d.water, msg.d.climb, msg.d.maze);
         return;
       case 'tap':
         await this.#onTap(ws, msg.d);
@@ -948,6 +961,26 @@ export class Room extends DurableObject<Env> {
       case 'climb-free': {
         const id = this.#idOf(ws);
         if (id) await onClimbFree(this.#climbCtx(), id, msg.d.roundId);
+        return;
+      }
+      case 'maze-at': {
+        const id = this.#idOf(ws);
+        if (id) await onMazeAt(this.#mazeCtx(), id, msg.d);
+        return;
+      }
+      case 'maze-light': {
+        const id = this.#idOf(ws);
+        if (id) onMazeLight(this.#mazeCtx(), id, msg.d);
+        return;
+      }
+      case 'maze-hit': {
+        const id = this.#idOf(ws);
+        if (id) onMazeHit(this.#mazeCtx(), id, msg.d);
+        return;
+      }
+      case 'maze-seen': {
+        const id = this.#idOf(ws);
+        if (id) onMazeSeen(this.#mazeCtx(), id, msg.d);
         return;
       }
       case 'chain-stick': {
@@ -1339,6 +1372,12 @@ export class Room extends DurableObject<Env> {
       await this.#rearm();
       return;
     }
+    const mazing = await this.#maze();
+    if (mazing && mazing.phase !== 'done' && Date.now() >= mazeDeadline(mazing)) {
+      await mazeTick(this.#mazeCtx());
+      await this.#rearm();
+      return;
+    }
     const chaining = await this.#chained();
     if (chaining && chaining.phase !== 'done' && Date.now() >= chainDeadline(chaining)) {
       await chainTick(this.#chainCtx());
@@ -1546,6 +1585,8 @@ export class Room extends DurableObject<Env> {
     water?: unknown,
     /** Climb Duo's pairing, sanitised by `normaliseTurn`. */
     climb?: unknown,
+    /** Maze Duo's pairing and who is lost, sanitised by `normaliseSetup`. */
+    maze?: unknown,
   ): Promise<void> {
     const id = this.#idOf(ws);
     const hostId = (await this.ctx.storage.get<PlayerId>('hostId')) ?? null;
@@ -1620,6 +1661,8 @@ export class Room extends DurableObject<Env> {
     if (orbiing && orbiing.phase !== 'done') return;
     const swimming = await this.#water();
     if (swimming && swimming.phase !== 'done') return;
+    const mazing = await this.#maze();
+    if (mazing && mazing.phase !== 'done') return;
     const chaining = await this.#chained();
     if (chaining && chaining.phase !== 'done') return;
     const duoing = await this.#climb();
@@ -1703,6 +1746,7 @@ export class Room extends DurableObject<Env> {
       || mode === 'fossil'
       || mode === 'chain'
       || mode === 'climb'
+      || mode === 'maze'
       || mode === 'tale'
       || mode === 'beach'
       || mode === 'orbit'
@@ -1751,6 +1795,7 @@ export class Room extends DurableObject<Env> {
       else if (mode === 'orbi') started = await startOrbicube(this.#orbiCtx(), roundId, ids, solo, orbi);
       else if (mode === 'water') started = await startWaterworld(this.#waterCtx(), roundId, ids, solo, water);
       else if (mode === 'climb') started = await startClimb(this.#climbCtx(), roundId, ids, solo, climb);
+      else if (mode === 'maze') started = await startMaze(this.#mazeCtx(), roundId, ids, solo, maze);
       else if (mode === 'chain') started = await startChained(this.#chainCtx(), roundId, ids, solo);
       else if (mode === 'fossil') started = await startFossils(this.#fossilCtx(), roundId, ids, solo);
       else if (mode === 'orbit') started = await startOrbitHop(this.#orbitCtx(), roundId, ids, solo, orbit);
@@ -1836,7 +1881,8 @@ export class Room extends DurableObject<Env> {
     this.#chainRun(false);
     Object.assign(this.#chainLive, newChainLive());
     this.#climbLive.s = null;
-    for (const key of ['duel', 'bomb', 'steady', 'rush', 'hunt', 'spill', 'siege', 'sling', 'chase', 'grid', 'squash', 'neon', 'taptap', 'taps100', 'ufo-hunt', 'abduct', 'tiles', 'gravity', 'asteroid', 'color-match', 'color-hunt', 'math', 'tilt', 'scream', 'dark', 'tttt', 'fighter', 'crowd', 'rhino', 'jump', 'blink', 'merge', 'tentacules', 'vortex', 'brick-pong', 'popcorn', 'puff-up', 'core-breaker', 'color-bazar', 'orbicube', 'waterworld', 'fossils', 'chained', 'climb-duo', 'tale-clash', 'beach-hunt', 'orbit-hop', 'roundId', 'scores', 'lobbyOptions']) {
+    Object.assign(this.#mazeLive, { s: null, things: [] });
+    for (const key of ['duel', 'bomb', 'steady', 'rush', 'hunt', 'spill', 'siege', 'sling', 'chase', 'grid', 'squash', 'neon', 'taptap', 'taps100', 'ufo-hunt', 'abduct', 'tiles', 'gravity', 'asteroid', 'color-match', 'color-hunt', 'math', 'tilt', 'scream', 'dark', 'tttt', 'fighter', 'crowd', 'rhino', 'jump', 'blink', 'merge', 'tentacules', 'vortex', 'brick-pong', 'popcorn', 'puff-up', 'core-breaker', 'color-bazar', 'orbicube', 'waterworld', 'fossils', 'chained', 'climb-duo', 'maze-duo', 'tale-clash', 'beach-hunt', 'orbit-hop', 'roundId', 'scores', 'lobbyOptions']) {
       await this.ctx.storage.delete(key);
     }
     await this.#beachCtx().clearDigs();
@@ -2317,6 +2363,26 @@ export class Room extends DurableObject<Env> {
       setAlarm: () => this.#rearm(),
       connected: () => this.#present(),
       live: this.#climbLive,
+    };
+  }
+
+  #mazeLive: MazeCtx['live'] = { s: null, things: [] };
+  /** The round in memory is ahead of the one written down. */
+  async #maze(): Promise<Maze | null> {
+    return this.#mazeLive.s ?? (await this.ctx.storage.get<Maze>('maze-duo')) ?? null;
+  }
+  #mazeCtx(): MazeCtx {
+    return {
+      now: () => Date.now(),
+      random: () => Math.random(),
+      nextSeq: () => this.#nextSeq(),
+      broadcast: (msg) => this.#broadcast(msg),
+      send: (id, msg) => this.#sendTo(id, msg),
+      load: async () => (await this.ctx.storage.get<Maze>('maze-duo')) ?? null,
+      save: (s) => this.ctx.storage.put('maze-duo', s),
+      setAlarm: () => this.#rearm(),
+      connected: () => this.#present(),
+      live: this.#mazeLive,
     };
   }
 
@@ -3060,6 +3126,10 @@ export class Room extends DurableObject<Env> {
       this.#send(ws, { t: 'climb', s: this.#nextSeq(), d: climbToState(duoingBack) });
     }
 
+    /* Maze Duo: the walls, then their own side of it. */
+    await onMazePresence(this.#mazeCtx());
+    await showMaze(this.#mazeCtx(), id);
+
     /* Chained Coop: the round as it stands, its player back among the others. */
     await onChainPresence(this.#chainCtx());
     const chainingBack = await this.#chained();
@@ -3333,6 +3403,7 @@ export class Room extends DurableObject<Env> {
     await fossilPlayerGone(this.#fossilCtx());
     await onChainPresence(this.#chainCtx());
     await onClimbPresence(this.#climbCtx());
+    await onMazePresence(this.#mazeCtx());
     // No #ensureHost here: promoting the moment a socket drops is exactly
     // what stole the host role from anyone who refreshed. The alarm handles
     // it once HOST_GRACE_MS has passed.
@@ -3473,6 +3544,8 @@ export class Room extends DurableObject<Env> {
     if (orbiing && orbiing.phase !== 'done') return orbiDeadline(orbiing);
     const swimming = await this.#water();
     if (swimming && swimming.phase !== 'done') return waterDeadline(swimming);
+    const mazing = await this.#maze();
+    if (mazing && mazing.phase !== 'done') return mazeDeadline(mazing);
     const chaining = await this.#chained();
     if (chaining && chaining.phase !== 'done') return chainDeadline(chaining);
     const duoing = await this.#climb();

@@ -3,6 +3,7 @@ import type { FighterAction, FighterBeat, FighterSeat } from './tapFighter';
 import type { Ball as OrbitBall } from './orbitHop';
 import type { Body as ChainBody, Spot as ChainSpot } from './chained';
 import type { Board as ClimbBoard, Climber, Piece as ClimbPiece } from './climbDuo';
+import type { Grid as MazeGrid, Lamp as MazeLamp, Spot as MazeSpot, Thing as MazeThing } from './mazeDuo';
 import type { Floor as FossilFloor, Pose as FossilPose, TowerChart } from './fossils';
 import type { Islet, SeaChart, SeaChunk, WaterMode } from './waterworld';
 import type { Board as OrbiBoard, OrbiMode } from './orbicube';
@@ -159,6 +160,8 @@ export type ClientMessage =
         water?: { mode?: string; start?: string | [number, number] };
         /** Climb Duo's pairing (climb-duo.md §4), sanitised by `normaliseTurn`. */
         climb?: { turn?: number };
+        /** Maze Duo's pairing and who is lost (maze-duo.md §4), sanitised by `normaliseSetup`. */
+        maze?: { turn?: number; swapped?: boolean };
         /**
          * Solo test mode — start with one player, for looking at a game rather than
          * playing it. Set by a browser that has signed into the admin centre; the
@@ -485,6 +488,11 @@ export type ClientMessage =
   | { t: 'climb-piece'; d: { roundId: number; n: number; rev: number; x: number; y: number; r: number; lock: boolean } }
   | { t: 'climb-step'; d: { roundId: number; k: number; dir: number } }
   | { t: 'climb-free'; d: { roundId: number } }
+  /** Maze Duo: where I am and look, after `back` returns; my light; my taps on a monster; what I now see. */
+  | { t: 'maze-at'; d: { roundId: number; back: number; x: number; y: number; a: number } }
+  | { t: 'maze-light'; d: { roundId: number; x: number; y: number; up: boolean } }
+  | { t: 'maze-hit'; d: { roundId: number; id: number; n: number } }
+  | { t: 'maze-seen'; d: { roundId: number; ids: number[] } }
   | { t: 'fossil-map'; d: Record<string, never> }
   /** Jump on Me: the floors coming into my view. */
   | { t: 'fossil-look'; d: { roundId: number; floors: number[] } }
@@ -1543,6 +1551,11 @@ export type ServerMessage =
   | { t: 'climb'; s: number; d: ClimbState }
   | { t: 'climb-now'; s: number; d: { roundId: number; duo: number; piece: ClimbPiece; rev: number; climber: Climber; k: number } }
   | { t: 'climb-board'; s: number; d: { roundId: number; duo: number; side: ClimbSide; why: ClimbWhy[] } }
+  | { t: 'maze'; s: number; d: MazeState }
+  /** Maze Duo, to one duo: what changed. `things` is all of them for Lost, and for Master those met. */
+  | { t: 'maze-duo'; s: number; d: { roundId: number; duo: number; side: MazeSide; things: MazeThing[]; why: MazeWhy[] } }
+  | { t: 'maze-lit'; s: number; d: { roundId: number; duo: number; light: MazeLamp } }
+  | { t: 'maze-lost'; s: number; d: { roundId: number; duo: number; x: number; y: number; a: number } }
   | { t: 'fossils'; s: number; d: FossilState }
   /** Jump on Me: the week's tower, or null if it cannot be reached. */
   | { t: 'fossil-map'; s: number; d: { chart: TowerChart | null } }
@@ -2347,6 +2360,10 @@ const CLIENT_TYPES = new Set([
   'climb-piece',
   'climb-step',
   'climb-free',
+  'maze-at',
+  'maze-light',
+  'maze-hit',
+  'maze-seen',
   'fossil-map',
   'fossil-look',
   'fossil-at',
@@ -4818,6 +4835,62 @@ export type ClimbState = {
   startsAt: number;
   endsAt: number;
   duos: ClimbSide[];
+  winners: number[];
+};
+
+/* ── Maze Duo ─────────────────────────────────────────────────────────────────
+ * Spec: docs/specs/games/maze-duo.md §6
+ */
+
+export const MAZE_MIN_PLAYERS = PLAYERS['maze-duo'][0];
+export const MAZE_MAX_PLAYERS = PLAYERS['maze-duo'][1];
+export const MAZE_COUNTDOWN_MS = 4000;
+export const MAZE_ROUND_MS = 300_000;
+/** What the others have left once a duo is out. */
+export const MAZE_LAST_MS = 30_000;
+export const MAZE_SAVE_MS = 5000;
+/** How long a duo may be a player short. */
+export const MAZE_GONE_MS = 10_000;
+/** How often Master is told where Lost is. */
+export const MAZE_LOST_MS = 500;
+
+/** One duo, as the two of them know it. */
+export type MazeSide = {
+  at: MazeSpot & { a: number };
+  /** How many times Lost was put somewhere by the referee: positions sent before that are void. */
+  back: number;
+  coins: number;
+  light: MazeLamp;
+  /** Things seen, and those that are no more. */
+  met: number[];
+  gone: number[];
+  /** Hits left, for the monsters already hit. */
+  hp: Record<number, number>;
+  /** Nothing touches Lost until then. */
+  safeUntil: number;
+};
+/** What every phone in the room knows of a duo. */
+export type MazeDuo = {
+  /** Lost, then Master. One alone is both. */
+  ids: PlayerId[];
+  /** Out of the maze, in ms from the start. */
+  outAt: number | null;
+  /** Given up: a player short for too long. */
+  left: boolean;
+  /** Their coins once out, with the first duo's bonus. */
+  score: number;
+  /** Cells they still had to walk at the end. */
+  way: number;
+};
+export type MazeWhy = { what: 'coin' | 'spikes' | 'trap' | 'strike' | 'ghost' | 'back' | 'met' | 'hit' | 'dead' | 'out' | 'snap'; id: number };
+export type MazeState = {
+  roundId: number;
+  phase: 'playing' | 'done';
+  grid: MazeGrid;
+  swapped: boolean;
+  startsAt: number;
+  endsAt: number;
+  duos: MazeDuo[];
   winners: number[];
 };
 

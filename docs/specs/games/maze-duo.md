@@ -9,7 +9,7 @@
 | **Round length** | 2–4 min, 5 at most |
 | **Inputs** | touch · orientation, with a joystick instead |
 | **Accent colour** | `#8B7CF6` |
-| **Status** | 📝 draft — awaiting approval, nothing built |
+| **Status** | 🚧 building — maze size, walking speed and darkness untested on real thumbs |
 
 ## 1. Pitch
 
@@ -28,7 +28,7 @@ by everybody, and all play one character.
 4. Lost reaches the exit. The first duo out leaves the others **30 s** to follow.
 
 **Win condition:** the most coins among the duos that got out; equal, the first out. If
-nobody gets out in 5 minutes, the duo nearest the exit.
+nobody gets out in 5 minutes, the duo nearest the exit; a duo playing alone has to get out.
 **Scoring:** the coins carried out, plus 5 for the first duo out.
 **The next round swaps the roles** of each duo.
 
@@ -55,7 +55,7 @@ nobody gets out in 5 minutes, the duo nearest the exit.
 | 🪙 Coin | +1 when walked on | Once in Lost's sight |
 | Spikes | −1 coin; with none, back to the start | Once in sight, or stepped on |
 | Trapdoor | Back to the start, coins kept. A thin crack in the ground gives it away | Once in sight, or fallen into |
-| Monster | Stands in the way. Within a cell, hits every 2 s: −1 coin; with none, back to the start | Once in sight |
+| Monster | Stands in the way. Within a cell, hits after 1 s, then every 2 s: −1 coin; with none, back to the start | Once in sight |
 | Ghost | Goes back and forth on its corridor without ever stopping, cannot be destroyed. On contact takes **half the coins, rounded down so that at least one is left** | Once in sight, then live |
 
 - **In sight** means lit, on screen, with no wall between.
@@ -107,15 +107,16 @@ a function of the round's clock, so it is never sent.
 
 | Message | Direction | Payload | Meaning |
 | --- | --- | --- | --- |
-| `maze-at` | Lost → server | `{roundId, x, y, a}` | Where I am and look, 10 a second |
-| `maze-light` | Master → server | `{roundId, x, y, up}` | The light, 10 a second at most while dragged |
-| `maze-hit` | both → server | `{roundId, id, n}` | Taps on a monster, grouped by 100 ms |
+| `maze-at` | Lost → server | `{roundId, back, x, y, a}` | Where I am and look, 8 a second. `back` counts the times the referee moved me: what was sent before is void |
+| `maze-light` | Master → server | `{roundId, x, y, up}` | The light, 8 a second at most while dragged |
+| `maze-hit` | both → server | `{roundId, id, n}` | Taps on a monster, grouped by 200 ms |
 | `maze-seen` | Lost → server | `{roundId, ids}` | What just came in sight |
+| `maze-lit` | server → Lost | the light | As it moves |
 | `maze-lost` | server → Master | `{x, y, a}` | **2 a second** |
 | `maze-duo` | server → duo | light, coins, HP, met, sent back | What changed |
 | `maze` | server → clients | the round | At the start, on a return, at the end |
 
-What has not been met is not sent to Master's phone.
+What has not been met is not sent to Master's phone, nor is the maze's seed, which gives it all away.
 
 ### 6.1 The 3D engine
 
@@ -125,7 +126,7 @@ bundled and compressed, against a budget of 150 KB a game
 
 | Engine | Size | |
 | --- | --- | --- |
-| **three.js** | **139 KB** | Lights, shadows, fog and materials ready. **Proposed** |
+| **three.js** | **139 KB** | Lights, shadows, fog and materials ready. **Chosen** |
 | OGL | 16 KB | A thin layer over WebGL: lights, shadows and materials to be written by hand |
 | PlayCanvas | 300 KB | A whole game engine |
 | Babylon.js | 139 KB, 392 KB with the parts it loads later | The same |
@@ -169,11 +170,5 @@ well as by colour. Master's role is entirely touch, seen from above, with no 3D.
 Sound is never the only warning.
 
 ## 12. Open questions
-
-To be approved before any code:
-
-1. **three.js** as a dependency (§6.1).
-2. **What wins**: most coins among those out, with 30 s for the others after the first (§2).
-3. **The name**, Maze Duo, beside Climb Duo.
 
 To be tuned on real thumbs: maze size, walking speed, reach of the light, how dark the dark is.

@@ -149,6 +149,9 @@ export function endsRound(msg: ServerMessage): boolean {
     case 'gravity':
       return msg.d.phase === 'done' && msg.d.winner !== null;
 
+    case 'maze':
+      return msg.d.phase === 'done' && msg.d.duos.some((d) => !d.left);
+
     case 'climb':
       return msg.d.phase === 'done' && msg.d.winners.length > 0;
 

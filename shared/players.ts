@@ -84,6 +84,7 @@ export const PLAYERS = {
   'jump-on-me': [1, 8],
   'chained-coop': [2, 8],
   'climb-duo': [2, 8],
+  'maze-duo': [2, 8],
 } as const satisfies Record<string, PlayerLimits>;
 
 export type GameSlug = keyof typeof PLAYERS;
@@ -119,6 +120,7 @@ const GAME_OF_MODE: Record<string, GameSlug> = {
   fossil: 'jump-on-me',
   chain: 'chained-coop',
   climb: 'climb-duo',
+  maze: 'maze-duo',
 };
 
 export const MODE_GAMES: readonly GameSlug[] = Object.values(GAME_OF_MODE);
