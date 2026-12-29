@@ -1,10 +1,12 @@
-import { CABLE_MAX, TALL, bendOf, heldBy, placeOf, reach, sizeOf, type Bonus, type Chain, type Map2, type Spot } from '../../../../shared/chained';
+import { avatarSettled, fillAvatars } from '../../core/avatarArt';
+import { CABLE_MAX, TALL, bendOf, heldBy, placeOf, reach, type Bonus, type Chain, type Map2, type Spot } from '../../../../shared/chained';
 import type { LooseCoin } from '../../../../shared/protocol';
 import type { Seen } from './predict';
 import coinUrl from './art/coin.svg?url&no-inline';
 import strengthUrl from './art/strength.svg?url&no-inline';
 import balloonUrl from './art/balloon.svg?url&no-inline';
 import magnetUrl from './art/magnet.svg?url&no-inline';
+import jetpackUrl from './art/jetpack.svg?url&no-inline';
 import elasticUrl from './art/elastic.svg?url&no-inline';
 import springUrl from './art/spring.svg?url&no-inline';
 import spikesUrl from './art/spikes.svg?url&no-inline';
@@ -36,12 +38,12 @@ function pixels(url: string): Pixels {
 }
 
 export const COIN_URL = coinUrl;
-export const BONUS_URL: Record<Bonus, string> = { strength: strengthUrl, balloon: balloonUrl, magnet: magnetUrl, elastic: elasticUrl };
+export const BONUS_URL: Record<Bonus, string> = { strength: strengthUrl, balloon: balloonUrl, magnet: magnetUrl, elastic: elasticUrl, jetpack: jetpackUrl };
 const coinArt = pixels(coinUrl);
 const springArt = pixels(springUrl);
 const spikesArt = pixels(spikesUrl);
 const flagArt = pixels(flagUrl);
-const bonusArt: Record<Bonus, Pixels> = { strength: pixels(strengthUrl), balloon: pixels(balloonUrl), magnet: pixels(magnetUrl), elastic: pixels(elasticUrl) };
+const bonusArt: Record<Bonus, Pixels> = { strength: pixels(strengthUrl), balloon: pixels(balloonUrl), magnet: pixels(magnetUrl), elastic: pixels(elasticUrl), jetpack: pixels(jetpackUrl) };
 
 /** Pixels to a cell in the small picture. */
 const PX = 16;
@@ -55,6 +57,10 @@ export type Scene = {
   map: Map2;
   tick: number;
   bodies: Seen[];
+  /** How big each is drawn, and how far above their feet's place. */
+  looks: { size: number; lift: number }[];
+  /** Who has the jetpack on, or -1. */
+  flyer: number;
   avatars: string[];
   me: number;
   cam: Spot;
@@ -78,14 +84,14 @@ function face(avatar: string, size: number): HTMLCanvasElement {
   let el = faces.get(key);
   if (!el) {
     el = document.createElement('canvas');
-    el.width = el.height = size + 4;
+    el.width = el.height = Math.ceil(size * 1.2) + 2;
     const g = el.getContext('2d')!;
     g.font = `${size}px system-ui, "Apple Color Emoji", "Noto Color Emoji", sans-serif`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillStyle = '#fff';
-    g.fillText(avatar, el.width / 2, el.height / 2 + size * 0.06);
-    faces.set(key, el);
+    fillAvatars(g, avatar, el.width / 2, el.height / 2);
+    if (avatarSettled(avatar)) faces.set(key, el);
   }
   return el;
 }
@@ -170,6 +176,29 @@ export function draw(out: CanvasRenderingContext2D, cw: number, ch: number, s: S
     put(bonusArt[p.bonus], sx(p.x), y + 6);
   });
 
+  const at = (i: number): { x: number; y: number; size: number } => {
+    const [b, k] = [s.bodies[i]!, s.looks[i] ?? { size: 1, lift: 0 }];
+    return { x: b.px, y: b.py + k.lift, size: k.size };
+  };
+  const flyer = s.bodies[s.flyer];
+  // Going fast: streaks of wind, and the smoke left behind.
+  if (flyer && !s.reduced) {
+    const rush = Math.min(1, Math.abs(flyer.vx) / 10);
+    for (let i = 0; i < 16; i++) {
+      const long = 14 + hash(i + 7) * 26;
+      const x = W + long - ((s.t * (0.32 + hash(i) * 0.3) + hash(i + 3) * 900) % (W + long * 2));
+      g.globalAlpha = 0.45 * rush;
+      box(Math.round(x), Math.round(hash(i + 20) * H), Math.round(long * rush), 1, '#C8D8FF');
+    }
+    for (let i = 0; i < 18; i++) {
+      const age = (s.t / 700 + i / 18) % 1;
+      const r = 1 + Math.round(age * 4);
+      g.globalAlpha = 0.7 * (1 - age);
+      box(sx(flyer.px - 0.45 - age * flyer.vx * 0.28) - r, sy(flyer.py - 0.1 - age * 0.9 + (hash(i) - 0.5) * age * 1.2) - r, r * 2, r * 2, age < 0.15 ? '#F8D038' : age < 0.3 ? '#F8903C' : '#B8B8D0');
+    }
+    g.globalAlpha = 1;
+  }
+
   // The cables: links of light and dark, reddening as they stretch.
   const shown: Chain = { tick: Math.round(now), bodies: s.bodies.map((b) => ({ ...b, x: b.px, y: b.py })) };
   const mid = TALL / 2;
@@ -177,10 +206,10 @@ export function draw(out: CanvasRenderingContext2D, cw: number, ch: number, s: S
     const [a, b] = [shown.bodies[i]!, shown.bodies[i + 1]!];
     const max = reach(shown.bodies, i);
     const corner = bendOf(s.map, shown.tick, a, b, max);
-    const path: Spot[] = [{ x: a.x, y: a.y + mid }, ...(corner ? [corner] : []), { x: b.x, y: b.y + mid }];
+    const path: Spot[] = [{ x: a.x, y: at(i).y + mid * at(i).size }, ...(corner ? [corner] : []), { x: b.x, y: at(i + 1).y + mid * at(i + 1).size }];
     const length = path.slice(1).reduce((sum, p, k) => sum + Math.hypot(p.x - path[k]!.x, p.y - path[k]!.y), 0);
     const tight = Math.max(0, Math.min(1, (length - max / 1.25) / (max * 0.2)));
-    const sag = corner ? 0 : Math.max(0, Math.min(0.55, (max / 1.25 - length) * 0.3));
+    const sag = corner || flyer ? 0 : Math.max(0, Math.min(0.55, (max / 1.25 - length) * 0.3));
     const light = tight > 0.66 ? '#F85030' : tight > 0.1 ? '#F8B030' : max > CABLE_MAX ? '#28C8C0' : '#D0D8E0';
     let n = 0;
     path.slice(1).forEach((to, k) => {
@@ -197,10 +226,10 @@ export function draw(out: CanvasRenderingContext2D, cw: number, ch: number, s: S
   const order = s.bodies.map((_, i) => i).sort((i, j) => Number(i === s.me) - Number(j === s.me) || i - j);
   for (const i of order) {
     const b = s.bodies[i]!;
-    const k = sizeOf(b);
-    const [x, y] = [sx(b.px), sy(b.py)];
+    const k = at(i).size;
+    const [x, y] = [sx(b.px), sy(at(i).y)];
     if (b.bonus === 'balloon') {
-      put(bonusArt.balloon, x, y - 15, 2);
+      put(bonusArt.balloon, x, y - Math.round(15 * k), 2);
     }
     if (b.bonus === 'magnet' && !s.reduced) {
       const r = Math.round(10 + ((s.t / 40) % 14));
@@ -214,8 +243,18 @@ export function draw(out: CanvasRenderingContext2D, cw: number, ch: number, s: S
     // Just bitten by spikes: it blinks.
     if (b.hurt > s.tick && Math.floor(s.t / 80) % 2) g.globalAlpha = 0.35;
     g.translate(x, y);
+    if (i === s.flyer) {
+      g.rotate(0.3 * Math.min(1, Math.abs(b.vx) / 8));
+      const lick = s.reduced ? 5 : 4 + Math.floor((s.t / 45) % 3) * 2;
+      const back = -Math.round(9 * k);
+      for (const dx of [-3, 3]) {
+        box(back + dx - 2, -4, 4, lick, '#F85030');
+        box(back + dx - 1, -4, 2, lick - 2, '#F8D038');
+      }
+      put(bonusArt.jetpack, back, 0, 1);
+    } else if (flyer) g.rotate(Math.max(-0.4, Math.min(0.4, 0.25 - b.vy * 0.05)));
     if (heldBy(shown, i) >= 0) g.rotate(Math.max(-0.5, Math.min(0.5, b.vx * 0.05)));
-    g.drawImage(img, -img.width / 2, -img.height + 2);
+    g.drawImage(img, -img.width / 2, -img.height + 1);
     g.restore();
   }
   for (const c of s.flying) {
@@ -240,7 +279,7 @@ export function draw(out: CanvasRenderingContext2D, cw: number, ch: number, s: S
   out.textAlign = 'left';
   const labels: { l: number; r: number; y: number }[] = [];
   s.bodies.forEach((b, i) => {
-    let y = (sy(b.py) - (b.bonus === 'balloon' ? 40 : 21 * sizeOf(b))) * z;
+    let y = (sy(at(i).y) - (b.bonus === 'balloon' ? 25 : 3) - 18 * at(i).size) * z;
     const words = String(b.coins);
     const wide = out.measureText(words).width;
     const icon = size * 0.95;

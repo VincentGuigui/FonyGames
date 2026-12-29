@@ -42,6 +42,7 @@ export const spring = (): void => beeps([196, 294, 392, 587, 784], 0.035, 0.05);
 export const ouch = (): void => beeps([180, 90, 160, 80, 60], 0.045, 0.07, 'sawtooth');
 export const bonus = (): void => beeps([523, 659, 784, 1047, 1319], 0.055, 0.045);
 export const boom = (): void => beeps([400, 300, 210, 140, 90, 60], 0.04, 0.07, 'sawtooth');
+export const fly = (): void => beeps([82, 98, 110, 131, 147, 175, 196, 233, 262, 311, 349, 415, 466, 554, 622], 0.05, 0.05, 'sawtooth');
 export const no = (): void => beeps([130, 110], 0.09, 0.05);
 export const lost = (): void => beeps([392, 330, 262, 196, 147, 98], 0.09, 0.06);
 export const home = (): void => beeps([523, 523, 784, 659, 784, 1047], 0.1, 0.05);

@@ -478,7 +478,7 @@ export type ClientMessage =
   | { t: 'water-drown'; d: { roundId: number; x: number; y: number; back: [x: number, y: number] } }
   /** Jump on Me: the lobby asks how the week's tower stands (jump-on-me.md §6). */
   /** Chained Coop: my stick from `tick` on. */
-  | { t: 'chain-stick'; d: { roundId: number; tick: number; x: number; up: boolean } }
+  | { t: 'chain-stick'; d: { roundId: number; tick: number; x: number; up: boolean; down?: boolean } }
   | { t: 'chain-empty'; d: { roundId: number } }
   | { t: 'chain-boom'; d: { roundId: number } }
   /** Climb Duo: where my piece is, or settles; my `k`th step; and my partner set free. */
@@ -4865,7 +4865,7 @@ export type ChainBodies = {
   tick: number;
   bodies: ChainBody[];
   /** Per player: their stick, and the tick and earliness of the last one received. */
-  sticks: [x: number, up: 0 | 1, tick: number, early: number][];
+  sticks: [x: number, y: -1 | 0 | 1, tick: number, early: number][];
 };
 
 export type ChainThings = {

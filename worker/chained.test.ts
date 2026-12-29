@@ -1,6 +1,6 @@
 import { CHAIN_BEAT_MS, CHAIN_COUNTDOWN_MS, CHAIN_IDLE_MS, CHAIN_SAVE_MS, type ServerMessage } from '../shared/protocol';
 import {
-  CABLE_MAX, COINS_A_WEIGHT, DT, HZ, JUMP, arrived, bendOf, coinRest, heldBy, lineUp, lose, mapOf, newBody, placeOf, reach, step, wayThrough, weightOf,
+  CABLE_MAX, COINS_A_WEIGHT, CRUISE, DT, FLIGHT_FLOOR, FLIGHT_MIN, HZ, JUMP, arrived, bendOf, coinRest, flyerOf, heldBy, looksOf, takeOff, lineUp, lose, mapOf, newBody, placeOf, reach, step, wayThrough, weightOf,
   type Bonus, type Chain, type Map2, type Stick,
 } from '../shared/chained';
 import { newLive, onBeat, onBoom, onEmpty, onPresence, onStick, startChained, tick, type Chained, type Ctx } from './chained';
@@ -64,6 +64,47 @@ const three: Chain = { tick: 0, bodies: [newBody(20.8, 3), { ...newBody(21, 5), 
 run({ ...flat, platforms: [] }, three, [], 4);
 check('but not two', three.bodies.every((b) => b.y < 0), three.bodies);
 
+const sink = (secs: number, x: number, down: boolean): number => {
+  const c: Chain = { tick: 0, bodies: [{ ...newBody(x, 6), bonus: 'balloon' }] };
+  run(ledge, c, [{ x: 0, up: false, down }], secs);
+  return c.bodies[0]!.y;
+};
+check('a balloon floats, and comes down to the ground when asked', sink(3, 10, false) > 5 && Math.abs(sink(3, 10, true) - 3) < 0.2, [sink(3, 10, false), sink(3, 10, true)]);
+check('and into a pit, not out of sight', Math.abs(sink(4, 30, true) + 1.5) < 0.2, sink(4, 30, true));
+
+console.log('\nlooks and flights (§2.1, §2.5)\n');
+const looks = [0, 10, 30, 200].map((k) => looksOf([{ ...newBody(0, 0), coins: k }], 0));
+check('the heavier the bigger, up to twice', looks[0] === 1 && looks[1]! > 1.3 && looks[2] === 2 && looks[3] === 2, looks);
+let flights = 0;
+let wrong = 0;
+let longest = 0;
+for (let seed = 1; seed <= 60; seed++) {
+  const map = mapOf(seed);
+  for (const prize of map.prizes.filter((p) => p.bonus === 'jetpack')) for (const [n, who] of [[1, 0], [3, 1], [8, 3]] as const) {
+    flights++;
+    const c: Chain = { tick: 0, bodies: Array.from({ length: n }, (_, i) => ({ ...newBody(prize.x + (who - i) * 2, prize.y - 0.4), coins: i * 40 })) };
+    const from = c.bodies[who]!.x;
+    if (!takeOff(map, c.bodies, who)) { wrong++; continue; }
+    const to = map.platforms[c.bodies[who]!.to]!;
+    let cruising = 0;
+    while (flyerOf(c.bodies) >= 0 && c.tick < 20 * HZ) {
+      step(map, c, c.bodies.map(() => st(-1, true)));
+      const lead = c.bodies[who]!;
+      if (lead.to < 0 || c.tick < 1.5 * HZ || lead.vx < 12.9 || lead.y < CRUISE - 0.7) continue;
+      cruising++;
+      const down = 10 - (lead.y + 0.45 - FLIGHT_FLOOR);
+      if (down < 2 || down > 4) wrong++;
+      if (c.bodies.some((b, i) => i !== who && b.x >= lead.x)) wrong++;
+      if (c.bodies.some((b, i) => i > 0 && Math.hypot(b.x - c.bodies[i - 1]!.x, b.y - c.bodies[i - 1]!.y) > 2.3)) wrong++;
+    }
+    longest = Math.max(longest, c.tick / HZ);
+    if (cruising < 10 || !to.rest || to.period || !c.bodies.every((b) => b.on >= 0 && map.platforms[b.on] === to) || c.bodies[who]!.x - from < FLIGHT_MIN || c.bodies[who]!.bonus !== null) wrong++;
+  }
+}
+check('every jetpack flies high, the others behind, and lands all on one still platform a screen away', flights > 100 && wrong === 0, { flights, wrong });
+check('in a few seconds', longest < 7, longest);
+console.log(`  (${flights} flights, the longest ${longest.toFixed(1)} s)`);
+
 console.log('\nmoving about (§2.3)\n');
 const hop = (coins: number): number => {
   const c: Chain = { tick: 0, bodies: [{ ...newBody(10, 3, 0), coins }] };
@@ -99,7 +140,7 @@ const ways = Array.from({ length: 40 }, (_, i) => wayThrough(mapOf(i * 7919 + 1)
 check('each of 40 has a way through for one alone with nothing', ways.every((w) => w !== null), ways);
 check('the same seed is the same map', JSON.stringify(mapOf(5)) === JSON.stringify(mapOf(5)) && JSON.stringify(mapOf(5)) !== JSON.stringify(mapOf(6)));
 const kinds = Array.from({ length: 10 }, (_, i) => mapOf(i + 1));
-check('with moving platforms, spikes, springs and every bonus', kinds.every((m) => m.platforms.some((p) => p.dx) && m.platforms.some((p) => p.dy) && m.platforms.some((p) => p.spikes)) && kinds.some((m) => m.platforms.some((p) => p.spring)) && new Set(kinds.flatMap((m) => m.prizes.map((p) => p.bonus))).size === 4);
+check('with moving platforms, spikes, springs and every bonus', kinds.every((m) => m.platforms.some((p) => p.dx) && m.platforms.some((p) => p.dy) && m.platforms.some((p) => p.spikes)) && kinds.some((m) => m.platforms.some((p) => p.spring)) && new Set(kinds.flatMap((m) => m.prizes.map((p) => p.bonus))).size === 5);
 check('thrown coins always land on something still', kinds.every((m) => Array.from({ length: 80 }, (_, i) => coinRest(m, i * 2.5, 9)).every((c) => m.platforms.some((p) => !p.period && c.x >= p.x && c.x <= p.x + p.w && Math.abs(c.y - p.y - 0.55) < 1e-9))));
 
 /** Players who run on, wait for the one behind, jump at the edges and climb back when they hang. */
@@ -225,6 +266,19 @@ s.taken = w.ctx.live.map!.coins.map((_, i) => i);
 s.bodies.forEach((b, i) => Object.assign(b, { x: 11.2, y: -4.9 - i * 0.1, vy: -5, on: -1, coins: 8 }));
 await w.pass(140);
 check('when all fall, all come back and each loses a quarter', s.bodies.every((b) => b.coins === 6 && b.y >= 2.9) && of(w, 'chain-things').some((m) => m.d.fell), s.bodies);
+
+const packs = Array.from({ length: 9 }, (_, i) => mapOf(i + 1)).map((m) => m.prizes.findIndex((p) => p.bonus === 'jetpack'));
+const jet = world(['a', 'b']);
+await startChained(jet.ctx, 1, ['a', 'b'], false);
+const [js, jm] = [jet.ctx.live.s!, jet.ctx.live.map!];
+jm.prizes = [{ x: 6, y: 3.5, bonus: 'jetpack' }, { x: 20, y: CRUISE, bonus: 'strength' }];
+js.bodies[1]!.x = 6;
+await jet.pass(CHAIN_COUNTDOWN_MS + 1000);
+check('the referee flies both off, and nothing is picked on the way', packs.some((k) => k >= 0) && js.bodies.every((b) => b.x > 8 && b.on === -1) && flyerOf(js.bodies) >= 0 && js.prizes.length === 1, js.bodies);
+onBoom(jet.ctx, 'a', 1);
+check('no coming back among the others in flight', jet.ctx.live.things!.boom.at(-1)![1] === false);
+await jet.pass(5000);
+check('and lands them where the fallen come back', flyerOf(js.bodies) < 0 && js.haven > 0 && js.bodies.every((b) => b.on >= 0), js.bodies);
 
 w.here = ['a', 'b'];
 await onPresence(w.ctx);

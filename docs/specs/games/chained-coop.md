@@ -50,6 +50,10 @@ the others are pulled a step even when they hold.
 
 **Weight never changes how high one jumps**, so no wealth can make the way impossible.
 
+**Weight shows**: an avatar is drawn √weight times its size, twice at most (30 coins). Only
+the picture grows: what it bumps into, its jump and the balloon stay the same. Whoever
+stands on a big one is drawn on top of the picture.
+
 ### 2.2 The cable
 
 - Three cells between two neighbours at rest, stretching by **25 %** at most: past that it
@@ -88,12 +92,22 @@ One at a time: the last one picked up replaces the one before.
 
 | Bonus | Effect | Lasts |
 | --- | --- | --- |
-| 💪 Strength | 50 % bigger, and as heavy as all the others together, plus one | Until another bonus |
-| 🎈 Balloon | Light, floats above the others, and can hold **one** falling player | 30 s |
+| 💪 Strength | As heavy as all the others together, plus one | Until another bonus |
+| 🎈 Balloon | Light, floats above the others, and can hold **one** falling player. Up to rise; down, held, to come to the ground, or below the edge of a pit | 30 s |
 | 🧲 Magnet | Coins within 5 cells come to the player | 30 s |
 | 🪢 Elastic | Their cables may be twice as long | Until another bonus |
 
+| 🚀 Jetpack | Flies everybody forward, more than a screen's width | Until it lands |
+
 Two players with Strength cancel out: each counts the others without theirs.
+
+**The jetpack** goes to the first still, harmless platform at least 26 cells on, more than
+the widest phone shows; none is laid in the last 60 cells, where there might be no such
+platform. The flyer stays between 1/5 and 2/5 down the screen. Weights, sticks and dangers
+count for nothing: everybody else, however heavy, flies in a line behind on the shortest
+cable, and all land together. No other bonus is picked up on the way, and 💥 does nothing.
+Drawn with flames, smoke and streaks of wind; no streaks or smoke with
+`prefers-reduced-motion`.
 
 ### 2.6 The map
 
@@ -128,7 +142,7 @@ Lobby → countdown → round → results. The lobby is upright; the round is he
 ## 5. Inputs & sensors
 
 Touch: a thumb set anywhere on the board is a stick, left and right to run, up to jump;
-held up, it jumps again at each landing. No permission, no fallback needed.
+held up, it jumps again at each landing. Down is for the balloon only. No permission, no fallback needed.
 
 ## 6. Networking
 
@@ -147,7 +161,7 @@ would each be right and the cable would tear.
 
 | Message | Direction | Payload | Meaning |
 | --- | --- | --- | --- |
-| `chain-stick` | client → server | `{roundId, tick, x, up}` | My stick, from that tick on |
+| `chain-stick` | client → server | `{roundId, tick, x, up, down}` | My stick, from that tick on |
 | `chain-empty` · `chain-boom` | client → server | `{roundId}` | The two buttons |
 | `chain-bodies` | server → clients | `{tick, bodies[], sticks[]}` | Where everybody is |
 | `chain-things` | server → clients | `{got, prizes, loose, boom, fell}` | Coins and bonuses taken, coins thrown, who came back |

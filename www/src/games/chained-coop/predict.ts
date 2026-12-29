@@ -61,7 +61,7 @@ export function predict(map: Map2, first: ChainState, me: number): Prediction {
       heard = m.tick;
       const was = chain.bodies.map((_, i) => at(i));
       const upTo = Math.max(m.tick, Math.min(chain.tick, m.tick + ALONE));
-      others = m.sticks.map(([x, up]) => ({ x: x as Stick['x'], up: up === 1 }));
+      others = m.sticks.map(([x, y]) => ({ x: x as Stick['x'], up: y === 1, down: y === -1 }));
       const own = m.sticks[me];
       if (own && own[2] !== answered) {
         answered = own[2];
@@ -81,7 +81,7 @@ export function predict(map: Map2, first: ChainState, me: number): Prediction {
     },
     steer(s) {
       const last = log.at(-1)!;
-      if (last.x === s.x && last.up === s.up) return null;
+      if (last.x === s.x && last.up === s.up && !last.down === !s.down) return null;
       log = [...log.filter((l) => l.tick < chain.tick), { ...s, tick: chain.tick }];
       return chain.tick;
     },

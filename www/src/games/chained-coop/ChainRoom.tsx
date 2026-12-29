@@ -3,7 +3,7 @@ import type { JSX } from 'preact';
 import type { GameCard } from '../../core/types';
 import { CHAIN_LOOSE, CHAIN_MAX_PLAYERS, CHAIN_MIN_PLAYERS, type ChainState, type ChainThings, type LooseCoin, type ServerMessage } from '../../../../shared/protocol';
 import { enoughToStart } from '../../../../shared/players';
-import { TALL, WIDE, arrived, mapOf, sizeOf, type Map2, type Stick } from '../../../../shared/chained';
+import { BONUS_TICKS, CRUISE, FLIGHT_FLOOR, HZ, STILL, TALL, WIDE, arrived, flyerOf, looksOf, mapOf, type Map2, type Stick } from '../../../../shared/chained';
 import { useGameRoom } from '../../core/room/useRoom';
 import { useGameOrientation } from '../../core/screen';
 import { useSoloTesting } from '../../core/useSolo';
@@ -39,6 +39,9 @@ type World = {
   /** Coins this phone has seen itself take, before the referee says so. */
   mine: Map<number, number>;
   cam: { x: number; y: number } | null;
+  /** How big each is drawn, and how far above their feet's place; eased. */
+  looks: { size: number; lift: number }[];
+  flyer: number;
 };
 
 export function ChainRoom(props: { game: GameCard }): JSX.Element {
@@ -93,7 +96,7 @@ function ChainRoomInner({ game: card, code }: { game: GameCard; code: string }):
       const me = msg.d.ids.indexOf(meRef.current ?? '');
       world.current = {
         roundId: msg.d.roundId, map, me, run: predict(map, msg.d, me), gone: new Set(msg.d.taken), prizes: new Set(msg.d.prizes),
-        loose: new Map(msg.d.loose.map((c) => [c.id, c])), flying: [], pops: [], mine: new Map(), cam: world.current?.roundId === msg.d.roundId ? world.current.cam : null,
+        loose: new Map(msg.d.loose.map((c) => [c.id, c])), flying: [], pops: [], mine: new Map(), looks: [], flyer: -1, cam: world.current?.roundId === msg.d.roundId ? world.current.cam : null,
       };
       if (msg.d.phase === 'done' && arrived(map, msg.d)) sfx.home();
       setState(msg.d);
@@ -202,9 +205,11 @@ function Board({ card, state, world, said, avatarOf, now, send }: BoardProps): J
   const [left, setLeft] = useState(0);
   const [coins, setCoins] = useState(0);
   const [touched, setTouched] = useState(false);
+  /** Just got a balloon. */
+  const [aloft, setAloft] = useState(false);
   const live = useRef({ state, now, send, avatarOf });
   live.current = { state, now, send, avatarOf };
-  const stick = useRef<Stick>({ x: 0, up: false });
+  const stick = useRef<Stick>(STILL);
   const thumb = useRef<{ id: number; x: number; y: number } | null>(null);
   const emptied = useRef(0);
   const playing = world.current !== null && world.current.me >= 0;
@@ -255,7 +260,7 @@ function Board({ card, state, world, said, avatarOf, now, send }: BoardProps): J
       const me = bodies[w.me];
       if (me) {
         // A coin one runs through goes at once; it is the referee who counts it.
-        const near = (x: number, y: number): boolean => Math.abs(x - me.px) < (WIDE * sizeOf(me)) / 2 + 0.3 && Math.abs(y - (me.py + (TALL * sizeOf(me)) / 2)) < (TALL * sizeOf(me)) / 2 + 0.3;
+        const near = (x: number, y: number): boolean => Math.abs(x - me.px) < WIDE / 2 + 0.3 && Math.abs(y - (me.py + TALL / 2)) < TALL / 2 + 0.3;
         w.map.coins.forEach((c, k) => {
           if (w.gone.has(k) || !near(c.x, c.y)) return;
           w.gone.add(k);
@@ -268,10 +273,20 @@ function Board({ card, state, world, said, avatarOf, now, send }: BoardProps): J
       w.pops = w.pops.filter((p) => t - p.at < 350);
 
       // One's own avatar, or the first in line for whoever watches.
-      const eye = me ?? bodies[0];
+      const flyer = flyerOf(bodies);
+      if (flyer >= 0 && w.flyer < 0) {
+        sfx.fly();
+        navigator.vibrate?.(60);
+      }
+      w.flyer = flyer;
+      const eye = bodies[flyer] ?? me ?? bodies[0];
       if (eye) {
         const wide = (cw / ch) * VIEW_H;
         const want = { x: Math.max(wide / 2 - 1.5, Math.min(w.map.exit + 9 - wide / 2, eye.px + 1.5)), y: Math.max(-5, Math.min(9, eye.py - VIEW_H * 0.42)) };
+        // Down again with them at the end.
+        if (flyer >= 0 && eye.py > CRUISE - 1.2) want.y = FLIGHT_FLOOR;
+        // Room for those behind.
+        if (flyer >= 0) want.x = Math.max(wide / 2 - 1.5, eye.px - wide * 0.15);
         if (!w.cam || Math.abs(want.x - w.cam.x) > 25) w.cam = want;
         w.cam.x += (want.x - w.cam.x) * Math.min(1, dt * 7);
         w.cam.y += (want.y - w.cam.y) * Math.min(1, dt * 4);
@@ -280,9 +295,19 @@ function Board({ card, state, world, said, avatarOf, now, send }: BoardProps): J
         clockAt = t;
         setClock(time());
         setCoins(me?.coins ?? 0);
+        setAloft(me?.bonus === 'balloon' && me.until - w.run.tick > BONUS_TICKS - 4 * HZ);
         setLeft(Math.max(0, Math.ceil(w.map.exit - (eye?.px ?? 0))));
       }
+      // Weight shows little by little; whoever stands on a big one is drawn as high as they look.
+      w.looks = bodies.map((b, i) => {
+        const was = w.looks[i] ?? { size: looksOf(bodies, i), lift: 0 };
+        const near = Math.min(1, dt * 10);
+        const under = bodies[-2 - b.on];
+        const low = under ? w.looks[-2 - b.on] : undefined;
+        return { size: was.size + (looksOf(bodies, i) - was.size) * near, lift: was.lift + ((low ? low.lift + TALL * (low.size - 1) : 0) - was.lift) * near };
+      });
       draw(g, cw, ch, {
+        looks: w.looks, flyer,
         map: w.map, tick: w.run.tick, bodies, avatars: s.ids.map(face), me: w.me, cam: w.cam ?? { x: 0, y: 0 },
         gone: w.gone, prizes: w.prizes, loose: [...w.loose.values()], flying: w.flying, pops: w.pops, t, reduced,
       });
@@ -320,14 +345,13 @@ function Board({ card, state, world, said, avatarOf, now, send }: BoardProps): J
     const was = stick.current;
     // Easier to keep than to take, or a thumb on the line would flicker.
     const side = was.x === 0 ? SIDE : SIDE * 0.6;
-    const high = was.up ? UP * 0.6 : UP;
-    stick.current = { x: dx > side ? 1 : dx < -side ? -1 : 0, up: -dy > high };
+    stick.current = { x: dx > side ? 1 : dx < -side ? -1 : 0, up: -dy > (was.up ? UP * 0.6 : UP), down: dy > (was.down ? UP * 0.6 : UP) };
     showStick(f.x, f.y, dx, dy);
   };
   const up = (e: PointerEvent): void => {
     if (thumb.current?.id !== e.pointerId) return;
     thumb.current = null;
-    stick.current = { x: 0, up: false };
+    stick.current = STILL;
     if (knob.current) knob.current.hidden = true;
   };
 
@@ -346,10 +370,10 @@ function Board({ card, state, world, said, avatarOf, now, send }: BoardProps): J
     const held = new Set<string>();
     const steer = (): void => {
       const has = (...keys: string[]): boolean => keys.some((k) => held.has(k));
-      stick.current = { x: has('ArrowRight', 'KeyD') ? 1 : has('ArrowLeft', 'KeyA') ? -1 : 0, up: has('ArrowUp', 'Space', 'KeyW') };
+      stick.current = { x: has('ArrowRight', 'KeyD') ? 1 : has('ArrowLeft', 'KeyA') ? -1 : 0, up: has('ArrowUp', 'Space', 'KeyW'), down: has('ArrowDown', 'KeyS') };
     };
     const key = (e: KeyboardEvent): void => {
-      if (!['ArrowRight', 'ArrowLeft', 'ArrowUp', 'Space', 'KeyA', 'KeyD', 'KeyW'].includes(e.code) || (e.target as HTMLElement).closest?.('button, input')) return;
+      if (!['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'Space', 'KeyA', 'KeyD', 'KeyW', 'KeyS'].includes(e.code) || (e.target as HTMLElement).closest?.('button, input')) return;
       e.preventDefault();
       if (e.type === 'keydown') held.add(e.code);
       else held.delete(e.code);
@@ -371,6 +395,7 @@ function Board({ card, state, world, said, avatarOf, now, send }: BoardProps): J
     : !playing ? text({ en: 'You are in for the next round.', fr: 'Vous jouerez à la prochaine partie.' })
     : recent === 'fell' ? text({ en: 'Everybody fell! A quarter of your coins is gone', fr: 'Tout le monde est tombé ! Un quart des pièces en moins' })
     : recent === 'stuck' ? text({ en: 'Nowhere safe to come back to right now', fr: 'Aucun endroit sûr où revenir pour l’instant' })
+    : aloft ? text({ en: 'Thumb up to rise, down to come lower', fr: 'Pouce en haut pour monter, en bas pour descendre' })
     : !touched ? text({ en: 'Slide your thumb: sideways to run, up to jump', fr: 'Glissez le pouce : de côté pour courir, en haut pour sauter' })
     : null;
 

@@ -26,14 +26,15 @@ import {
   WIDE,
   arrived,
   coinRest,
+  flyerOf,
   lineUp,
   lose,
   mapOf,
   newBody,
   placeOf,
   reach,
-  sizeOf,
   step,
+  takeOff,
   wayThrough,
   type Map2,
   type Stick,
@@ -145,7 +146,7 @@ const playing = (ctx: Ctx, id: PlayerId, roundId: number): [Chained, number] | n
   return [s, who];
 };
 
-export function onStick(ctx: Ctx, id: PlayerId, roundId: number, tick: unknown, x: unknown, up: unknown): void {
+export function onStick(ctx: Ctx, id: PlayerId, roundId: number, tick: unknown, x: unknown, up: unknown, down?: unknown): void {
   const on = playing(ctx, id, roundId);
   if (!on || typeof tick !== 'number' || !Number.isInteger(tick)) return;
   const [s, who] = on;
@@ -153,7 +154,7 @@ export function onStick(ctx: Ctx, id: PlayerId, roundId: number, tick: unknown, 
   ctx.live.heard[who] = [tick, Math.max(-999, Math.min(999, early))];
   const list = ctx.live.asked[who]!;
   if (list.length > 40) return;
-  list.push({ tick: Math.min(s.tick + AHEAD, tick), x: x === 1 ? 1 : x === -1 ? -1 : 0, up: up === true });
+  list.push({ tick: Math.min(s.tick + AHEAD, tick), x: x === 1 ? 1 : x === -1 ? -1 : 0, up: up === true, down: down === true });
 }
 
 /** Coins thrown out of a player, two or three cells to one side or the other. */
@@ -217,7 +218,7 @@ export function onBoom(ctx: Ctx, id: PlayerId, roundId: number): void {
   if (ctx.now() < ctx.live.boomAt[who]!) return;
   ctx.live.boomAt[who] = ctx.now() + CHAIN_BOOM_MS;
   const b = s.bodies[who]!;
-  const spot = amongOthers(ctx.live.map!, s, who);
+  const spot = flyerOf(s.bodies) >= 0 ? null : amongOthers(ctx.live.map!, s, who);
   things(ctx, s).boom.push([who, spot !== null]);
   if (!spot) return;
   throwCoins(ctx, s, who, lose(b.coins, BOOM_SHARE), b.x, b.y);
@@ -228,11 +229,10 @@ function pickUp(ctx: Ctx, s: Chained, map: Map2, gone: Set<number>): void {
   const { bodies } = s;
   const touches = (who: number, x: number, y: number): boolean => {
     const b = bodies[who]!;
-    const k = sizeOf(b);
     const magnet = b.bonus === 'magnet' ? MAGNET_REACH : 0;
-    const [dx, dy] = [x - b.x, y - (b.y + (TALL * k) / 2)];
+    const [dx, dy] = [x - b.x, y - (b.y + TALL / 2)];
     if (magnet > 0) return Math.hypot(dx, dy) < magnet;
-    return Math.abs(dx) < (WIDE * k) / 2 + 0.3 && Math.abs(dy) < (TALL * k) / 2 + 0.3;
+    return Math.abs(dx) < WIDE / 2 + 0.3 && Math.abs(dy) < TALL / 2 + 0.3;
   };
   const taker = (x: number, y: number, but = -1): number => {
     let best = -1;
@@ -263,13 +263,17 @@ function pickUp(ctx: Ctx, s: Chained, map: Map2, gone: Set<number>): void {
     return false;
   });
   map.prizes.forEach((prize, k) => {
-    if (s.prizes.includes(k)) return;
+    if (s.prizes.includes(k) || flyerOf(bodies) >= 0) return;
     for (let i = 0; i < bodies.length; i++) {
       const b = bodies[i]!;
-      if (b.away || Math.abs(prize.x - b.x) > 0.8 * sizeOf(b) || Math.abs(prize.y - (b.y + 0.45)) > 0.9 * sizeOf(b)) continue;
+      if (b.away || Math.abs(prize.x - b.x) > 0.8 || Math.abs(prize.y - (b.y + 0.45)) > 0.9) continue;
+      if (prize.bonus === 'jetpack') {
+        if (!takeOff(map, bodies, i)) return;
+      } else {
+        b.bonus = prize.bonus;
+        b.until = FOR_GOOD.includes(prize.bonus) ? 0 : s.tick + BONUS_TICKS;
+      }
       s.prizes.push(k);
-      b.bonus = prize.bonus;
-      b.until = FOR_GOOD.includes(prize.bonus) ? 0 : s.tick + BONUS_TICKS;
       things(ctx, s).prizes.push([k, i]);
       return;
     }
@@ -300,8 +304,8 @@ export function beat(ctx: Ctx): boolean {
   while (s.tick < due && !over) {
     asked.forEach((list, i) => {
       while (list.length > 0 && list[0]!.tick <= s.tick) {
-        const { x, up } = list.shift()!;
-        sticks[i] = { x, up };
+        const { tick: _tick, ...stick } = list.shift()!;
+        sticks[i] = stick;
       }
     });
     for (const e of step(map, s, sticks)) {
@@ -319,7 +323,7 @@ export function beat(ctx: Ctx): boolean {
   ctx.live.things = null;
   ctx.broadcast({
     t: 'chain-bodies', s: ctx.nextSeq(),
-    d: { roundId: s.roundId, tick: s.tick, bodies: s.bodies.map(short), sticks: sticks.map((k, i) => [k.x, k.up ? 1 : 0, ...heard[i]!]) },
+    d: { roundId: s.roundId, tick: s.tick, bodies: s.bodies.map(short), sticks: sticks.map((k, i) => [k.x, k.up ? 1 : k.down ? -1 : 0, ...heard[i]!]) },
   });
   return over;
 }

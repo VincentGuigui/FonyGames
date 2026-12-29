@@ -952,7 +952,7 @@ export class Room extends DurableObject<Env> {
       }
       case 'chain-stick': {
         const id = this.#idOf(ws);
-        if (id) onChainStick(this.#chainCtx(), id, msg.d.roundId, msg.d.tick, msg.d.x, msg.d.up);
+        if (id) onChainStick(this.#chainCtx(), id, msg.d.roundId, msg.d.tick, msg.d.x, msg.d.up, msg.d.down);
         return;
       }
       case 'chain-empty': {

@@ -38,10 +38,21 @@ const HURT_TICKS = HZ;
 /** Everybody under this is everybody lost: no platform is lower than 1. */
 const ABYSS = -5;
 
-export const BONUSES = ['strength', 'balloon', 'magnet', 'elastic'] as const;
+export const BONUSES = ['strength', 'balloon', 'magnet', 'elastic', 'jetpack'] as const;
 export type Bonus = (typeof BONUSES)[number];
-/** Those that last until the next bonus. */
-export const FOR_GOOD: readonly Bonus[] = ['strength', 'elastic'];
+/** Those that no clock ends: the next bonus does, or the landing. */
+export const FOR_GOOD: readonly Bonus[] = ['strength', 'elastic', 'jetpack'];
+
+/** A flight is wider than any screen, so that it always ends somewhere new. */
+export const FLIGHT_MIN = 26;
+/** Where the feet are in flight, and the bottom of the view: the flyer is 1/5 to 2/5 down the screen. */
+export const CRUISE = 9;
+export const FLIGHT_FLOOR = CRUISE - 6.4;
+const FLY = 13;
+/** Between two in flight, more for the big: a cable at its shortest. */
+const ROPE = 0.9;
+/** How low a balloon goes over a pit. */
+const LOWEST = -1.5;
 
 export type Platform = {
   /** Left end and top, at rest. */
@@ -65,7 +76,7 @@ export type Spot = { x: number; y: number };
 export type Prize = Spot & { bonus: Bonus };
 export type Map2 = { platforms: Platform[]; coins: Spot[]; prizes: Prize[]; exit: number };
 
-export type Stick = { x: -1 | 0 | 1; up: boolean };
+export type Stick = { x: -1 | 0 | 1; up: boolean; /** For a balloon only. */ down?: boolean };
 export const STILL: Stick = { x: 0, up: false };
 
 export type Body = {
@@ -85,6 +96,8 @@ export type Body = {
   hurt: number;
   /** The phone is gone: light, and not waited for. */
   away: boolean;
+  /** The platform their jetpack takes everybody to, or -1. */
+  to: number;
 };
 /** In the order they are tied. */
 export type Chain = { tick: number; bodies: Body[] };
@@ -136,7 +149,9 @@ export function mapOf(seed: number): Map2 {
   let gifts: Bonus[] = [];
   const gift = (): Bonus => {
     if (gifts.length === 0) gifts = shuffled(BONUSES, roll);
-    return gifts.pop()!;
+    const one = gifts.pop()!;
+    // Too near the end to land anywhere but there.
+    return one === 'jetpack' && x > LENGTH - 60 ? gift() : one;
   };
   let x = 10;
   let y = 3;
@@ -219,7 +234,7 @@ export function placeOf(p: Platform, tick: number): Spot {
 
 /* ── Weights and sizes ───────────────────────────────────────────────────── */
 
-export const newBody = (x: number, y: number, on = -1): Body => ({ x, y, vx: 0, vy: 0, on, reel: 0, coins: 0, bonus: null, until: 0, hurt: 0, away: false });
+export const newBody = (x: number, y: number, on = -1): Body => ({ x, y, vx: 0, vy: 0, on, reel: 0, coins: 0, bonus: null, until: 0, hurt: 0, away: false, to: -1 });
 
 const plain = (b: Body): number => (b.away ? 0.3 : 1 + b.coins / COINS_A_WEIGHT);
 
@@ -231,7 +246,11 @@ export function weightOf(bodies: readonly Body[], i: number): number {
   return plain(b);
 }
 
-export const sizeOf = (b: Body): number => (b.bonus === 'strength' ? 1.5 : 1);
+/** How big one is drawn, up to twice; what one bumps into and how high one jumps never change. */
+export function looksOf(bodies: readonly Body[], i: number): number {
+  const b = bodies[i]!;
+  return Math.min(2, Math.sqrt(Math.max(1, b.bonus === 'balloon' ? plain(b) : weightOf(bodies, i))));
+}
 export const lose = (coins: number, share: number): number => Math.ceil(coins * share);
 
 /** The whole cable from `i` to the next, stretched. */
@@ -283,7 +302,7 @@ function linkOf(map: Map2, c: Chain, i: number): Link {
 /** Whether a body is held up by its cable, and by which neighbour. */
 export function heldBy(c: Chain, i: number): number {
   const b = c.bodies[i]!;
-  if (b.on !== -1 || b.bonus === 'balloon') return -1;
+  if (b.on !== -1 || b.bonus === 'balloon' || flyerOf(c.bodies) >= 0) return -1;
   let best = -1;
   for (const j of [i - 1, i + 1]) {
     const o = c.bodies[j];
@@ -330,11 +349,67 @@ function overloaded(c: Chain, weight: readonly number[], i: number): boolean {
   return load * GRAVITY > hold * GRIP;
 }
 
+/* ── The jetpack ─────────────────────────────────────────────────────────── */
+
+/** Who pulls everybody through the air, or -1. */
+export const flyerOf = (bodies: readonly Body[]): number => bodies.findIndex((b) => b.to >= 0);
+
+/** Off to the first still platform far enough; false where there is none. */
+export function takeOff(map: Map2, bodies: Body[], who: number): boolean {
+  const b = bodies[who]!;
+  const to = map.platforms.findIndex((p) => p.rest && p.x >= b.x + FLIGHT_MIN);
+  if (to < 0) return false;
+  Object.assign(b, { bonus: 'jetpack', until: 0, to });
+  return true;
+}
+
+/** One tick of flight: weights, sticks, cables and platforms count for nothing. */
+function fly(map: Map2, c: Chain, who: number): Happening[] {
+  const { bodies } = c;
+  const lead = bodies[who]!;
+  const { to } = lead;
+  const p = map.platforms[to]!;
+  const spots = bodies.map((b) => ({ ...b }));
+  lineUp(map, spots, to);
+  const goal = spots[who]!;
+  const landing = lead.x > goal.x - Math.max(5, (CRUISE - p.y) * 1.3);
+  const towards = (b: Body, x: number, y: number, most: number): void => {
+    const [dx, dy] = [x - b.x, y - b.y];
+    const d = Math.hypot(dx, dy);
+    const v = Math.min(most, d * 6 + 1.5, d / DT);
+    [b.vx, b.vy] = d > 1e-9 ? [(dx / d) * v, (dy / d) * v] : [0, 0];
+  };
+  if (landing) bodies.forEach((b, i) => towards(b, spots[i]!.x, spots[i]!.y, FLY));
+  else {
+    lead.vx += Math.min(40 * DT, FLY - lead.vx);
+    lead.vy = Math.max(-8, Math.min(10, (CRUISE + 0.5 * Math.sin(c.tick / 22) - lead.y) * 5));
+    const split = who > 0 && who < bodies.length - 1 ? 0.45 : 0;
+    for (const way of [-1, 1]) {
+      let back = 0;
+      for (let i = who + way; bodies[i]; i += way) {
+        const b = bodies[i]!;
+        back += (ROPE * (looksOf(bodies, i) + looksOf(bodies, i - way))) / 2;
+        towards(b, lead.x - back, lead.y - way * split + 0.2 * Math.sin(c.tick / 14 - back), 20);
+        b.vx += lead.vx;
+        b.vy += lead.vy;
+      }
+    }
+  }
+  for (const b of bodies) Object.assign(b, { x: b.x + b.vx * DT, y: b.y + b.vy * DT, on: -1, reel: 0 });
+  c.tick++;
+  if (!landing || bodies.some((b, i) => Math.hypot(b.x - spots[i]!.x, b.y - spots[i]!.y) > 0.1)) return [];
+  lineUp(map, bodies, to);
+  Object.assign(lead, { bonus: null, to: -1 });
+  return [...bodies.map((_, who): Happening => ({ what: 'land', who, at: c.tick })), { what: 'rest', who, at: to }];
+}
+
 /* ── One step ────────────────────────────────────────────────────────────── */
 
 /** One tick on, in place. What it returns is for the referee's coins and the phones' sounds. */
 export function step(map: Map2, c: Chain, sticks: readonly Stick[]): Happening[] {
   const { bodies } = c;
+  const flyer = flyerOf(bodies);
+  if (flyer >= 0) return fly(map, c, flyer);
   const out: Happening[] = [];
   const n = bodies.length;
   const was = map.platforms.map((p) => placeOf(p, c.tick));
@@ -371,7 +446,7 @@ export function step(map: Map2, c: Chain, sticks: readonly Stick[]): Happening[]
         const at = now[k]!;
         if (b.x > at.x - 0.4 && b.x < at.x + p.w + 0.4 && at.y <= b.y + 0.2 && at.y > floor) floor = at.y;
       });
-      hover[i] = s.up ? (b.y < HIGH + 6 ? 4 : 0) : floor === -Infinity ? 0 : Math.max(-2, Math.min(3, (floor + 2.4 - b.y) * 3));
+      hover[i] = s.up ? (b.y < HIGH + 6 ? 4 : 0) : s.down ? Math.max(-5, Math.min(3, (Math.max(floor + 0.05, LOWEST) - b.y) * 6)) : floor === -Infinity ? 0 : Math.max(-2, Math.min(3, (floor + 2.4 - b.y) * 3));
       continue;
     }
     if (b.on !== -1) {
@@ -485,7 +560,7 @@ export function step(map: Map2, c: Chain, sticks: readonly Stick[]): Happening[]
     const b = bodies[i]!;
     const before = from[i]!;
     const stood = b.on;
-    const half = (WIDE * sizeOf(b)) / 2;
+    const half = WIDE / 2;
     b.x = Math.max(half, b.x + b.vx * DT);
     b.y += b.vy * DT;
     b.on = -1;
@@ -504,8 +579,8 @@ export function step(map: Map2, c: Chain, sticks: readonly Stick[]): Happening[]
       const o = bodies[j]!;
       // A head that hangs in the air is no step: it would keep one from climbing.
       if (j === i || from[j]!.y >= before.y || !stands(c, j)) continue;
-      const [h0, h1] = [from[j]!.y + TALL * sizeOf(o), o.y + TALL * sizeOf(o)];
-      if (Math.abs(b.x - o.x) > half + (WIDE * sizeOf(o)) / 2 - 0.15) continue;
+      const [h0, h1] = [from[j]!.y + TALL, o.y + TALL];
+      if (Math.abs(b.x - o.x) > half * 2 - 0.15) continue;
       if (before.y < h0 - 0.02 || b.y > h1 + 1e-6 || h1 <= floor || b.vy > o.vy + 0.5) continue;
       floor = h1;
       b.on = -2 - j;
