@@ -20,6 +20,21 @@
 | M9 | **Smart join** | Draw-across-devices join (flagship) + shake-together fallback. Spec: [specs/join.md](specs/join.md) | |
 | M10 | **Lobby ready state** | Every connected guest marks themselves ready before the first round; readiness persists for replay, while a newly joined seat still starts false. Pass the Bomb, Shake Rush, Steady Hand, Neon Fall and Ghost Hunt keep Ready disabled until their permission or fallback choice is resolved. The rule is shared by the client and Worker (`shared/readiness.ts`) and enforced again in `Room.#onStart`. | ✅ done |
 
+## Games to rework
+
+Their gameplay is not good enough yet: UX, playability or interest. What is wrong with
+each, and what to change, is settled with the maintainer before any code, then written in
+its spec. A game leaves this list when its rework is accepted.
+
+- [Cat and Mouse](specs/games/cat-and-mouse.md)
+- [Crowd Race](specs/games/crowd-race.md)
+- [Goat Siege](specs/games/goat-siege.md)
+- [Maximum Jump](specs/games/maximum-jump.md)
+- [Neon Fall](specs/games/neon-fall.md)
+- [Spill](specs/games/spill.md)
+- [Tilt Race](specs/games/tilt-race.md)
+- [Together in the Dark](specs/games/together-in-the-dark.md)
+
 ## Open decisions
 
 Each needs an explicit yes from the maintainer (AGENTS.md §3.3). Record the
