@@ -23,9 +23,8 @@ const GAMES = join(WWW, 'src/games');
  * The canonical origin. **Always prod, even in the dev build.**
  *
  * A canonical URL names the one authoritative address for a page; pointing dev's copy at
- * dev would ask search engines to index two identical sites and pick a winner. The cost
- * is that a shared *dev* link previews with the prod URL underneath, which is a
- * curiosity rather than a problem — nobody shares dev links with strangers.
+ * dev would ask search engines to index two identical sites and pick a winner. The
+ * preview's own address and picture are moved to dev by `scripts/previews.mjs`.
  */
 const ORIGIN = 'https://fonygames.guigui.fr';
 

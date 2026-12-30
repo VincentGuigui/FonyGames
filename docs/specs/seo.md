@@ -73,6 +73,10 @@ Rules, each of which exists because getting it wrong is silent:
 - **`og:url` is the canonical page**, never a room URL. A shared
   `/cat-and-mouse/#AB2C` must preview as *Cat and Mouse*, and the fragment is not
   sent to a server anyway.
+- **On dev, `og:url` and `og:image` name dev.** The committed heads name prod, and
+  `scripts/previews.mjs` rewrites those two at build time from `FONY_ENV`: a game not on
+  prod yet has no page nor picture there, and its link would preview as nothing. The
+  canonical link stays on prod, for search engines.
 - **`og:description` is the same sentence as `<meta name="description">`.** One
   pitch per game, not two that drift.
 - `twitter:card` is `summary_large_image`; the `og:*` tags supply the rest, so

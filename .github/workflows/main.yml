@@ -179,7 +179,8 @@ jobs:
     # so one build produces one uploadable tree (docs/deployment.md §5).
     - name: 🔨 Build
       env:
-        # Which Cloudflare Web Analytics site tag goes into the pages. The branch name
+        # Which site the link previews name (docs/specs/seo.md §3), and which
+        # Cloudflare Web Analytics site tag goes into the pages. The branch name
         # IS the environment name here (see `environment:` above), and the tokens live
         # in shared/hosts.json — public, because they ship in every page's HTML
         # (docs/specs/analytics.md §2). Unset locally, which means no beacon.
