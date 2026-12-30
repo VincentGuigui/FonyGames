@@ -36,6 +36,9 @@ export const CARD: GameCard = {
   duration: '1–3 min',
   inputs: ['touch'],
   tags: ['duel', 'arcade', 'strategy'],
-  modes: [],
+  modes: [
+    { id: 'together', name: 'Both at once', blurb: 'Fire at will. Missiles that meet blow each other up.' },
+    { id: 'turns', name: 'Turn by turn', blurb: 'One shot each, one after the other.' },
+  ],
   status: 'live',
 };

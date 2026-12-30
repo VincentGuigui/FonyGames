@@ -16,6 +16,8 @@ import { GameOverScreen } from '../../core/ui/GameOver';
 import { useT } from '../../core/i18n/strings';
 import { useGameText } from '../../core/i18n/gameText';
 import { useSoloTesting } from '../../core/useSolo';
+import { useLobbyOptions } from '../../core/room/useLobbyOptions';
+import { GRAVITY_MODES, normaliseGravityMode, type GravityMode } from '../../../../shared/gravityFlight';
 import {
   GravityGame,
   GRAVITY_EXPLOSION_GIF_MS,
@@ -40,6 +42,45 @@ import './gravity-shooter.css';
  */
 export function GravityRoom(props: { game: GameCard }): JSX.Element {
   return <RoomGate game={props.game}>{(code, card) => <GravityRoomInner game={card} code={code} />}</RoomGate>;
+}
+
+type Options = { mode: GravityMode };
+const DEFAULT_OPTIONS: Options = { mode: 'together' };
+const normaliseOptions = (raw: unknown): Options => ({ mode: normaliseGravityMode(raw) });
+
+const MODE_TEXT: Record<GravityMode, { name: { en: string; fr: string }; blurb: { en: string; fr: string } }> = {
+  together: {
+    name: { en: 'Both at once', fr: 'Simultané' },
+    blurb: { en: 'Fire at will. Missiles that meet blow each other up.', fr: 'Tirez quand vous voulez. Deux missiles qui se croisent explosent.' },
+  },
+  turns: {
+    name: { en: 'Turn by turn', fr: 'Chacun son tour' },
+    blurb: { en: 'One shot each, one after the other.', fr: 'Un tir chacun, l’un après l’autre.' },
+  },
+};
+
+function Options({ value, onChange, editable }: { value: Options; onChange: (o: Options) => void; editable: boolean }): JSX.Element {
+  const text = useGameText();
+  return (
+    <fieldset class="gravity-options" disabled={!editable}>
+      <legend class="gravity-options__legend">{text({ en: 'Mode', fr: 'Mode' })}</legend>
+      {GRAVITY_MODES.map((mode) => (
+        <button
+          key={mode}
+          type="button"
+          role="radio"
+          aria-checked={value.mode === mode}
+          class={`gravity-options__mode${value.mode === mode ? ' gravity-options__mode--on' : ''}`}
+          disabled={!editable}
+          onClick={() => onChange({ mode })}
+        >
+          <b>{text(MODE_TEXT[mode].name)}</b>
+          <span>{text(MODE_TEXT[mode].blurb)}</span>
+        </button>
+      ))}
+      {!editable && <p class="howto__aside">{text({ en: 'The host picks the mode.', fr: 'L’hôte choisit le mode.' })}</p>}
+    </fieldset>
+  );
 }
 
 type Burst = { id: number; kind: 'missile' | 'explosion'; x: number; y: number };
@@ -95,11 +136,30 @@ function GravityRoomInner({ game: card, code }: { game: GameCard; code: string }
   const onGame = useCallback(
     (msg: ServerMessage) => {
       if (msg.t === 'gravity-aim') {
-        if (!game.isMyTurn) theirAim.current = { angle: msg.d.angle, at: performance.now() };
+        if (game.state?.volley ? !game.state.solo && msg.d.id !== game.me : !game.isMyTurn) theirAim.current = { angle: msg.d.angle, at: performance.now() };
         return;
       }
-      if (msg.t === 'gravity') theirAim.current = null;
+      if (msg.t === 'gravity' && !msg.d.volley) theirAim.current = null;
+      const before = game.state;
       game.apply(msg);
+      if (msg.t === 'gravity' && msg.d.volley && before?.roundId === msg.d.roundId && before.volley) {
+        const view = game.mySeat ?? 0;
+        for (const seat of [0, 1] as const) {
+          if (msg.d.volley.fizzles[seat] > before.volley.fizzles[seat]) addBurst('missile', viewTransform(view, shipPosition(seat)));
+        }
+        // A match won by a missile, not by the other leaving, ends on the ship going up.
+        if (msg.d.phase === 'done' && before.phase === 'running' && msg.d.winner !== null) {
+          const loser: Seat = msg.d.winner === 0 ? 1 : 0;
+          if (msg.d.health[loser] <= 0) {
+            setFinaleRunning(true);
+            setTimeout(() => {
+              addBurst('explosion', viewTransform(view, shipPosition(loser)));
+              setDying({ seat: loser, startedAt: performance.now() });
+            }, GRAVITY_IMPACT_GIF_MS);
+            setTimeout(() => setFinaleRunning(false), GRAVITY_IMPACT_GIF_MS + GRAVITY_EXPLOSION_GIF_MS);
+          }
+        }
+      }
       /**
        * A turn that ran out the shot clock (spec §2.4): the referee marks it
        * with a zero-strength `lastShot` and takes health off the SHOOTER. There
@@ -170,6 +230,12 @@ function GravityRoomInner({ game: card, code }: { game: GameCard; code: string }
       // does, played where it was actually absorbed — a miss is still a
       // collision, just not with the ship it was aimed at.
       if (end.planetImpact) addBurst('missile', end.planetImpact);
+      if (end.crash) addBurst('explosion', end.local);
+      // Both at once, the referee's word carries the health and the match's end by itself.
+      if (game.state?.volley) {
+        if (end.hit) addBurst('missile', end.contact);
+        return;
+      }
       if (end.hit) {
         // `end.contact` — where the flight actually met the hull. Not
         // `end.local` (the simulation stops a hit radius out, floating above
@@ -215,6 +281,9 @@ function GravityRoomInner({ game: card, code }: { game: GameCard; code: string }
     [client],
   );
 
+  const [options, setOptions] = useLobbyOptions<Options>(room, normaliseOptions, DEFAULT_OPTIONS);
+  const start = (): void => client?.send({ t: 'start', d: { mode: 'gravity', solo, gravity: { ...options } } });
+
   const state = game.state;
   const players = room.room?.players ?? [];
   const nameOf = (id: string): string => players.find((p) => p.id === id)?.name ?? text({ en: 'Someone', fr: 'Quelqu’un' });
@@ -243,7 +312,7 @@ function GravityRoomInner({ game: card, code }: { game: GameCard; code: string }
         }))}
         me={myId}
         winner={state.winner !== null ? state.seats[state.winner] : null}
-        onAgain={() => client?.send({ t: 'start', d: { mode: 'gravity', solo } })}
+        onAgain={start}
         canAct={room.isHost && enoughToStart(room.connected, [GRAVITY_MIN_PLAYERS, GRAVITY_MAX_PLAYERS], solo)}
       />
     );
@@ -251,9 +320,10 @@ function GravityRoomInner({ game: card, code }: { game: GameCard; code: string }
 
   if (state && (state.phase === 'running' || stillAnimating)) {
     const mySeat = game.mySeat;
-    const myHealth = mySeat !== null ? displayedHealth[mySeat] : 0;
+    const health = state.volley ? state.health : displayedHealth;
+    const myHealth = mySeat !== null ? health[mySeat] : 0;
     const otherSeatIndex = mySeat === 0 ? 1 : 0;
-    const opponentHealth = mySeat !== null ? displayedHealth[otherSeatIndex] : 0;
+    const opponentHealth = mySeat !== null ? health[otherSeatIndex] : 0;
     const isMyTurn = game.isMyTurn;
     const turnName = nameOf(state.seats[state.turn] ?? '');
 
@@ -263,6 +333,12 @@ function GravityRoomInner({ game: card, code }: { game: GameCard; code: string }
           status={
             state.phase === 'done'
               ? text({ en: 'That was the winning shot…', fr: 'Voici le tir décisif…' })
+              : state.volley
+                ? state.volley.moving
+                  ? text({ en: 'Hit! The planets are about to move…', fr: 'Touché ! Les planètes vont bouger…' })
+                  : mySeat !== null && state.volley.flights[mySeat]
+                    ? text({ en: 'Missile away! Line up the next one', fr: 'Missile lancé ! Préparez le suivant' })
+                    : text({ en: 'Fire!', fr: 'Tirez !' })
               : isMyTurn
                 ? text({ en: 'Your turn', fr: 'À vous' })
                 : text({ en: `${turnName}’s turn`, fr: `Au tour de ${turnName}` })
@@ -308,7 +384,8 @@ function GravityRoomInner({ game: card, code }: { game: GameCard; code: string }
       onToggleQr={toggleQr}
       canStart={room.isHost && enoughToStart(room.connected, [GRAVITY_MIN_PLAYERS, GRAVITY_MAX_PLAYERS], solo)}
       startLabel={state ? t.common.playAgain : t.common.startRound}
-      onStart={() => client?.send({ t: 'start', d: { mode: 'gravity', solo } })}
+      onStart={start}
+      extras={<Options value={options} onChange={setOptions} editable={room.isHost} />}
     />
   );
 }

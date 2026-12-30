@@ -192,7 +192,8 @@ async function gamePhysics() {
   const entry = join(CACHE, 'gravity-card-entry.ts');
   const out = join(CACHE, 'gravity-card-physics.mjs');
   writeFileSync(entry, [
-    `export { simulateShot, shipPosition, headingBetween, GRAVITY_SHIP_WIDTH } from ${JSON.stringify(join(GAME, 'game.ts'))};`,
+    `export { simulateShot, shipPosition, GRAVITY_SHIP_WIDTH } from ${JSON.stringify(join(ROOT, 'shared/gravityFlight.ts'))};`,
+    `export { headingBetween } from ${JSON.stringify(join(GAME, 'game.ts'))};`,
     `export { gravityBodies, GRAVITY_PLANET_MIN_GAP, GRAVITY_PLANET_MIN_Y_DIFF, GRAVITY_PLANET_MIN_SIZE_DIFF_RATIO, GRAVITY_PLANET_R_MIN, GRAVITY_PLANET_R_MAX, GRAVITY_PLANET_X_MARGIN, GRAVITY_PLANET_Y_MIN, GRAVITY_PLANET_Y_MAX, GRAVITY_STAR_R_MIN, GRAVITY_STAR_R_MAX } from ${JSON.stringify(join(ROOT, 'shared/protocol.ts'))};`,
   ].join('\n'));
   await esbuild.build({ entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'warning' });
@@ -245,7 +246,7 @@ const inputs = [
   Buffer.from(text(fileURLToPath(import.meta.url))),
   // The physics itself: a retuned G or launch speed is a different curve, and
   // the card has to know that without anybody remembering to say so.
-  Buffer.from(text(join(GAME, 'game.ts'))),
+  Buffer.from(text(join(ROOT, 'shared/gravityFlight.ts'))),
   Buffer.from(text(join(ROOT, 'shared/protocol.ts'))),
 ];
 for (const file of SPRITE_FILES) inputs.push(readFileSync(join(ART, file)));

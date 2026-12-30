@@ -31,7 +31,7 @@ import {
   GRAVITY_FALLBACK_BOARD,
   seatCanReachOpponent,
   seatLandingShots,
-  startGravityShooter,
+  startGravityShooter as startAny,
   surfaceGap,
   tick,
   type Ctx,
@@ -51,6 +51,9 @@ import {
  *    not stall the match — the alarm has to force it, the same lesson Tap Fighter's
  *    own no-lock-in default already carries.
  */
+
+/** Turn by turn; both at once is `gravityVolley.test.ts`. */
+const startGravityShooter = (ctx: Ctx, roundId: number, ids: string[], solo = false): Promise<boolean> => startAny(ctx, roundId, ids, solo, 'turns');
 
 let failures = 0;
 let checks = 0;

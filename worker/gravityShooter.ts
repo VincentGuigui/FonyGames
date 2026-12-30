@@ -28,10 +28,13 @@ import {
   type GravityPlanet,
   type GravityPlanetTrio,
   type GravityShooterState,
+  type GravityVolley,
   type PlayerId,
   type ServerMessage,
 } from '../shared/protocol';
 import { enoughToStart } from '../shared/players';
+import { normaliseGravityMode } from '../shared/gravityFlight';
+import { launch, newVolley, settle, volleyDeadline } from './gravityVolley';
 
 /**
  * Gravity Shooter. Spec: docs/specs/games/gravity-shooter.md
@@ -76,7 +79,8 @@ export type Ctx = {
  *  own timeout (spec §2.4) — there is no separate safety cap, since a shot
  *  that never arrives already forces the turn forward. */
 export function nextDeadline(g: Gravity): number {
-  return g.phase === 'running' ? g.resolvesAt : Infinity;
+  if (g.phase !== 'running') return Infinity;
+  return g.volley ? volleyDeadline(g.volley) : g.resolvesAt;
 }
 
 /**
@@ -493,6 +497,7 @@ export async function startGravityShooter(
   roundId: number,
   connected: PlayerId[],
   solo = false,
+  mode?: unknown,
 ): Promise<boolean> {
   if (!enoughToStart(connected.length, [GRAVITY_MIN_PLAYERS, GRAVITY_MAX_PLAYERS], solo)) return false;
   const host = connected[0];
@@ -515,11 +520,12 @@ export async function startGravityShooter(
     winner: null,
     phase: 'running',
     solo,
+    volley: normaliseGravityMode(mode) === 'together' ? newVolley(now, solo) : null,
   };
 
   await ctx.save(g);
   broadcast(ctx, g);
-  await ctx.setAlarm(g.resolvesAt);
+  await ctx.setAlarm(nextDeadline(g));
   return true;
 }
 
@@ -543,7 +549,7 @@ function otherSeat(seat: 0 | 1): 0 | 1 {
 /** The shooter's aim while they think: relayed as it is, for the other phone to draw (spec §6). */
 export async function onGravityAim(ctx: Ctx, playerId: PlayerId, roundId: number, angle: unknown): Promise<void> {
   const g = await ctx.load();
-  if (!g || g.phase !== 'running' || g.roundId !== roundId || g.seats[g.turn] !== playerId) return;
+  if (!g || g.phase !== 'running' || g.roundId !== roundId || !(g.volley ? g.seats.includes(playerId) : g.seats[g.turn] === playerId)) return;
   if (typeof angle !== 'number' || !Number.isFinite(angle) || Math.abs(angle) > Math.PI) return;
   ctx.broadcast({ t: 'gravity-aim', s: ctx.nextSeq(), d: { roundId, id: playerId, angle } });
 }
@@ -563,6 +569,10 @@ export async function onGravityShot(
 ): Promise<void> {
   const g = await ctx.load();
   if (!g || g.phase !== 'running' || g.roundId !== roundId) return;
+  if (g.volley) {
+    await fire(ctx, { ...g, volley: g.volley }, playerId, angle, strength);
+    return;
+  }
   if (g.seats[g.turn] !== playerId) return;
   if (ctx.now() >= g.resolvesAt) return; // the tick has already timed this turn out
 
@@ -618,10 +628,29 @@ export async function onGravityShot(
  */
 function countShotAndMaybeReroll(ctx: Ctx, g: Gravity): void {
   g.shots += 1;
-  if (g.shots % GRAVITY_SHOTS_PER_MAP !== 0) return;
+  if (g.shots % GRAVITY_SHOTS_PER_MAP === 0) newBoard(ctx, g);
+}
+
+function newBoard(ctx: Ctx, g: Gravity): void {
   const board = rollBoard(ctx.random);
   g.planets = board.planets;
   g.starRadius = board.starRadius;
+}
+
+/** Both at once (spec §3.1): what was due first, then this missile, unless the planets it was
+ *  aimed on have just changed. */
+async function fire(ctx: Ctx, g: Gravity & { volley: GravityVolley }, playerId: PlayerId, angle: number, strength: number): Promise<void> {
+  const seat = g.seats[0] === playerId ? 0 : g.seats[1] === playerId ? 1 : null;
+  if (seat === null) return;
+  const did = settle(g, ctx.now(), ctx.random, () => newBoard(ctx, g));
+  const left = did !== 'board' && launch(g, seat, angle, strength, ctx.now());
+  if (left || did !== 'nothing') await tell(ctx, g);
+}
+
+async function tell(ctx: Ctx, g: Gravity): Promise<void> {
+  await ctx.save(g);
+  broadcast(ctx, g);
+  if (g.phase === 'running') await ctx.setAlarm(nextDeadline(g));
 }
 
 /**
@@ -638,6 +667,11 @@ function countShotAndMaybeReroll(ctx: Ctx, g: Gravity): void {
 export async function tick(ctx: Ctx): Promise<boolean> {
   const g = await ctx.load();
   if (!g || g.phase !== 'running') return false;
+  if (g.volley) {
+    const both = { ...g, volley: g.volley };
+    if (settle(both, ctx.now(), ctx.random, () => newBoard(ctx, both)) !== 'nothing') await tell(ctx, both);
+    return false;
+  }
   if (ctx.now() < g.resolvesAt) return false;
 
   const shooter = g.turn;

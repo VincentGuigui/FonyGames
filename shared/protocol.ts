@@ -153,6 +153,8 @@ export type ClientMessage =
         orbit?: { mode?: string };
         /** Core Breaker's mode (core-breaker.md §3), sanitised by `normaliseCoreMode`. */
         core?: { mode?: string };
+        /** Gravity Shooter's mode (gravity-shooter.md §3), sanitised by `normaliseGravityMode`. */
+        gravity?: { mode?: string };
         /** Orbicube's mode and whether it has no time limit (orbicube.md §3), sanitised by
          *  `normaliseOrbiMode` and `normaliseOrbiEndless`. */
         orbi?: { mode?: string; endless?: boolean };
@@ -1285,8 +1287,36 @@ export type GravityShooterState = {
   winner: 0 | 1 | null;
   phase: 'running' | 'done';
   /** One connected player takes both seats, alternating turns on one phone
-   *  (`docs/specs/backoffice.md` §6) — same idiom as Tap Fighter's own. */
+   *  (`docs/specs/backoffice.md` §6) — same idiom as Tap Fighter's own. With both
+   *  firing at once, seat 0 is theirs and the other ship plays by itself. */
   solo: boolean;
+  /** Both players firing at once (spec §3.1); null turn by turn. `turn`, `resolvesAt`,
+   *  `shots` and `lastShot` mean nothing while it is there. */
+  volley: GravityVolley | null;
+};
+
+/** One missile in the air. The phones fly it themselves from `firedAt`. */
+export type GravityFlight = {
+  id: number;
+  angle: number;
+  strength: number;
+  firedAt: number;
+  /** Known the moment it leaves, and brought forward if the other's missile crosses it. */
+  endsAt: number;
+  end: 'hit' | 'self' | 'planet' | 'lost' | 'crash';
+};
+
+export type GravityVolley = {
+  /** By seat: at most one each. */
+  flights: [GravityFlight | null, GravityFlight | null];
+  /** When a seat that has not fired has its missile go off in its own hands. */
+  fuse: [number | null, number | null];
+  /** How many times that happened. */
+  fizzles: [number, number];
+  /** A ship was struck: nobody fires until the sky is clear and the planets have changed. */
+  moving: boolean;
+  /** Missiles so far, which numbers them. */
+  fired: number;
 };
 
 /** Spill: one projectile, described once and animated locally from then on. */

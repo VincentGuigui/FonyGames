@@ -709,7 +709,7 @@ export class Room extends DurableObject<Env> {
         });
         return;
       case 'start':
-        await this.#onStart(ws, msg.d.mode, msg.d.drag, msg.d.roles, msg.d.symbols, msg.d.math, msg.d.blink, msg.d.merge, msg.d.tentacules, msg.d.solo === true, msg.d.orbit, msg.d.core, msg.d.orbi, msg.d.water, msg.d.climb, msg.d.maze);
+        await this.#onStart(ws, msg.d.mode, msg.d.drag, msg.d.roles, msg.d.symbols, msg.d.math, msg.d.blink, msg.d.merge, msg.d.tentacules, msg.d.solo === true, msg.d.orbit, msg.d.core, msg.d.orbi, msg.d.water, msg.d.climb, msg.d.maze, msg.d.gravity);
         return;
       case 'tap':
         await this.#onTap(ws, msg.d);
@@ -1587,6 +1587,8 @@ export class Room extends DurableObject<Env> {
     climb?: unknown,
     /** Maze Duo's pairing and who is lost, sanitised by `normaliseSetup`. */
     maze?: unknown,
+    /** Gravity Shooter's mode, sanitised by `normaliseGravityMode`. */
+    gravity?: unknown,
   ): Promise<void> {
     const id = this.#idOf(ws);
     const hostId = (await this.ctx.storage.get<PlayerId>('hostId')) ?? null;
@@ -1770,7 +1772,7 @@ export class Room extends DurableObject<Env> {
       else if (mode === 'ufo') started = await startUfoHunt(this.#ufoHuntCtx(), roundId, ids, solo);
       else if (mode === 'abduct') started = await startAbduct(this.#abductCtx(), roundId, ids, solo);
       else if (mode === 'tiles') started = await startTilesSurfer(this.#tilesCtx(), roundId, ids, solo);
-      else if (mode === 'gravity') started = await startGravityShooter(this.#gravityCtx(), roundId, ids, solo);
+      else if (mode === 'gravity') started = await startGravityShooter(this.#gravityCtx(), roundId, ids, solo, gravity);
       else if (mode === 'asteroid') started = await startAsteroidRace(this.#asteroidCtx(), roundId, ids, solo);
       else if (mode === 'color-match') started = await startColorMatch(this.#matchCtx(), roundId, ids, solo);
       else if (mode === 'math') started = await startMathOMatic(this.#mathCtx(), roundId, ids, math, solo);

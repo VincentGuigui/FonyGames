@@ -2,7 +2,6 @@ import {
   GRAVITY_MAX_STRENGTH,
   GRAVITY_MIN_AIM_DISTANCE,
   GRAVITY_MAX_AIM_DISTANCE,
-  GRAVITY_SHIP_MARGIN,
   GRAVITY_SHOT_TIMEOUT_MS,
   gravityBodies,
   type GravityPlanet,
@@ -12,35 +11,18 @@ import {
   type ServerMessage,
   type GravityShooterState,
 } from '../../../../shared/protocol';
+import { flightDurationMs, simulateShot, type Seat, type SimResult, type Vec } from '../../../../shared/gravityFlight';
+import { Sky } from './sky';
 
 /**
  * Gravity Shooter, client side. Spec: docs/specs/games/gravity-shooter.md
  *
- * The referee never runs this game's physics (spec §8, by direct
- * instruction) — a shot's own trajectory is computed here, by both the
- * shooter (to decide `hit`) and the receiver (purely for its own cosmetic
- * replay), from nothing but the match's own immutable planets and the two
- * numbers a `gravity-shot` carries. `simulateShot` is that one function,
- * shared by both call sites so the two phones can never draw a different
- * picture of the same shot — only ever disagree, harmlessly, on where the
- * *pixels* land after a float rounds differently.
- *
- * ## Client-only tuning
- *
- * Every constant below stays out of `shared/protocol.ts` for the same
- * reason Sling Puck's own physics does (`www/src/games/sling-puck/physics.ts`):
- * the referee never touches any of it and never needs to agree with it.
+ * A missile's flight is `shared/gravityFlight.ts`. Turn by turn, the shooter runs it to decide
+ * `hit` and the receiver to draw the same picture; with both firing at once, the referee runs
+ * it and both phones only draw (`sky.ts`).
  */
 
-export type Vec = { x: number; y: number };
-
-/** Which of the two fixed seats a ship sits at (spec §2.2): 0 at world
- *  `y = 1`, 1 at world `y = 0` — `GravityShooterState.seats` says who is which. */
-export type Seat = 0 | 1;
-
-export function otherSeat(seat: Seat): Seat {
-  return seat === 0 ? 1 : 0;
-}
+export * from '../../../../shared/gravityFlight';
 
 /**
  * The aim ramp — the drag is anchored at the ship's nose (`launchPosition`),
@@ -58,147 +40,6 @@ export function otherSeat(seat: Seat): Seat {
  * for everything about aiming.
  */
 export { GRAVITY_MIN_AIM_DISTANCE, GRAVITY_MAX_AIM_DISTANCE };
-
-/** Straight-line world distance between the two ships (spec §2.2) — what a
- *  bottom-to-top flight actually covers, used below to turn a target
- *  flight DURATION into a speed rather than picking one by feel. */
-const GRAVITY_BOARD_HEIGHT = 1 - 2 * GRAVITY_SHIP_MARGIN;
-
-/**
- * How long a straight, ungravitated shot should take to cross the whole
- * board, weakest pull to strongest — a *display* choice, not a gravitational
- * one: rather than leaning on `GRAVITY_G` to slow a shot down, the launch
- * speed itself is shaped so a barely-dragged shot still reads as a (slow)
- * missile in flight, and a full-strength one still reads as fast.
- *
- * The slow end doubled from 6s when the minimum impulse was halved, so the
- * gentlest possible shot now crawls. In practice it rarely crosses anything
- * at all: with a planet over the centre and gravity at four times the
- * brief's value, a shot that weak is usually captured long before its own
- * 12 seconds are up — which is the point of a floor this low.
- */
-const GRAVITY_MIN_FLIGHT_S = 3;
-const GRAVITY_MAX_FLIGHT_S = 12;
-
-/**
- * Launch speed at full strength, in world widths per second. Low on purpose:
- * the slower the missile, the more of its flight gravity gets to shape, and
- * that has to stay true at a full-strength pull too.
- *
- * Derived from `GRAVITY_MIN_FLIGHT_S` above rather than hand-picked, so the
- * "about 3 seconds, full strength" the UI promises is exactly what this
- * produces rather than a number that drifts away from it.
- */
-export const GRAVITY_MAX_LAUNCH_SPEED = GRAVITY_BOARD_HEIGHT / GRAVITY_MIN_FLIGHT_S;
-
-/**
- * Launch speed at the weakest possible pull — a floor, not zero. Strength
- * scales speed BETWEEN this and `GRAVITY_MAX_LAUNCH_SPEED` (see
- * `localAimToWorldVelocity`), so even a shot barely pulled off the ship
- * still reads as a slow missile in flight, capped at `GRAVITY_MAX_FLIGHT_S`,
- * rather than crawling for as long as the lifetime budgets below allow.
- * Halved once already: a gentler floor leaves a weak shot at gravity's
- * mercy, which is where the interesting shots are.
- */
-export const GRAVITY_MIN_LAUNCH_SPEED = GRAVITY_BOARD_HEIGHT / GRAVITY_MAX_FLIGHT_S;
-
-/** Fixed-timestep gravity integration (spec §2.3): 1/60s steps. */
-export const GRAVITY_STEP_MS = 1000 / 60;
-
-/**
- * How many simulated steps the animation walks per rendered frame (issue #35).
- * A **playback rate**, and nothing else: the simulation still integrates at
- * `GRAVITY_STEP_MS`, still visits exactly the same points, and still ends the
- * same way — every lifetime budget below stays in simulated time, so a missile
- * gets the same flight, watched twice as fast. Changing `GRAVITY_G` or the
- * launch speed to hurry it along would bend the path instead.
- */
-export const GRAVITY_PLAYBACK_RATE = 2;
-
-/** How long a simulated path takes to watch, in ms — the flight's own simulated
- *  length over the playback rate. The one place that division happens. */
-export function flightDurationMs(path: readonly Vec[]): number {
-  return Math.max(1, ((path.length - 1) * GRAVITY_STEP_MS) / GRAVITY_PLAYBACK_RATE);
-}
-
-/**
- * How long an unresolved shot is kept alive, in ms — not one flat cap, but
- * whichever of these three currently applies to where the missile actually
- * is (issue #16), re-evaluated every step and reset every time the missile
- * moves between them:
- *
- * - `ONSCREEN`: the missile is inside the visible `[0,1]x[0,1]` board.
- * - `OFFSCREEN`: it has left the visible board but not yet flown past the
- *   opponent's own ship — still worth watching loop back in (spec §2.3/§7:
- *   the wider `GRAVITY_SIM_BOUNDS_MIN/MAX` rectangle below is what makes
- *   that possible at all; this is a shorter leash on how long it gets to try).
- * - `PAST_OPPONENT`: it has already flown beyond the opponent's own ship
- *   without hitting — a shot this far past has clearly missed, so it gets
- *   only a token extra second rather than lingering off into space.
- *
- * A budget resets on zone entry rather than accumulating for the whole
- * flight: a shot that leaves the screen, curves back in, and leaves again
- * gets a fresh `OFFSCREEN` allowance each time, the same as the first.
- */
-export const GRAVITY_ONSCREEN_LIFETIME_MS = 30_000;
-export const GRAVITY_OFFSCREEN_LIFETIME_MS = 7_000;
-export const GRAVITY_PAST_OPPONENT_LIFETIME_MS = 1_000;
-
-/** The loop's own outer safety valve — the longest any zone above allows,
- *  so nothing can spin forever regardless of how the zones above change. */
-export const GRAVITY_MAX_STEPS = Math.ceil(GRAVITY_ONSCREEN_LIFETIME_MS / GRAVITY_STEP_MS);
-
-/**
- * Acceleration from a planet at distance `dist`: `G * planet.r² / max(dist²,
- * planet.r²)` — mass proportional to the planet's own area, so a bigger
- * planet pulls harder at any given distance, not just asymptotically far
- * from it. The radius doubles as both the softening distance near its
- * centre and its own missile-absorption radius (spec §2.3, §12). Doubled
- * from the original brief once the launch speed above dropped — a slower
- * missile alone still doesn't feel meaningfully pulled unless the pull
- * itself is also stronger — and doubled again after that, so four times the
- * brief's own value. A star also sits permanently in the middle of the board
- * (spec §2.1) and pulls exactly like a planet does, so every shot has to be
- * curved around something rather than merely nudged.
- */
-export const GRAVITY_G = 0.24;
-
-/** How wide the ship sprite is actually drawn, in world widths — the one place
- *  that number lives, so the hitbox below and `GravityCanvas`'s own `drawShip`
- *  cannot drift apart. */
-export const GRAVITY_SHIP_WIDTH = 0.22;
-
-/**
- * The board's own width over its height, on the portrait phone this game is
- * designed for (390 x 645 css px of canvas is 0.60). Needed because world x
- * and world y are fractions of DIFFERENT screen distances: a length quoted in
- * world-x units, drawn as a world-y one, comes out too long by exactly this
- * factor.
- */
-const GRAVITY_BOARD_ASPECT = 0.6;
-
-/**
- * How far the ship's tip sits from its base, in world **y**. The art is
- * 256x128 with no padding, so the sprite is drawn exactly
- * `GRAVITY_SHIP_WIDTH / 2` tall — but that is a fraction of the board's WIDTH,
- * and this offset is applied down its HEIGHT, so it has to be converted.
- *
- * Without the conversion the launch point floated a good 28px above the hull
- * on a real phone: 0.11 of the board's height is 71px where the hull is only
- * 43px tall. One constant, so the simulation stays the same on both phones
- * whatever they are holding; exact at the aspect above and out by a pixel or
- * two on anything else, which is the price of a deterministic launch point.
- */
-export const GRAVITY_SHIP_HEIGHT = (GRAVITY_SHIP_WIDTH / 2) * GRAVITY_BOARD_ASPECT;
-
-/**
- * A missile within this distance of the opponent's ship centre is a hit (spec
- * §2.3) — half the ship's own drawn width, so **the whole ship image is the
- * target** rather than a small dot at its middle. Derived from
- * `GRAVITY_SHIP_WIDTH` rather than restated, so redrawing the ship bigger or
- * smaller moves the hitbox with it.
- */
-export const GRAVITY_HIT_RADIUS = GRAVITY_SHIP_WIDTH / 2;
 
 /**
  * The two impact GIFs' own durations, in ms, measured off the files rather
@@ -251,41 +92,6 @@ export function shotClockPulseAlpha(elapsedMs: number): number {
 export const GRAVITY_PLANET_TWEEN_MS = 450;
 
 /**
- * The simulation's own absolute termination bounds — deliberately wider than
- * the visible `[0,1]x[0,1]` board (spec §2.3, §7), so a shot that loops
- * off-screen and curves back in is never clipped mid-flight; the
- * `GRAVITY_OFFSCREEN_LIFETIME_MS` budget above is the thing that actually
- * ends a shot that leaves the visible board and does not come back, not
- * this rectangle — this is only the unconditional outer wall for a shot
- * that somehow gets flung far enough to leave even that generous margin.
- */
-export const GRAVITY_SIM_BOUNDS_MIN = -0.5;
-export const GRAVITY_SIM_BOUNDS_MAX = 1.5;
-
-/** A ship's own fixed world position — centred, inset from its own edge. This
- *  is the sprite's BASE, which is where `drawShip` plants it and what the hit
- *  radius is measured from; a shot leaves from `launchPosition` instead. */
-export function shipPosition(seat: Seat): Vec {
-  return { x: 0.5, y: seat === 0 ? 1 - GRAVITY_SHIP_MARGIN : GRAVITY_SHIP_MARGIN };
-}
-
-/**
- * Where a shot actually leaves from: the **nose** of the ship, one hull height
- * toward the opponent. One point, used by the real simulation, by the dashed
- * preview and by the missile marker under the finger alike: three of them
- * would disagree, putting the marker a ship-height above a trajectory that
- * started inside the hull.
- *
- * A fixed world constant rather than the rasterised sprite's own height: both
- * phones have to simulate the same flight (spec §2.3), and only one of them
- * has the shooter's screen.
- */
-export function launchPosition(seat: Seat): Vec {
-  const ship = shipPosition(seat);
-  return { x: ship.x, y: seat === 0 ? ship.y - GRAVITY_SHIP_HEIGHT : ship.y + GRAVITY_SHIP_HEIGHT };
-}
-
-/**
  * The one render-time transform in the whole game (spec §2.2): the seat NOT
  * at world `y = 1` flips every point so its own phone always draws itself at
  * the bottom. Self-inverse — a viewer's own local point maps back to world
@@ -293,21 +99,6 @@ export function launchPosition(seat: Seat): Vec {
  */
 export function viewTransform(seat: Seat, p: Vec): Vec {
   return seat === 0 ? p : { x: 1 - p.x, y: 1 - p.y };
-}
-
-/**
- * A local aim — angle from straight up (toward the opponent), positive
- * clockwise; strength 0..1 — turned into a world-frame launch velocity.
- * `viewTransform`'s own derivative is a negation (a translation drops out of
- * a direction), so seat 1's shot is just seat 0's, flipped. Speed scales
- * LINEARLY from `GRAVITY_MIN_LAUNCH_SPEED` (strength 0) up to
- * `GRAVITY_MAX_LAUNCH_SPEED` (strength 1) rather than from zero, so the
- * weakest possible pull is still a real, if slow, shot.
- */
-export function localAimToWorldVelocity(angle: number, strength: number, seat: Seat): Vec {
-  const speed = GRAVITY_MIN_LAUNCH_SPEED + strength * (GRAVITY_MAX_LAUNCH_SPEED - GRAVITY_MIN_LAUNCH_SPEED);
-  const local = { x: Math.sin(angle) * speed, y: -Math.cos(angle) * speed };
-  return seat === 0 ? local : { x: -local.x, y: -local.y };
 }
 
 /**
@@ -325,116 +116,6 @@ export function aimFromFinger(dx: number, dy: number): { angle: number; strength
   const ramped = (distance - GRAVITY_MIN_AIM_DISTANCE) / reach;
   const strength = Math.min(GRAVITY_MAX_STRENGTH, Math.max(0, ramped));
   return { angle: Math.atan2(dx, -dy), strength };
-}
-
-export type SimResult = {
-  /** World-frame points, start to finish — the caller draws these in its own view. */
-  path: Vec[];
-  hit: boolean;
-  /** Where a planet swallowed the missile, world-frame — undefined for every
-   *  other ending (a hit, a drift-off, a timeout). The planet's own
-   *  absorption radius IS its drawn radius (unlike a ship's hit radius,
-   *  which is larger than its sprite), so the point the simulation stops at
-   *  is already the impact location — no `contactPoint` walk-back needed. */
-  absorbedAt?: Vec;
-  /** The missile came back and struck the ship that fired it. */
-  self?: boolean;
-};
-
-type LifetimeZone = 'onscreen' | 'offscreen' | 'past';
-
-const ZONE_LIFETIME_MS: Record<LifetimeZone, number> = {
-  onscreen: GRAVITY_ONSCREEN_LIFETIME_MS,
-  offscreen: GRAVITY_OFFSCREEN_LIFETIME_MS,
-  past: GRAVITY_PAST_OPPONENT_LIFETIME_MS,
-};
-
-/**
- * Which of the three lifetime zones (`GRAVITY_ONSCREEN_LIFETIME_MS` and
- * friends, above) a point currently falls in, relative to a shot's own start
- * and target. `past` outranks `offscreen`: a shot that has already flown
- * beyond its own target's row without hitting has clearly missed, regardless
- * of whether that happens to still be inside `[0,1]x[0,1]` — the opponent's
- * ship sits close to that edge (spec §2.2), so "just past the ship" and
- * "off the visible board" are almost the same place.
- */
-function lifetimeZone(p: Vec, start: Vec, target: Vec): LifetimeZone {
-  const travelDirection = Math.sign(target.y - start.y);
-  if (travelDirection !== 0 && Math.sign(p.y - target.y) === travelDirection) return 'past';
-  if (p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1) return 'onscreen';
-  return 'offscreen';
-}
-
-/**
- * The whole flight of one shot — a pure function of the match's own
- * immutable planets and the two numbers that cross the wire, so the shooter
- * (deciding `hit`) and the receiver (drawing a cosmetic replay, spec §2.3)
- * always draw the same picture.
- */
-export function simulateShot(
-  bodies: readonly GravityPlanet[],
-  shooterSeat: Seat,
-  angle: number,
-  strength: number,
-): SimResult {
-  const start = launchPosition(shooterSeat);
-  const target = shipPosition(otherSeat(shooterSeat));
-  const own = shipPosition(shooterSeat);
-  // The shooter's own ship only counts once the missile has left it: it starts at the nose.
-  let clearedOwn = false;
-  const v = localAimToWorldVelocity(angle, strength, shooterSeat);
-
-  let x = start.x;
-  let y = start.y;
-  let vx = v.x;
-  let vy = v.y;
-  const path: Vec[] = [{ x, y }];
-  const dt = GRAVITY_STEP_MS / 1000;
-
-  // Starts `onscreen` by construction — a ship's own position is always
-  // inside the visible board. Resets every time the missile crosses into a
-  // different zone, rather than accumulating across the whole flight, so a
-  // shot that leaves the screen, loops back in, and leaves again gets a
-  // fresh budget each time (issue #16).
-  let zone: LifetimeZone = 'onscreen';
-  let zoneEnteredAtMs = 0;
-
-  for (let i = 0; i < GRAVITY_MAX_STEPS; i++) {
-    let ax = 0;
-    let ay = 0;
-    for (const p of bodies) {
-      const dx = p.x - x;
-      const dy = p.y - y;
-      const distSq = dx * dx + dy * dy;
-      const dist = Math.sqrt(distSq);
-      if (dist <= p.r) return { path, hit: false, absorbedAt: { x, y } }; // swallowed by the planet
-      const a = (GRAVITY_G * p.r * p.r) / Math.max(distSq, p.r * p.r);
-      ax += (a * dx) / dist;
-      ay += (a * dy) / dist;
-    }
-    vx += ax * dt;
-    vy += ay * dt;
-    x += vx * dt;
-    y += vy * dt;
-    path.push({ x, y });
-
-    if (Math.hypot(x - target.x, y - target.y) <= GRAVITY_HIT_RADIUS) return { path, hit: true };
-    const ownDist = Math.hypot(x - own.x, y - own.y);
-    if (ownDist > GRAVITY_HIT_RADIUS) clearedOwn = true;
-    else if (clearedOwn) return { path, hit: false, self: true };
-    if (x < GRAVITY_SIM_BOUNDS_MIN || x > GRAVITY_SIM_BOUNDS_MAX || y < GRAVITY_SIM_BOUNDS_MIN || y > GRAVITY_SIM_BOUNDS_MAX) {
-      return { path, hit: false };
-    }
-
-    const elapsedMs = (i + 1) * GRAVITY_STEP_MS;
-    const nextZone = lifetimeZone({ x, y }, start, target);
-    if (nextZone !== zone) {
-      zone = nextZone;
-      zoneEnteredAtMs = elapsedMs;
-    }
-    if (elapsedMs - zoneEnteredAtMs >= ZONE_LIFETIME_MS[zone]) return { path, hit: false };
-  }
-  return { path, hit: false };
 }
 
 /** Heading from one point to the next, in `drawMissile`'s own convention:
@@ -473,6 +154,9 @@ export type ActiveShot = {
   /** Local clock time the flight started, so progress can be read at any frame. */
   startedAt: number;
 };
+
+/** How long a missile let go waits for the referee before it counts as refused. */
+const LEAVING_MS = 1_000;
 
 /** Drawn only in the impossible case of a board being asked for before one
  *  has ever arrived — a real state always carries two planets. */
@@ -553,10 +237,18 @@ export class GravityGame {
   /** The last shot this phone has already started an animation for — so an
    *  echo of a shot fired optimistically (spec §2.3) never restarts it. */
   #animatedShot: GravityShot | null = null;
+  /** The missiles in the air when both fire at once (spec §3.1). */
+  readonly sky = new Sky();
+  /** A missile let go whose departure the referee has not announced yet. */
+  #leaving: { angle: number; at: number } | null = null;
 
   identify(me: PlayerId, now: () => number): void {
     this.#me = me;
     this.#now = now;
+  }
+
+  get me(): PlayerId {
+    return this.#me;
   }
 
   get state(): GravityShooterState | null {
@@ -579,14 +271,14 @@ export class GravityGame {
   get mySeat(): Seat | null {
     const s = this.#state;
     if (!s) return null;
-    if (s.solo) return s.turn;
+    if (s.solo) return s.volley ? 0 : s.turn;
     if (s.seats[0] === this.#me) return 0;
     if (s.seats[1] === this.#me) return 1;
     return null;
   }
 
   get isMyTurn(): boolean {
-    return !!this.#state && this.#state.phase === 'running' && this.mySeat === this.#state.turn;
+    return !!this.#state && this.#state.phase === 'running' && this.mySeat !== null && (this.#state.volley !== null || this.mySeat === this.#state.turn);
   }
 
   /** Aiming is only ever mine to do, only between my own shots, and only
@@ -594,7 +286,24 @@ export class GravityGame {
    *  referee will reject it anyway, so a drag already in progress is cut off
    *  rather than left to release into a shot that never lands. */
   get canAim(): boolean {
+    // Both at once: the next shot is lined up while the last one flies.
+    if (this.#state?.volley) return this.isMyTurn;
     return this.isMyTurn && !this.#activeShot && !!this.#state && this.#now() < this.#state.resolvesAt;
+  }
+
+  /** Whether letting go now fires. */
+  get canFire(): boolean {
+    const v = this.#state?.volley;
+    const seat = this.mySeat;
+    if (!v || seat === null) return this.canAim;
+    const flight = v.flights[seat];
+    return this.isMyTurn && !v.moving && !this.leaving && !this.sky.of(seat) && (!flight || flight.endsAt <= this.#now());
+  }
+
+  /** The angle of a missile just let go, until the referee's word sets it flying. */
+  get leaving(): { angle: number } | null {
+    if (this.#leaving && this.#now() - this.#leaving.at > LEAVING_MS) this.#leaving = null;
+    return this.#leaving;
   }
 
   /** The clock this phone is using to judge its own shot clock — `identify`'s
@@ -627,6 +336,9 @@ export class GravityGame {
     const planetsWhenFired = this.#state?.planets ?? msg.d.planets;
     const starWhenFired = this.#state?.starRadius ?? msg.d.starRadius;
     this.#state = msg.d;
+    if (fresh) this.sky.clear();
+    this.sky.apply(msg.d, this.#now());
+    if (fresh || (this.mySeat !== null && this.sky.of(this.mySeat))) this.#leaving = null;
     if (fresh) {
       this.#activeShot = null;
       this.#animatedShot = null;
@@ -697,7 +409,7 @@ export class GravityGame {
       return this.#shownBoard;
     }
 
-    if (this.#pendingBoard && !this.#boardTween && !this.#activeShot) {
+    if (this.#pendingBoard && !this.#boardTween && !this.#activeShot && this.sky.clearSky) {
       this.#boardTween = { from: this.#shownBoard, to: this.#pendingBoard, startedAt: this.#now() };
       this.#pendingBoard = null;
     }
@@ -748,7 +460,7 @@ export class GravityGame {
     // The deadline can pass between the last frame's `canAim` check (which
     // cancels a live drag once it does) and this call — belt and braces
     // against firing a shot the referee has already moved past.
-    if (!aim || !s || seat === null || this.#now() >= s.resolvesAt) return null;
+    if (!aim || !s || seat === null || !this.canFire || (!s.volley && this.#now() >= s.resolvesAt)) return null;
 
     // A finger that never moved off the ship is not a shot. Strength itself
     // cannot be the test any more: everything inside the floor band is
@@ -756,6 +468,12 @@ export class GravityGame {
     // the absence of one.
     if (aim.x === 0 && aim.y === 0) return null;
     const { angle, strength } = aimFromFinger(aim.x, aim.y);
+
+    // Both at once: how it ends is the referee's to say, so only the aim goes up.
+    if (s.volley) {
+      this.#leaving = { angle, at: this.#now() };
+      return { roundId: s.roundId, angle, strength, hit: false, self: false, flightMs: 0 };
+    }
 
     const result = simulateShot(gravityBodies(s.starRadius, s.planets), seat, angle, strength);
     const shot: GravityShot = { shooter: seat, angle, strength, hit: result.hit, self: result.self === true, timedOut: false };

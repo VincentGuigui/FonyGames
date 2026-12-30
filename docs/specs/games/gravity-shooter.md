@@ -24,6 +24,8 @@ just landing the shot.
 
 ## 2. Core loop
 
+Turn by turn, as told here; §3.1 says what changes when both fire at once, the default.
+
 One shared canonical board: **planet positions never change for the whole
 match, only which player is aiming does.** Each phone always draws itself
 at the bottom and the opponent at the top — the same board, rotated per
@@ -437,13 +439,33 @@ either way, so nothing stalls.
 
 | Mode | Blurb | Difference from core |
 | --- | --- | --- |
-| `classic` | The loop above | baseline |
+| `together` (default) | Fire at will. Missiles that meet blow each other up | §3.1 |
+| `turns` | One shot each, one after the other | §2 as written |
 
-Only `classic` at launch.
+The host picks in the lobby (`normaliseGravityMode`).
+
+### 3.1 Both at once
+
+Same board, flight, damage and win condition as §2. What changes:
+
+- **One missile each in the air.** A player fires again as soon as theirs has ended, and
+  may line up the next shot, its preview dimmed, while it flies.
+- **Two missiles that touch both explode**, and hurt nobody: `GRAVITY_CRASH_RADIUS`, 0.07 of
+  the board's width. Two shots good enough to hit meet about half the time, and nearly any
+  shot can be shot down, so firing is a defence too.
+- **The planets change when a ship is struck**, once no missile is left in the air, and
+  nobody fires until then. Otherwise the same winning shot could be fired again. A miss
+  leaves them, so it can be corrected.
+- **The shot clock is each player's own** (§2.4): 13 s from the end of their last missile, or
+  it goes off in their hands.
+- **The referee flies the missiles** (`worker/gravityVolley.ts`, `shared/gravityFlight.ts`):
+  how one ends depends on the other, which no phone knows when it fires. A phone sends its
+  aim only, and what it claims is ignored. The missile leaves when the referee says so.
+- **Solo test:** the player keeps the bottom ship, and the other fires by itself.
 
 ## 4. Screens
 
-- **Lobby**: shared template. No host setting beyond `mode`.
+- **Lobby**: shared template, with the mode.
 - **Round**: a `<canvas>` board — three planets, two ships, a turn indicator,
   a health bar per ship (the same `role="meter"` idiom UFO Hunt's own shared
   saucer health uses — `UfoScreen.tsx`'s `.ufohunt__health` — one bar per ship
@@ -522,8 +544,15 @@ to fire. No sensors, no permissions, nothing to fall back from.
   winner: 0 | 1 | null,
   phase: 'running' | 'done',
   solo: boolean,
+  volley: null | {               // both at once (§3.1); the turn fields then mean nothing
+    flights: [flight | null, flight | null],  // { id, angle, strength, firedAt, endsAt, end }
+    fuse: [number | null, number | null], fizzles: [number, number], moving: boolean, fired: number,
+  },
 } }
 ```
+
+Both at once, `gravity` goes out when a missile leaves, ends or goes off in hand, and
+`gravity-shot` and `gravity-aim` are taken from either seat.
 
 | Message | Direction | Payload | Meaning |
 | --- | --- | --- | --- |
@@ -554,6 +583,8 @@ replay.
 | A finger still down when `resolvesAt` passes | The client cancels the aim itself (§2.4) — the drag never becomes a shot the referee would reject anyway |
 
 ## 8. Anti-cheat
+
+Turn by turn only: with both firing at once the referee decides every hit (§3.1).
 
 **By direct instruction, there isn't one for the hit decision — and this
 design is a known, cheap exploit, stated plainly rather than glossed

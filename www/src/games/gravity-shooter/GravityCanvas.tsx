@@ -22,9 +22,11 @@ import {
   shotClockPulseAlpha,
   simulateShot,
   viewTransform,
+  pointAt,
   type Seat,
   type Vec,
 } from './game';
+import type { Flying } from './sky';
 
 /**
  * Gravity Shooter's own board. Spec: docs/specs/games/gravity-shooter.md §2, §4
@@ -64,6 +66,8 @@ const AIM_FRACTION_SOLID = 1 / 3;
 const AIM_FRACTION_FADE = 2 / 3;
 
 export type FlightEnd = {
+  /** Both missiles met: `local` is where this one was. */
+  crash?: boolean;
   hit: boolean;
   /** Where the missile actually stopped, in the viewer's own local space. */
   local: Vec;
@@ -176,7 +180,9 @@ export function GravityCanvas({ game, onFlightEnd, onShoot, dying = null, seatAv
           // vanishing when the results screen replaces the board.
           const fade = dying && dying.seat === seat
             ? 1 - Math.min(1, Math.max(0, (performance.now() - dying.startedAt) / GRAVITY_EXPLOSION_GIF_MS))
-            : state.phase === 'running' && seat === state.turn
+            : state.volley
+              ? fusePulse(state.volley.fuse[seat], game.now(), state.solo && seat === 1)
+              : state.phase === 'running' && seat === state.turn
               ? shotClockPulseAlpha(turnElapsedMs)
               : 1;
           drawShip(ctx, px.x, px.y, width, isSelf, local.y > 0.5, dpr, colorFor(seatAvatars[seat]), fade);
@@ -191,7 +197,8 @@ export function GravityCanvas({ game, onFlightEnd, onShoot, dying = null, seatAv
         const aim = game.aim;
         if (aim && mySeat !== null) {
           const preview = simulatePreviewPath(game, aim);
-          drawDashedPath(ctx, preview.map((p) => toPixel(toLocal(p))), width, height);
+          const ready = game.canFire;
+          drawDashedPath(ctx, preview.map((p) => toPixel(toLocal(p))), width, height, ready ? 1 : 0.4);
           // The missile itself, at the ship's nose, swinging to face the
           // finger as it moves — the shot's own start, shown before it is
           // taken rather than appearing out of nowhere on release. Drawn in
@@ -201,14 +208,34 @@ export function GravityCanvas({ game, onFlightEnd, onShoot, dying = null, seatAv
           // simulation above just flew from (issue #37), so the marker and
           // the dashed line cannot disagree about where a shot begins.
           const launchPx = toPixel(launchPosition(0));
-          drawMissile(ctx, launchPx.x, launchPx.y, width, dpr, aimFromFinger(aim.x, aim.y).angle);
+          if (ready) drawMissile(ctx, launchPx.x, launchPx.y, width, dpr, aimFromFinger(aim.x, aim.y).angle);
+        }
+        if (game.leaving) {
+          const nose = toPixel(launchPosition(0));
+          drawMissile(ctx, nose.x, nose.y, width, dpr, game.leaving.angle);
         }
 
         // The other player's missile, turning as they aim, at their ship's nose. Their "up" is my down.
         const them = theirAim?.();
-        if (them && mySeat !== null && !game.isMyTurn && !game.activeShot && state.phase === 'running' && performance.now() - them.at < THEIR_AIM_STALE_MS) {
+        if (them && mySeat !== null && (state.volley ? !game.sky.of(otherSeat(mySeat)) : !game.isMyTurn) && !game.activeShot && state.phase === 'running' && performance.now() - them.at < THEIR_AIM_STALE_MS) {
           const nose = toPixel(toLocal(launchPosition(mySeat === 0 ? 1 : 0)));
           drawMissile(ctx, nose.x, nose.y, width, dpr, them.angle + Math.PI);
+        }
+
+        // Both at once: every missile in the air, then those that just ended (spec §3.1).
+        for (const flight of game.sky.landed(game.now())) {
+          onFlightEnd(endOf(flight.seat, pointAt(flight.path, flight.endsAt - flight.firedAt), flight, toLocal, toPixel, width, height));
+        }
+        for (const seat of shipSeats) {
+          const flight = game.sky.of(seat);
+          if (!flight) continue;
+          const elapsed = Math.max(0, game.now() - flight.firedAt);
+          const at = Math.min(flight.path.length - 1, Math.floor(elapsed / (flightDurationMs(flight.path) / (flight.path.length - 1))));
+          const px = toPixel(toLocal(pointAt(flight.path, elapsed)));
+          drawTrail(ctx, [...flight.path.slice(0, at + 1).map((p) => toPixel(toLocal(p))), px], viewSeat === seat ? SHIP_COLORS[0] : SHIP_COLORS[1]);
+          const from = toPixel(toLocal(flight.path[at] ?? launchPosition(seat)));
+          const to = toPixel(toLocal(flight.path[at + 1] ?? flight.path[at] ?? launchPosition(seat)));
+          drawMissile(ctx, px.x, px.y, width, dpr, headingBetween(from, to));
         }
 
         // The missile in flight, or resolving (spec §2.3).
@@ -315,6 +342,26 @@ export function GravityCanvas({ game, onFlightEnd, onShoot, dying = null, seatAv
   return <canvas ref={canvas} class="gravity-canvas" />;
 }
 
+/** A ship about to have its missile go off in its hands blinks, as on a turn's clock. */
+function fusePulse(fuse: number | null, now: number, bot: boolean): number {
+  return fuse === null || bot ? 1 : shotClockPulseAlpha(GRAVITY_SHOT_TIMEOUT_MS - (fuse - now));
+}
+
+/** How a missile's end looks from this phone. */
+function endOf(seat: Seat, at: Vec, flight: Flying, toLocal: (p: Vec) => Vec, toPixel: (p: Vec) => Vec, width: number, height: number): FlightEnd {
+  const target = toLocal(shipPosition(flight.end === 'self' ? seat : otherSeat(seat)));
+  const shipW = width * GRAVITY_SHIP_WIDTH;
+  const hull = contactPoint(toPixel(toLocal(at)), toPixel(target), shipW, shipW / 2);
+  return {
+    hit: flight.end === 'hit' || flight.end === 'self',
+    crash: flight.end === 'crash',
+    local: toLocal(at),
+    target,
+    contact: { x: hull.x / width, y: hull.y / height },
+    planetImpact: flight.end === 'planet' ? toLocal(at) : null,
+  };
+}
+
 /** The live drag's own path, purely for the fading preview — the exact same
  *  simulation the eventual shot will run, so the preview is never a lie
  *  about the shot (spec §2). */
@@ -331,7 +378,7 @@ function simulatePreviewPath(game: GravityGame, aim: Vec): Vec[] {
  *  across the middle third, gone for the last third before the opponent
  *  (spec §2.2) — drawn per-segment since canvas has no built-in
  *  gradient-along-a-path. */
-function drawDashedPath(ctx: CanvasRenderingContext2D, points: Vec[], width: number, height: number): void {
+function drawDashedPath(ctx: CanvasRenderingContext2D, points: Vec[], width: number, height: number, strength = 1): void {
   if (points.length < 2) return;
   ctx.save();
   ctx.setLineDash([6, 6]);
@@ -348,7 +395,7 @@ function drawDashedPath(ctx: CanvasRenderingContext2D, points: Vec[], width: num
     // A shot that loops back toward the shooter can re-enter the visible
     // band, so this cannot stop at the first faded segment.
     if (alpha <= 0) continue;
-    ctx.globalAlpha = alpha;
+    ctx.globalAlpha = alpha * strength;
     ctx.strokeStyle = SHIP_COLORS[0];
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
