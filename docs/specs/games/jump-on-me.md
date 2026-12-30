@@ -6,7 +6,7 @@
 | **Catchy sentence** | *Climb, fall, turn to stone. Others will step on you* |
 | **Illustration** | `www/src/games/jump-on-me/art/card.png` — a fox bouncing up a tower among players turned to stone: two with arms out, one a springboard, one all spikes |
 | **Players** | 1–8 in a room, everybody on one tower |
-| **Round length** | 60 s at most |
+| **Round length** | 3 min at most |
 | **Inputs** | touch |
 | **Accent colour** | `#D6A35C` |
 | **Status** | 🚧 building — lobby, countdown, round and results work |

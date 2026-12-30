@@ -97,7 +97,7 @@ export async function onMap(ctx: Ctx, id: PlayerId): Promise<void> {
 export async function onLook(ctx: Ctx, id: PlayerId, roundId: number, raw: unknown): Promise<void> {
   const s = await ctx.load();
   if (!s || s.roundId !== roundId || s.phase !== 'playing' || !(id in s.lives) || !Array.isArray(raw)) return;
-  const asked = raw.filter((n): n is number => Number.isInteger(n) && n >= s.floor && n <= s.floor + 20).slice(0, 4);
+  const asked = raw.filter((n): n is number => Number.isInteger(n) && n >= s.floor && n <= s.floor + 60).slice(0, 4);
   if (asked.length === 0) return;
   const floors = await ctx.tower(s.week).look(asked.map((n) => [n])).catch(() => null);
   if (!floors) return;

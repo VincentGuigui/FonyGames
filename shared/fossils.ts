@@ -7,7 +7,7 @@ import type { Maker } from './worlds';
  * are in units: the tower is `TOWER_W` wide, and heights go up from the ground.
  */
 
-export const FOSSIL_ROUND_MS = 60_000;
+export const FOSSIL_ROUND_MS = 180_000;
 export const FOSSIL_LIVES = 10;
 export const TOWER_W = 14;
 /** A floor's height. Its foot is a ledge the whole way across. */

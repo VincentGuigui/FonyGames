@@ -24,7 +24,7 @@ export const CARD: GameCard = {
   },
   accent: '#D6A35C',
   players: PLAYERS['jump-on-me'],
-  duration: '60 s',
+  duration: '3 min',
   inputs: ['touch'],
   tags: ['party', 'arcade'],
   modes: [],

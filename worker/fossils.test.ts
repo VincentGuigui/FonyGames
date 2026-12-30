@@ -52,7 +52,7 @@ const last = (h: ReturnType<typeof harness>, name: string): unknown[] | undefine
 console.log('\nstarting (§2.1)');
 let h = harness(2);
 await startFossils(h.ctx, 1, ['a', 'b'], false);
-check('from the highest floor open, for 60 s', h.s().floor === 2 && h.s().heights.a === 2 * FLOOR_H && h.s().endsAt - h.s().startsAt === FOSSIL_ROUND_MS && h.s().lives.a === FOSSIL_LIVES);
+check('from the highest floor open, for 3 minutes', h.s().floor === 2 && h.s().heights.a === 2 * FLOOR_H && h.s().endsAt - h.s().startsAt === 180_000 && h.s().lives.a === FOSSIL_LIVES);
 h = harness(2);
 h.down();
 await startFossils(h.ctx, 1, ['a', 'b'], false);
